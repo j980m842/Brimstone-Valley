@@ -1012,6 +1012,11 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     else if (actorIsLocal) status = `${actor?.label || currentAction.player}: ${currentAction.type}`;
     else status = `${actor?.label || 'Opponent'} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
 
+    // Short instructions in the status box (the old action bar is gone on phones).
+    let portraitHint = null;
+    if (canActNow('pick')) portraitHint = selectedHero ? `Tap a glowing slot to place ${selectedHero.name}` : 'Tap a hero to pick · hold to see its card';
+    else if (canActNow('ban') && !selectedHero) portraitHint = 'Tap a hero to ban · hold to see its card';
+
     // Five pool cards per row across the screen width.
     const poolScale = Math.max(0.6, Math.min(1.2, ((window.innerWidth - 40) / 5) / 78));
 
@@ -1020,8 +1025,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         <div className="draft-board-root draft-portrait">
           <div className={`db-portrait-status ${actorIsLocal && !finished ? 'db-portrait-status-mine' : ''}`}>
             <span>{status}</span>
+            {!finished && portraitHint && <span className="db-portrait-hint">{portraitHint}</span>}
             {bans.length > 0 && (
               <span className="db-portrait-bans">Banned: {bans.map(h => h.name).join(', ')}</span>
+            )}
+            {selectedHero && canActNow('ban') && (
+              <button className="db-action-btn db-action-btn-ban db-portrait-ban-btn" onClick={handleBanSelected}>Ban {selectedHero.name}</button>
             )}
           </div>
 
@@ -1032,7 +1041,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             <button className="db-action-btn db-start-battle" onClick={() => socket && socket.emit('makeMove', { type: 'startBattle' })}>
               Start Battle
             </button>
-          ) : renderActionBar()}
+          ) : null}
 
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
             {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}

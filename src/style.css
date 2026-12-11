@@ -1337,10 +1337,12 @@ html.phone-portrait .db-tile-stats .db-stat svg,
 html.phone-portrait .db-spell-counters .db-spell-item svg,
 html.phone-portrait .db-mini-stats > div > div,
 html.phone-portrait .db-mini-spells > div > div { display: none !important; }
+/* Same spots as the icons had: health top-left ... energy top-right */
 html.phone-portrait .db-tile-stats {
+  right: calc(6px * var(--ui-scale));
+  justify-content: space-between;
   font-size: calc(1.3rem * var(--ui-scale));
   font-weight: 800;
-  gap: calc(7px * var(--ui-scale));
   height: auto;
   line-height: 1;
 }
@@ -1437,3 +1439,5 @@ html.phone-portrait .db-mini-spells > div:nth-child(3) { color: #d9ccff; }
 .hc-desc { color: #e2e8f0; margin-top: 2px; }
 .hc-muted { color: #94a3b8; }
 .hc-hint { margin-top: 12px; text-align: center; font-size: 12px; color: #94a3b8; }
+.db-portrait-hint { font-size: 0.75rem; font-weight: 400; color: #e8f5e9; }
+.db-portrait-ban-btn { margin-top: 4px; padding: 4px 14px !important; font-size: 0.85rem !important; }
