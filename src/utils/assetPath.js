@@ -13,9 +13,11 @@ export function getAssetPath(path) {
     return path;
   }
   
-  // In production Electron (file:// protocol), use relative paths
-  // In development (http://), absolute paths work fine
-  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+  // Production builds (Electron's file:// and web hosts that serve the game
+  // from a subfolder, like GitHub Pages) need paths relative to the page.
+  // In development the Vite server serves assets from the root.
+  const isProdBuild = typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD;
+  if (typeof window !== 'undefined' && (window.location.protocol === 'file:' || isProdBuild)) {
     // Remove leading slash and make relative
     return '.' + path;
   }

@@ -1,0 +1,52 @@
+# Builds the web client and publishes it to GitHub Pages for phone testing.
+# Single player, Tower and Story run entirely in the browser. Online modes
+# need a game server: set the repository variable VITE_SERVER_URL to its
+# address once one is running.
+name: Deploy web build to GitHub Pages
+
+on:
+  push:
+    branches: [phone-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+      # --ignore-scripts skips native installs (tfjs-node, Electron) that the
+      # web build doesn't use.
+      - run: npm ci --ignore-scripts
+        working-directory: src
+      - run: npx vite build
+        working-directory: src
+        env:
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+          VITE_PLAYFAB_TITLE_ID: ${{ vars.VITE_PLAYFAB_TITLE_ID }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: src/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
