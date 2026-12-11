@@ -38,6 +38,7 @@ import { getAI } from './ai';
 import getAssetPath from './utils/assetPath';
 import sfxManager from './SfxManager';
 import resolveSpellSoundProfile from './utils/spellAudio';
+import { getStepDecoder } from '../shared/statePatch.js';
 
 const keyedSpriteCache = new Map();
 
@@ -884,16 +885,29 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     }
   }, [gameOver, victoryOverlayVisible, onBattleVisualComplete]);
 
-  // Listen for step events from server (ACK-based sequencing)
+  // Listen for step events from server (ACK-based sequencing).
+  // Online steps usually carry only board changes; the decoder rebuilds the
+  // full boards so the animation queue sees the same steps as before.
   useEffect(() => {
     if (socket) {
+      const decoder = getStepDecoder(socket);
+      let lastResyncRequestAt = 0;
       socket.on('step', (action) => {
-        enqueueAnimation(action);
+        const { step, needsResync } = decoder.decode(action);
+        if (needsResync && Date.now() - lastResyncRequestAt > 1000) {
+          lastResyncRequestAt = Date.now();
+          socket.emit('requestStepSnapshot', { matchId: action && action.matchId });
+        }
+        enqueueAnimation(step);
+      });
+      socket.on('stepSnapshot', (snapshot) => {
+        decoder.acceptSnapshot(snapshot);
       });
     }
     return () => {
       if (socket) {
         socket.off('step');
+        socket.off('stepSnapshot');
       }
     };
   }, [socket]);

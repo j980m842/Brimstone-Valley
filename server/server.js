@@ -35,6 +35,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { makeEmptyMain, makeReserve, processMove, isValidMove, deepClone } from '../shared/gameLogic.js';
+import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
@@ -277,7 +278,14 @@ const io = new SocketIOServer(server, {
   },
   pingInterval: 25000,
   pingTimeout: 60000,
-  transports: ['websocket']
+  transports: ['websocket'],
+  // Compress larger messages (battle steps, game state). Browsers negotiate
+  // this automatically; small messages are sent as-is.
+  perMessageDeflate: {
+    threshold: 1024,
+    zlibDeflateOptions: { level: 6, memLevel: 7 },
+    clientNoContextTakeover: true
+  }
 }); // WebSockets for real-time
 
 let redisAdapterReady = false;
@@ -359,33 +367,6 @@ const sampleHeroes = (source, n) => {
   return shuffled.slice(0, Math.max(0, Math.min(n, shuffled.length)));
 };
 
-const cloneForWire = (value) => {
-  const seen = new WeakMap();
-  const stack = new WeakSet();
-
-  const clone = (val) => {
-    if (val === null || typeof val !== 'object') return val;
-    if (stack.has(val)) return null; // break cycles only
-    if (seen.has(val)) return seen.get(val);
-
-    const out = Array.isArray(val) ? [] : {};
-    seen.set(val, out);
-    stack.add(val);
-    if (Array.isArray(val)) {
-      for (let i = 0; i < val.length; i += 1) {
-        out[i] = clone(val[i]);
-      }
-    } else {
-      Object.keys(val).forEach((key) => {
-        out[key] = clone(val[key]);
-      });
-    }
-    stack.delete(val);
-    return out;
-  };
-
-  return clone(value);
-};
 
 const leaguePhaseTimers = new Map();
 const leaguePairSessions = new Map();
@@ -1117,7 +1098,8 @@ const getMatchExecState = (matchId) => {
       stepTimeout: null,
       isRunningRound: false,
       pendingMovementStart: null,
-      resultRecorded: false  // Prevent double-recording on disconnect after game end
+      resultRecorded: false,  // Prevent double-recording on disconnect after game end
+      stepEncoder: createStepEncoder()  // Sends board changes instead of full boards
     });
   }
   return matchExecutionState.get(matchId);
@@ -1279,6 +1261,20 @@ const startStepTimeout = () => {
   startMatchStepTimeout(null);
 };
 
+// Board-change steps only go to matches where every player's client said it
+// understands them (older clients get full boards, as before).
+const matchSupportsStepPatch = (matchId) => {
+  const match = activeMatches.get(matchId);
+  if (!match) return false;
+  const players = [match.p1, match.p2, match.p3, match.p4].filter(Boolean);
+  if (players.length === 0) return false;
+  return players.every((player) => {
+    const playerSocket = io.sockets.sockets.get(player.id);
+    return !!(playerSocket && playerSocket.handshake && playerSocket.handshake.query
+      && playerSocket.handshake.query.stepPatch === '1');
+  });
+};
+
 const sendNextStepForMatch = (matchId) => {
   const execState = getMatchExecState(matchId);
   const state = matchStates.get(matchId);
@@ -1301,7 +1297,10 @@ const sendNextStepForMatch = (matchId) => {
   }
   const step = execState.stepQueue[execState.stepIndex];
   execState.awaitingAck = true;
-  io.to(matchId).emit('step', cloneForWire(withTimelineMeta({ ...step, matchId })));
+  const wireStep = cloneForWire(withTimelineMeta({ ...step, matchId }));
+  // First step of each round carries the full boards; later ones only changes.
+  const full = execState.stepIndex === 0 || !matchSupportsStepPatch(matchId);
+  io.to(matchId).emit('step', execState.stepEncoder.encode(wireStep, { full }));
   startMatchStepTimeout(matchId);
 };
 
@@ -3084,6 +3083,15 @@ io.on('connection', (socket) => {
       stepIndex += 1;
       sendNextStep();
     }
+  });
+
+  // A client that missed a battle step can't apply the next board changes;
+  // send it the latest full boards to continue from.
+  socket.on('requestStepSnapshot', () => {
+    const matchId = socket.data && socket.data.matchId ? socket.data.matchId : null;
+    if (!matchId || !matchExecutionState.has(matchId)) return;
+    const latest = matchExecutionState.get(matchId).stepEncoder.latest();
+    if (latest) socket.emit('stepSnapshot', { matchId, ...latest });
   });
 
   // Handle game reset
