@@ -2994,6 +2994,34 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const displayedRoundNumber = Math.max(1, Number(gameState?.roundNumber ?? gameState?.round ?? 0) + 1);
   combatRoundRef.current = displayedRoundNumber;
 
+  // Horizontal center of the reserve column, for the phone priority sign.
+  const portraitMiddleRef = useRef(null);
+  const [signLeft, setSignLeft] = useState(null);
+  const [signTop, setSignTop] = useState(null);
+  useEffect(() => {
+    const mid = portraitMiddleRef.current;
+    if (!usePortrait || !mid || typeof ResizeObserver === 'undefined') return undefined;
+    const boards = mid.parentElement;
+    const measure = () => {
+      const sides = boards.querySelectorAll(':scope > .bp-portrait-side');
+      const reserve = sides[sides.length - 1] && sides[sides.length - 1].children[1];
+      const topReserve = sides.length > 1 && sides[0].children[1];
+      if (!reserve) return;
+      const r = reserve.getBoundingClientRect();
+      const m = mid.getBoundingClientRect();
+      setSignLeft(Math.round(r.left + r.width / 2 - m.left));
+      // Center it in the open space between the two reserve columns.
+      if (topReserve) {
+        const t = topReserve.getBoundingClientRect();
+        setSignTop(Math.round((t.bottom + r.top) / 2 - m.top));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(boards);
+    return () => ro.disconnect();
+  }, [usePortrait]);
+
   const canOfferReplay = !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
   const renderLogLines = () => (
     <>
@@ -3038,9 +3066,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return (
       <div className="bp-portrait-boards">
         {renderSide(top)}
-        <div className="bp-portrait-middle">
+        <div className="bp-portrait-middle" ref={portraitMiddleRef}>
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
-          <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} size={70} />
+          {/* The sign sits off to the side, between the two reserve columns. */}
+          <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
+            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} size={70} />
+          </div>
           {renderDiceOverlay()}
         </div>
         {renderSide(bottom)}

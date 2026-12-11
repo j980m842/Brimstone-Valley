@@ -1242,6 +1242,12 @@ html.phone-portrait body {
   gap: 10px;
   height: 26px;
 }
+.bp-portrait-sign {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+}
 .bp-portrait-round {
   font-size: 0.75rem;
   font-weight: 700;
