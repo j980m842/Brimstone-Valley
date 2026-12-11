@@ -178,7 +178,7 @@ function BookIcon() {
 function PriorityArrow({ direction = 'left' }) {
   // direction: 'left' points to P1, 'right' points to P2
   const isLeft = direction === 'left';
-  const transform = direction === 'left' ? 'scaleX(-1)' : (direction === 'down' ? 'rotate(90deg)' : 'none');
+  const transform = direction === 'left' ? 'scaleX(-1)' : (direction === 'down' ? 'rotate(90deg)' : (direction === 'up' ? 'rotate(-90deg)' : 'none'));
   return (
     <svg
       width="40"
@@ -215,7 +215,7 @@ function EffectsColumn({ tileId, effects = [], effectPrecast = null, onEffectHov
         return (
           <div
             key={`${tileId}-effect-${i}`}
-            className={`db-effect-slot${highlight ? ' db-effect-precast' : ''}`}
+            className={`db-effect-slot${highlight ? ' db-effect-precast' : ''}${ef ? '' : ' db-effect-slot-empty'}`}
             style={{ background: ef ? '#1a1a1a' : '#f5f5f5', color: ef ? '#fff' : '#bbb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             {ef ? (
@@ -338,11 +338,20 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   const [hover, setHover] = useState(false);
   const effectPrecast = effectPrecastMap ? effectPrecastMap[boardToken] : null;
 
+  // Tap-to-move during the movement phase; otherwise a tap shows the hero's details.
+  const tapSelected = !!(movement?.selected && movement.selected.token === token);
+  const tapTarget = !!(movement?.selected && movement.selected.side === player && movement.selected.token !== token);
+  const tapClasses = `${tapSelected ? 'bp-tile-tap-selected' : ''} ${tapTarget ? 'bp-tile-tap-target' : ''}`;
+  const handleTap = () => {
+    if (movement?.onTapTile && movement.onTapTile(token, { ...(tile || {}), player })) return;
+    if (onHoverTile) onHoverTile(tile, player, index);
+  };
+
   if (isEmpty) {
     return (
       <div className="bp-tile-row">
         <div
-          className={`db-tile db-tile-empty ${hover ? 'db-tile-can-drop' : ''}`}
+          className={`db-tile db-tile-empty ${hover ? 'db-tile-can-drop' : ''} ${tapClasses}`}
           data-token={token}
           data-board-token={boardToken}
           draggable={draggable}
@@ -355,6 +364,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           onMouseEnter={() => { setHover(true); onHoverTile && onHoverTile(tile, player, index); }}
           onMouseLeave={() => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
           onWheel={e => { onTileWheel && onTileWheel(e); }}
+          onClick={handleTap}
         >
           <div className="db-tile-empty-text" style={{ textAlign: 'center' }}>
             <div style={{ fontSize: isReserve ? 12 : 14 }}>{isReserve ? 'Reserve' : (isMineTile ? 'Mine' : 'Empty')}</div>
@@ -374,7 +384,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
     return (
       <div className="bp-tile-row">
         <div
-          className={`db-tile db-tile-dead ${hover ? 'db-tile-can-drop' : ''}`}
+          className={`db-tile db-tile-dead ${hover ? 'db-tile-can-drop' : ''} ${tapClasses}`}
           data-token={token}
           data-board-token={boardToken}
           draggable={draggable}
@@ -387,6 +397,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           onMouseEnter={() => { setHover(true); onHoverTile && onHoverTile(tile, player, index); }}
           onMouseLeave={() => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
           onWheel={e => { onTileWheel && onTileWheel(e); }}
+          onClick={handleTap}
         >
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#f44336' }}>Dead</div>
@@ -432,7 +443,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
     return (
     <div className="bp-tile-row">
       <div
-        className={`db-tile db-tile-occupied ${canDragHero ? 'db-tile-can-drag' : ''} ${hover ? 'db-tile-highlight-over' : ''} ${((events||[]).some(ev=>ev.kind==='cast' || ev.kind==='precast')) ? 'bp-cast-glow' : ''} ${((events||[]).some(ev=>ev.kind==='damage')) ? 'bp-damage-shake' : ''} ${((events||[]).some(ev=>ev.kind==='heal')) ? 'bp-heal-glow' : ''} ${((events||[]).some(ev=>ev.kind==='effect-glow')) ? 'bp-effect-glow' : ''} ${((events||[]).some(ev=>ev.kind==='augment-glow')) ? 'bp-augment-glow' : ''}`}
+        className={`db-tile db-tile-occupied ${canDragHero ? 'db-tile-can-drag' : ''} ${hover ? 'db-tile-highlight-over' : ''} ${((events||[]).some(ev=>ev.kind==='cast' || ev.kind==='precast')) ? 'bp-cast-glow' : ''} ${((events||[]).some(ev=>ev.kind==='damage')) ? 'bp-damage-shake' : ''} ${((events||[]).some(ev=>ev.kind==='heal')) ? 'bp-heal-glow' : ''} ${((events||[]).some(ev=>ev.kind==='effect-glow')) ? 'bp-effect-glow' : ''} ${((events||[]).some(ev=>ev.kind==='augment-glow')) ? 'bp-augment-glow' : ''} ${tapClasses}`}
         data-token={token}
         data-board-token={boardToken}
         draggable={draggable}
@@ -444,6 +455,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
         onMouseEnter={() => { setHover(true); onHoverTile && onHoverTile(tile, player, index); }}
         onMouseLeave={() => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
         onWheel={e => { onTileWheel && onTileWheel(e); }}
+          onClick={handleTap}
         title={name}
         style={{ position: 'relative', '--bp-cast-scale': precastScale }}
       >
@@ -568,9 +580,8 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   );
 }
 
-function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isEliminated = false, isActive = false, eventsMap = {}, effectPrecastMap = {}, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null }){
+function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isEliminated = false, isActive = false, eventsMap = {}, effectPrecastMap = {}, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, order = null }){
   const playerClass = player === 'p2' ? 'db-player2' : 'db-player1';
-  const order = null;
   return (
     <div
       className={isEliminated ? 'db-board-eliminated' : ''}
@@ -619,11 +630,14 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
+import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 
 export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null }){
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
   const gameMode = gameState?.gameMode || 'classic';
+  const isPhone = usePhonePortrait();
+  const usePortrait = isPhone && gameMode !== 'ffa3';
   const p1Main = gameState?.p1Main || [];
   const p2Main = gameState?.p2Main || [];
   const p3Main = gameState?.p3Main || [];
@@ -2746,42 +2760,47 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const hideBattleControls = !!localSide && !aiDifficulty;
   const displayedRoundNumber = Math.max(1, Number(gameState?.roundNumber ?? gameState?.round ?? 1));
 
-  return (
-    <div className="battle-phase">
-      <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
-        <div style={{
-          padding: '8px 12px',
-          borderRadius: 10,
-          background: 'rgba(10, 14, 24, 0.88)',
-          border: '1px solid rgba(143, 179, 255, 0.28)',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.28)',
-          color: '#e8eeff',
-          fontSize: 13,
-          fontWeight: 700,
-          letterSpacing: 0.4,
-          textTransform: 'uppercase'
-        }}>
-          Round {displayedRoundNumber}
-        </div>
+  // Phone held upright: opponent's board on top, yours at the bottom, front
+  // rows facing each other across the middle. Reserves sit beside each board.
+  const renderPortraitBoards = () => {
+    const bottom = localSide === 'p2' ? 'p2' : 'p1';
+    const top = bottom === 'p1' ? 'p2' : 'p1';
+    const order = portraitTileOrder(bottom === 'p2');
+    const sides = {
+      p1: { label: matchPlayers?.p1 || 'Player 1', tiles: p1Board, reserve: p1ReserveBoard, eliminated: p1Eliminated },
+      p2: { label: matchPlayers?.p2 || 'Player 2', tiles: p2Board, reserve: p2ReserveBoard, eliminated: p2Eliminated },
+    };
+    const common = {
+      movement, eventsMap, effectPrecastMap,
+      onHoverTile: handleHoverTile, onUnhoverTile: handleUnhoverTile,
+      onEffectHover: handleEffectHover, onEffectOut: handleEffectOut, onTileWheel: handleTileWheel,
+    };
+    const renderSide = (side) => (
+      <div className="bp-portrait-side">
+        <BoardGrid label={sides[side].label} tiles={sides[side].tiles} player={side} order={order} isEliminated={sides[side].eliminated} isActive={activeHighlightSide === side} {...common} />
+        <BoardGrid label="" tiles={sides[side].reserve} player={side} isReserve={true} isEliminated={sides[side].eliminated} isActive={activeHighlightSide === side} {...common} />
       </div>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', padding: 16 }}>
-        <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
-            <BoardGrid label="P1 Reserve" tiles={p1ReserveBoard} movement={movement} player="p1" isReserve={true} isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
-            {!autoPlay && !hideBattleControls && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', padding: 8 }}>
-                <button onClick={() => runRound()} disabled={!canControlRound || gameState === 'running'}>Run Round</button>
-              </div>
-            )}
-          </div>
-
-          <BoardGrid label={matchPlayers?.p1 || 'Player 1'} tiles={p1Board} movement={movement} player="p1" isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+    );
+    return (
+      <div className="bp-portrait-boards">
+        {renderSide(top)}
+        <div className="bp-portrait-middle">
+          <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
+          <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} />
+          {renderDiceOverlay()}
         </div>
+        {renderSide(bottom)}
+        {!autoPlay && !hideBattleControls && (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 4 }}>
+            <button onClick={() => runRound()} disabled={!canControlRound || gameState === 'running'}>Run Round</button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
-        <div style={{ width: 48, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} />
-          {/* Dice Roll Animation Overlay */}
-          {diceRoll && (
+  // Dice roll overlay, shown between the boards in both layouts.
+  const renderDiceOverlay = () => diceRoll && (
             <div style={{
               position: 'absolute',
               top: '50%',
@@ -2840,7 +2859,46 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 <span style={{ color: '#2ecc71', fontWeight: 700, fontSize: 18 }}>{diceRoll.total}</span>
               </div>
             </div>
-          )}
+          );
+
+  return (
+    <div className={`battle-phase${usePortrait ? ' battle-portrait' : ''}`}>
+      {!usePortrait && (
+      <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
+        <div style={{
+          padding: '8px 12px',
+          borderRadius: 10,
+          background: 'rgba(10, 14, 24, 0.88)',
+          border: '1px solid rgba(143, 179, 255, 0.28)',
+          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.28)',
+          color: '#e8eeff',
+          fontSize: 13,
+          fontWeight: 700,
+          letterSpacing: 0.4,
+          textTransform: 'uppercase'
+        }}>
+          Round {displayedRoundNumber}
+        </div>
+      </div>
+      )}
+      {usePortrait ? renderPortraitBoards() : (
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', padding: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+            <BoardGrid label="P1 Reserve" tiles={p1ReserveBoard} movement={movement} player="p1" isReserve={true} isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+            {!autoPlay && !hideBattleControls && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', padding: 8 }}>
+                <button onClick={() => runRound()} disabled={!canControlRound || gameState === 'running'}>Run Round</button>
+              </div>
+            )}
+          </div>
+
+          <BoardGrid label={matchPlayers?.p1 || 'Player 1'} tiles={p1Board} movement={movement} player="p1" isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+        </div>
+
+        <div style={{ width: 48, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} />
+          {renderDiceOverlay()}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -2848,13 +2906,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           <BoardGrid label="P2 Reserve" tiles={p2ReserveBoard} movement={movement} player="p2" isReserve={true} isEliminated={p2Eliminated} isActive={activeHighlightSide === 'p2'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
         </div>
       </div>
+      )}
 
       {/* Movement Phase UI */}
       {phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />}
 
       <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
         <div style={{
-          width: 760,
+          width: usePortrait ? '100%' : 760,
           height: 'calc(180px * var(--ui-scale, 1))',
           background: '#1a1a2e',
           border: '1px solid #3a3a5a',
@@ -2982,7 +3041,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       {showCombatLog && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '0 12px 12px 12px' }}>
           <div style={{
-            width: 760,
+            width: usePortrait ? '100%' : 760,
             maxHeight: 'calc(140px * var(--ui-scale, 1))',
             background: '#141424',
             border: '1px solid #2f2f46',
@@ -3075,7 +3134,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       )}
       {!autoPlay && !hideBattleControls && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 8 }}>
-          <div style={{ width: 760 }}>
+          <div style={{ width: usePortrait ? '100%' : 760 }}>
             {phase === 'ready' && (
               <div style={{ marginBottom: 12 }}>
                 <button onClick={runRound} disabled={!canControlRound} style={{ padding: '8px 16px', fontSize: 14, marginRight: 8 }}>Start Round</button>

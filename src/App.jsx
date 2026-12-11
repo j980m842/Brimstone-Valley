@@ -14,6 +14,7 @@ import { TowerMode } from "./tower";
 import { StoryMode } from "./story";
 import League4Mode from "./League4Mode";
 import BettingMode from "./BettingMode";
+import { usePhoneLayoutRoot } from "./phoneLayout.js";
 
 const DEFAULT_ONLINE_SERVER_URL = 'https://brimstonevalley.fly.dev';
 const isElectron = typeof window !== 'undefined' && window.electronAPI?.isElectron;
@@ -80,6 +81,7 @@ function App() {
   const spellLabMode = params.has('spellLab');
   const testMode = params.has("testBattle");
 
+  usePhoneLayoutRoot();
   const [currentScreen, setCurrentScreen] = useState('start');
   const [aiDifficulty, setAiDifficulty] = useState(null);
   const [socket, setSocket] = useState(null);

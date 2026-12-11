@@ -7,6 +7,7 @@ import { getAI } from './ai';
 import getAssetPath from './utils/assetPath';
 import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
+import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -218,7 +219,7 @@ function MiniTile({ tile }) {
 }
 
 /* --- Draggable Hero --- */
-function HeroCard({ hero, onHover, onUnhover }) {
+function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false }) {
   const [{ isDragging }, drag] = useDrag({
     type: 'HERO',
     item: { hero },
@@ -244,11 +245,71 @@ function HeroCard({ hero, onHover, onUnhover }) {
   return (
     <div
       ref={drag}
+      className={selected ? 'db-hero-selected' : ''}
       style={{ opacity: isDragging ? 0.6 : 1, cursor: 'pointer' }}
       onMouseEnter={() => onHover && onHover(hero)}
       onMouseLeave={() => onUnhover && onUnhover()}
+      onClick={() => onSelect && onSelect(hero)}
     >
       <MiniTile tile={mockTile} />
+    </div>
+  );
+}
+
+/* --- Spell and passive details for one hero --- */
+function HeroDetails({ hero }) {
+  if (!hero) return null;
+  const spellLine = (slot, label) => {
+    const s = hero?.spells?.[slot];
+    const sd = s ? getSpellById(s.id) : null;
+    const title = s ? `${label} - ${sd?.name || s.id} [${s.cost || '?'}]: ` : `${label}: `;
+    const desc = sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—';
+    return (
+      <div style={{ marginTop: 2 }}>
+        <span style={{ fontWeight: 600 }}>{title}</span>
+        <span>{desc}</span>
+      </div>
+    );
+  };
+  const passives = hero?.passives || [];
+  const posMods = hero?.positionalModifiers;
+  const renderPositional = () => {
+    if (!posMods) return null;
+    const parts = [];
+    Object.keys(posMods || {}).forEach((r) => {
+      const mods = posMods[r];
+      if (!mods) return;
+      Object.keys(mods).forEach((stat) => {
+        const val = mods[stat];
+        const statLabel = stat === 'armor' ? 'Armor' : (stat === 'speed' ? 'Speed' : stat.charAt(0).toUpperCase() + stat.slice(1));
+        parts.push(`${r} ${val >= 0 ? '+' + val : val} ${statLabel}`);
+      });
+    });
+    if (!parts.length) return null;
+    return <span><span style={{ fontWeight: 700 }}>Shapeshift:</span> {parts.join(', ')}</span>;
+  };
+  return (
+    <div>
+      <div style={{ fontWeight: 700, fontSize: 'calc(12px * var(--ui-scale, 1))', marginBottom: 2 }}>{hero.name}</div>
+      {spellLine('front', 'Front')}
+      {spellLine('middle', 'Middle')}
+      {spellLine('back', 'Back')}
+      {((passives && passives.length) || posMods) ? (
+        <div style={{ marginTop: 2 }}>
+          <span style={{ fontWeight: 600 }}>Passive: </span>
+          {renderPositional()}
+          {passives.map((p, pi) => {
+            let eff = null;
+            if (!p) return null;
+            if (typeof p === 'string') eff = getEffectByName(p);
+            else if (p && p.name) eff = p;
+            else if (p && p.effect) eff = getEffectByName(p.effect);
+            const pname = (eff && eff.name) || (p && p.name) || String(p);
+            const pdesc = (eff && eff.description) || (p && p.description) || '';
+            return <span key={`pass-${pi}`}><span style={{ fontWeight: 700 }}>{pname}:</span> {pdesc} </span>;
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -281,7 +342,7 @@ function EffectsColumn({ tileId }) {
 }
 
 /* --- Droppable Tile --- */
-function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover }) {
+function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true }) {
   const [{ isOver, canDrop }, drop] = useDrop({
     accept: 'HERO',
     drop: (item) => onHeroDrop(item.hero, tile.player, tile.index, tile.type),
@@ -316,6 +377,12 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover }) 
   // visual states for can-drop / over
   const highlightStyle = (() => {
     if (!highlightColor) return {};
+    if (tapTarget && !isOver) {
+      return {
+        border: `2px solid ${highlightColor}`,
+        boxShadow: `0 0 10px 2px ${highlightColor}99`,
+      };
+    }
     if (isOver && canDrop) {
       return {
         boxShadow: `0 0 6px 3px ${highlightColor}33, 0 0 12px ${highlightColor}`,
@@ -340,11 +407,12 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover }) 
       {/* Main tile */}
       <div
         ref={drop}
-        className={`db-tile ${occupied ? 'db-tile-occupied' : 'db-tile-empty'} ${stateClass} ${disabledClass}`}
+        className={`db-tile ${occupied ? 'db-tile-occupied' : 'db-tile-empty'} ${stateClass} ${disabledClass} ${tapTarget ? 'db-tile-tap-target' : ''}`}
         title={occupied ? tile.hero.name : 'Empty'}
-        style={{ ...baseStyle, ...highlightStyle, cursor: occupied ? 'pointer' : 'default' }}
+        style={{ ...baseStyle, ...highlightStyle, cursor: (occupied || tapTarget) ? 'pointer' : 'default' }}
         onMouseEnter={() => occupied && onHover && onHover(tile)}
         onMouseLeave={() => onUnhover && onUnhover()}
+        onClick={() => onTap && onTap(tile)}
       >
         {tile.hero ? (
           <>
@@ -405,7 +473,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover }) 
       </div>
 
       {/* Effects column */}
-      <EffectsColumn tileId={tile.id} />
+      {showEffects && <EffectsColumn tileId={tile.id} />}
     </div>
   );
 }
@@ -561,7 +629,14 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     if (hero) setHoverInfo({ hero });
   }, []);
   const handleTileUnhover = useCallback(() => setHoverInfo(null), []);
-  
+
+  // Tap-to-select: tap a hero in the pool, then tap a glowing slot (pick)
+  // or the Ban button (ban). Drag-and-drop still works on desktop.
+  const isPhone = usePhonePortrait();
+  const [selectedHero, setSelectedHero] = useState(null);
+  const [focusHero, setFocusHero] = useState(null); // last hero tapped anywhere, for details
+  const [showDetails, setShowDetails] = useState(false);
+
   // Ref to measure the boards container width for hero pool anchoring
   const boardsContainerRef = useRef(null);
   const [boardsWidth, setBoardsWidth] = useState(0);
@@ -714,10 +789,44 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     }
   };
 
+  /* Tap-to-select */
+  const canActNow = (type) => !!(currentAction && currentAction.type === type && (!localPlayerId || currentAction.player === localPlayerId));
+
+  // Drop the selection once that hero is gone from the pool (picked or banned).
+  const availableNames = availableHeroes.map(h => h.name).join('|');
+  useEffect(() => {
+    if (selectedHero && !availableNames.split('|').includes(selectedHero.name)) {
+      setSelectedHero(null);
+    }
+  }, [availableNames, selectedHero]);
+
+  const handleSelectHero = (hero) => {
+    setFocusHero(hero);
+    setSelectedHero(prev => (prev && prev.name === hero.name ? null : hero));
+  };
+
+  const handleTileTap = (tile, isTarget) => {
+    if (tile.hero) {
+      setFocusHero(tile.hero);
+      return;
+    }
+    if (!selectedHero || !isTarget) return;
+    handleHeroDropToTile(selectedHero, tile.player, tile.index, tile.type);
+    setSelectedHero(null);
+  };
+
+  const handleBanSelected = () => {
+    if (!selectedHero || !canActNow('ban')) return;
+    handleBanDrop(selectedHero);
+    setSelectedHero(null);
+  };
+
   /* Render helpers */
-  const renderMainGrid = (mainTiles, playerLabel, playerId, isPickForPlayer, mainCount) => (
+  const renderMainGrid = (mainTiles, playerLabel, playerId, isPickForPlayer, mainCount, opts = {}) => (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ fontSize: 'var(--font-lg, 0.95rem)', fontWeight: 700, color: '#bdbdbd', marginBottom: 'var(--gap-small, 4px)' }}>{playerLabel}</div>
+      {!opts.hideLabel && (
+        <div style={{ fontSize: 'var(--font-lg, 0.95rem)', fontWeight: 700, color: '#bdbdbd', marginBottom: 'var(--gap-small, 4px)' }}>{playerLabel}</div>
+      )}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, 1fr)',
@@ -727,17 +836,18 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         borderRadius: 'var(--tile-border-radius, 6px)',
         transition: 'background 0.3s ease'
       }}>
-        {(playerId === 'player3' ? [0,1,2,3,4,5,6,7,8] : mainTiles.map((_, i) => i)).map((i) => {
+        {(opts.order || (playerId === 'player3' ? [0,1,2,3,4,5,6,7,8] : mainTiles.map((_, i) => i))).map((i) => {
           const tile = mainTiles[i];
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
           const highlightFor = isPickForPlayer ? playerId : null;
-          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} />;
+          const tapTarget = !!selectedHero && !disabled;
+          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} />;
         })}
       </div>
     </div>
   );
 
-  const renderReserveColumn = (reserveTiles, playerLabel, playerId, isPickForPlayer, reserveCount) => (
+  const renderReserveColumn = (reserveTiles, playerLabel, playerId, isPickForPlayer, reserveCount, opts = {}) => (
     <div style={{
       display: 'flex',
       flexDirection: 'column',
@@ -752,10 +862,37 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       {reserveTiles.map((tile, index) => {
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
-        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} />;
+        const tapTarget = !!selectedHero && !disabled;
+        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} />;
       })}
     </div>
   );
+
+  const isPickFor = (playerId) => !!(currentAction && currentAction.type === 'pick' && currentAction.player === playerId && (!localPlayerId || localPlayerId === playerId));
+
+  // Hint and button shown with the selected hero, in both layouts.
+  const renderActionBar = () => {
+    const banTurn = canActNow('ban');
+    const pickTurn = canActNow('pick');
+    let hint = null;
+    if (selectedHero && pickTurn) hint = 'Tap a glowing slot to place';
+    else if (!selectedHero && banTurn) hint = 'Tap a hero, then Ban';
+    else if (!selectedHero && pickTurn) hint = 'Tap a hero to pick';
+    return (
+      <div className="db-action-bar">
+        <div className="db-action-text">
+          {selectedHero ? <strong>{selectedHero.name}</strong> : (focusHero ? <span>{focusHero.name}</span> : null)}
+          {hint ? <span className="db-action-hint">{hint}</span> : null}
+        </div>
+        {isPhone && focusHero && (
+          <button className="db-action-btn db-action-btn-secondary" onClick={() => setShowDetails(true)}>Details</button>
+        )}
+        {selectedHero && banTurn && (
+          <button className="db-action-btn db-action-btn-ban" onClick={handleBanSelected}>Ban</button>
+        )}
+      </div>
+    );
+  };
 
   /* Player sections arranged so players face each other horizontally.
      Reserves are on the outer sides (player1 reserve on left, player2 reserve on right). */
@@ -828,9 +965,86 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     );
   }
 
+  // Phone held upright: opponent's board on top, yours below it, hero pool at
+  // the bottom within thumb reach. Three-player mode keeps the desktop layout.
+  if (isPhone && gameMode !== 'ffa3') {
+    const bottomId = localPlayerId === 'player2' ? 'player2' : 'player1';
+    const topId = bottomId === 'player1' ? 'player2' : 'player1';
+    const order = portraitTileOrder(bottomId === 'player2');
+    const sides = {
+      player1: { main: p1Main, reserve: p1Reserve, label: matchPlayers?.p1 || 'Player 1', color: '#4fc3f7' },
+      player2: { main: p2Main, reserve: p2Reserve, label: matchPlayers?.p2 || 'Player 2', color: '#ffb74d' },
+    };
+    const renderPortraitSide = (playerId, tileSize) => {
+      const side = sides[playerId];
+      const isPick = isPickFor(playerId);
+      const mainCount = side.main.filter(t => t.hero).length;
+      const reserveCount = side.reserve.filter(t => t.hero).length;
+      return (
+        <div className="db-portrait-side" style={{ '--tile-size': tileSize }}>
+          <div className="db-portrait-label" style={{ color: side.color }}>
+            {side.label} <span className="db-portrait-count">{mainCount + reserveCount}/7</span>
+          </div>
+          <div className="db-portrait-row">
+            {renderMainGrid(side.main, side.label, playerId, isPick, mainCount, { order, showEffects: false, hideLabel: true })}
+            {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { showEffects: false })}
+          </div>
+        </div>
+      );
+    };
+
+    const actor = currentAction ? sides[currentAction.player] : null;
+    const actorIsLocal = !!(currentAction && (!localPlayerId || currentAction.player === localPlayerId));
+    let status;
+    if (finished) status = 'Draft complete';
+    else if (!currentAction) status = 'Waiting…';
+    else if (actorIsLocal && localPlayerId) status = currentAction.type === 'ban' ? 'Your ban' : 'Your pick';
+    else if (actorIsLocal) status = `${actor?.label || currentAction.player}: ${currentAction.type}`;
+    else status = `${actor?.label || 'Opponent'} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
+
+    // Five pool cards per row across the screen width.
+    const poolScale = Math.max(0.6, Math.min(1.2, ((window.innerWidth - 40) / 5) / 78));
+
+    return (
+      <DndProvider backend={HTML5Backend}>
+        <div className="draft-board-root draft-portrait">
+          <div className={`db-portrait-status ${actorIsLocal && !finished ? 'db-portrait-status-mine' : ''}`}>
+            <span>{status}</span>
+            {bans.length > 0 && (
+              <span className="db-portrait-bans">Banned: {bans.map(h => h.name).join(', ')}</span>
+            )}
+          </div>
+
+          {renderPortraitSide(topId, 'calc(80px * var(--ui-scale))')}
+          {renderPortraitSide(bottomId, 'calc(100px * var(--ui-scale))')}
+
+          {finished ? (
+            <button className="db-action-btn db-start-battle" onClick={() => socket && socket.emit('makeMove', { type: 'startBattle' })}>
+              Start Battle
+            </button>
+          ) : renderActionBar()}
+
+          <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
+            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} />)}
+            {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 6 }}>No heroes left</div>}
+          </div>
+
+          {showDetails && focusHero && (
+            <div className="db-details-backdrop" onClick={() => setShowDetails(false)}>
+              <div className="db-details-sheet" onClick={(e) => e.stopPropagation()}>
+                <HeroDetails hero={focusHero} />
+                <button className="db-action-btn db-action-btn-secondary" style={{ marginTop: 12, width: '100%' }} onClick={() => setShowDetails(false)}>Close</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </DndProvider>
+    );
+  }
+
   return (
     <DndProvider backend={HTML5Backend}>
-      <div className="draft-board-root" style={{ 
+      <div className="draft-board-root" style={{
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center',
@@ -891,9 +1105,16 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
                   boxSizing: 'border-box'
                 }}
               >
-                {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onHover={handleHeroHover} onUnhover={handleTileUnhover} />)}
+                {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onHover={handleHeroHover} onUnhover={handleTileUnhover} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} />)}
                 {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 'var(--padding-small, 6px)' }}>No heroes left</div>}
               </div>
+            </div>
+
+            <div style={{
+              width: boardsWidth > 0 ? boardsWidth : '100%',
+              maxWidth: boardsWidth > 0 ? boardsWidth : '100%'
+            }}>
+              {renderActionBar()}
             </div>
 
             {/* Hero info box - shows spell details on hover */}
@@ -912,62 +1133,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
                 lineHeight: 1.2, 
                 color: '#e0e0e0'
               }}>
-                {hoverInfo && hoverInfo.hero ? (
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 'calc(12px * var(--ui-scale, 1))', marginBottom: 2 }}>{hoverInfo.hero.name}</div>
-                    <div style={{ marginTop: 2 }}>
-                      <span style={{ fontWeight: 600 }}>{(() => { const s = hoverInfo.hero?.spells?.front; const sd = s ? getSpellById(s.id) : null; return s ? `Front - ${sd?.name || s.id} [${s.cost || '?'}]: ` : 'Front: '; })()}</span>
-                      <span>{(() => { const s = hoverInfo.hero?.spells?.front; const sd = s ? getSpellById(s.id) : null; return sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—'; })()}</span>
-                    </div>
-                    <div style={{ marginTop: 2 }}>
-                      <span style={{ fontWeight: 600 }}>{(() => { const s = hoverInfo.hero?.spells?.middle; const sd = s ? getSpellById(s.id) : null; return s ? `Middle - ${sd?.name || s.id} [${s.cost || '?'}]: ` : 'Middle: '; })()}</span>
-                      <span>{(() => { const s = hoverInfo.hero?.spells?.middle; const sd = s ? getSpellById(s.id) : null; return sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—'; })()}</span>
-                    </div>
-                    <div style={{ marginTop: 2 }}>
-                      <span style={{ fontWeight: 600 }}>{(() => { const s = hoverInfo.hero?.spells?.back; const sd = s ? getSpellById(s.id) : null; return s ? `Back - ${sd?.name || s.id} [${s.cost || '?'}]: ` : 'Back: '; })()}</span>
-                      <span>{(() => { const s = hoverInfo.hero?.spells?.back; const sd = s ? getSpellById(s.id) : null; return sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—'; })()}</span>
-                    </div>
-                    {/* Passive (if present) */}
-                    {(() => {
-                      const passives = hoverInfo.hero?.passives || [];
-                      const posMods = hoverInfo.hero?.positionalModifiers;
-                      if ((!passives || !passives.length) && !posMods) return null;
-                      const renderPositional = () => {
-                        if (!posMods) return null;
-                        const rows = Object.keys(posMods || {});
-                        const parts = [];
-                        rows.forEach((r) => {
-                          const mods = posMods[r];
-                          if (!mods) return;
-                          Object.keys(mods).forEach((stat) => {
-                            const val = mods[stat];
-                            const statLabel = stat === 'armor' ? 'Armor' : (stat === 'speed' ? 'Speed' : stat.charAt(0).toUpperCase() + stat.slice(1));
-                            parts.push(`${r} ${val >= 0 ? '+' + val : val} ${statLabel}`);
-                          });
-                        });
-                        if (!parts.length) return null;
-                        return <span><span style={{ fontWeight: 700 }}>Shapeshift:</span> {parts.join(', ')}</span>;
-                      };
-                      return (
-                        <div style={{ marginTop: 2 }}>
-                          <span style={{ fontWeight: 600 }}>Passive: </span>
-                          {renderPositional()}
-                          {passives.map((p, pi) => {
-                            let eff = null;
-                            if (!p) return null;
-                            if (typeof p === 'string') eff = getEffectByName(p);
-                            else if (p && p.name) eff = p;
-                            else if (p && p.effect) eff = getEffectByName(p.effect);
-                            const pname = (eff && eff.name) || (p && p.name) || String(p);
-                            const pdesc = (eff && eff.description) || (p && p.description) || '';
-                            return <span key={`pass-${pi}`}><span style={{ fontWeight: 700 }}>{pname}:</span> {pdesc} </span>;
-                          })}
-                        </div>
-                      );
-                    })()}
-                  </div>
+                {(hoverInfo && hoverInfo.hero) || focusHero ? (
+                  <HeroDetails hero={(hoverInfo && hoverInfo.hero) || focusHero} />
                 ) : (
-                  <div style={{ color: '#888' }}>Hover over a hero to see spell details.</div>
+                  <div style={{ color: '#888' }}>Hover over or tap a hero to see spell details.</div>
                 )}
               </div>
             </div>

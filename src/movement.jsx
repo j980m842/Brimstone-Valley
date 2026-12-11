@@ -251,6 +251,30 @@ export function useMovement({
     }
   }, [movementPhase, handleSwapById, addLog]);
 
+  // Tap-to-move: tap one of your heroes, then tap the tile to swap it with.
+  // Tapping the selected hero again cancels.
+  const [selected, setSelected] = useState(null); // { token, side }
+  const moveKey = movementPhase ? `${movementPhase.index}/${movementPhase.sequence?.length}` : null;
+  useEffect(() => { setSelected(null); }, [moveKey]);
+
+  // Returns true when the tap was used by movement.
+  const onTapTile = useCallback((token, tile) => {
+    if (!movementPhase || !tile) return false;
+    if (!selected) {
+      if (!tile.hero || tile._dead || !canDrag(tile)) return false;
+      setSelected({ token, side: normalizeMover(tile.player) });
+      return true;
+    }
+    if (selected.token === token) {
+      setSelected(null);
+      return true;
+    }
+    const source = selected.token;
+    setSelected(null);
+    handleSwapById(source, token);
+    return true;
+  }, [movementPhase, selected, canDrag, handleSwapById]);
+
   // Auto-skip movement (for auto-play mode) - send skip moves to server
   const skipMovement = useCallback(() => {
     if (!movementPhase) return;
@@ -280,7 +304,7 @@ export function useMovement({
             {`Move ${movementPhase.index + 1} of ${movementPhase.sequence.length} — Next mover: ${moverLabel}`}
           </div>
           <div style={{ fontSize: '0.85rem', color: '#444' }}>
-            Drag a tile you control onto another tile (or reserve) to swap them. When all moves complete, priority will flip.
+            Tap one of your heroes, then tap another tile (or reserve) to swap them. You can also drag. When all moves complete, priority will flip.
           </div>
         </div>
       </div>
@@ -295,6 +319,8 @@ export function useMovement({
     onDragOver,
     onDrop,
     handleSwapById,
+    selected,
+    onTapTile,
     UI
   };
 }
