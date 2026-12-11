@@ -1,0 +1,218 @@
+import React from 'react';
+
+// Combat log: turns battle steps into short, grouped lines.
+//
+// A cast and everything it causes (damage, healing, effects) is one line.
+// Consecutive energy gains, effect ticks and effect applications are merged
+// into one line each, so a round reads as a short list of what happened.
+//
+// Entries are plain objects so the log can be built up with a pure reducer:
+//   { kind: 'round', round }
+//   { kind: 'cast', caster, spell, targets: [{ who, dmg, heal, effects }], open }
+//   { kind: 'pulse', effect, action, items: [{ who, amount }] }
+//   { kind: 'energy', effect, items: [{ who, amount }] }
+//   { kind: 'applied', effect, whos: [who] }
+//   { kind: 'trigger', who, effect }
+//   { kind: 'defeated', who }
+// where `who` is { name, side } and side is 'p1', 'p2' or 'p3'.
+
+export const COMBAT_LOG_LIMIT = 150;
+
+const sameWho = (a, b) => !!a && !!b && a.name === b.name && a.side === b.side;
+
+function replaceLast(entries, entry) {
+  const next = entries.slice(0, -1);
+  next.push(entry);
+  return next;
+}
+
+function push(entries, entry) {
+  const next = [...entries, entry];
+  return next.length > COMBAT_LOG_LIMIT ? next.slice(-COMBAT_LOG_LIMIT) : next;
+}
+
+// Index of the cast line that is still collecting results, if any.
+function openCastIndex(entries) {
+  for (let i = entries.length - 1; i >= 0 && i >= entries.length - 4; i--) {
+    if (entries[i].kind === 'cast') return entries[i].open ? i : -1;
+  }
+  return -1;
+}
+
+function updateCastTarget(entries, castIdx, who, change) {
+  const cast = entries[castIdx];
+  const targets = cast.targets.slice();
+  let ti = targets.findIndex(t => sameWho(t.who, who));
+  if (ti < 0) {
+    targets.push({ who, dmg: 0, heal: 0, effects: [] });
+    ti = targets.length - 1;
+  }
+  targets[ti] = change({ ...targets[ti], effects: targets[ti].effects.slice() });
+  const next = entries.slice();
+  next[castIdx] = { ...cast, targets };
+  return next;
+}
+
+// event: a step already resolved to names, see toCombatEvent in BattlePhase.
+export function reduceCombatLog(entries, event) {
+  if (!event) return entries;
+  const last = entries[entries.length - 1];
+  switch (event.type) {
+    case 'round':
+      if (last && last.kind === 'round' && last.round === event.round) return entries;
+      return push(entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e)), { kind: 'round', round: event.round });
+
+    case 'cast': {
+      const closed = entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e));
+      const targets = [];
+      (event.targets || []).forEach(({ who, effects }) => {
+        if (!who) return;
+        const existing = targets.find(t => sameWho(t.who, who));
+        if (existing) {
+          (effects || []).forEach(n => { if (!existing.effects.includes(n)) existing.effects.push(n); });
+        } else {
+          targets.push({ who, dmg: 0, heal: 0, effects: [...new Set(effects || [])] });
+        }
+      });
+      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, targets, open: true });
+    }
+
+    case 'castDone': {
+      const ci = openCastIndex(entries);
+      if (ci < 0) return entries;
+      const next = entries.slice();
+      next[ci] = { ...next[ci], open: false };
+      return next;
+    }
+
+    case 'pulse': {
+      const amount = Number(event.amount || 0);
+      if (!event.who || amount <= 0) return entries;
+      const ci = event.effect === 'Spell' ? openCastIndex(entries) : -1;
+      if (ci >= 0) {
+        return updateCastTarget(entries, ci, event.who, t => (
+          event.action === 'heal' ? { ...t, heal: t.heal + amount } : { ...t, dmg: t.dmg + amount }
+        ));
+      }
+      if (last && last.kind === 'pulse' && last.effect === event.effect && last.action === event.action) {
+        return replaceLast(entries, { ...last, items: [...last.items, { who: event.who, amount }] });
+      }
+      return push(entries, { kind: 'pulse', effect: event.effect, action: event.action, items: [{ who: event.who, amount }] });
+    }
+
+    case 'energy': {
+      const amount = Number(event.amount || 0);
+      if (!event.who || amount === 0) return entries;
+      const effect = event.effect || null;
+      if (last && last.kind === 'energy' && last.effect === effect) {
+        return replaceLast(entries, { ...last, items: [...last.items, { who: event.who, amount }] });
+      }
+      return push(entries, { kind: 'energy', effect, items: [{ who: event.who, amount }] });
+    }
+
+    case 'applied': {
+      if (!event.who || !event.effect) return entries;
+      const ci = openCastIndex(entries);
+      if (ci >= 0) {
+        return updateCastTarget(entries, ci, event.who, t => (
+          t.effects.includes(event.effect) ? t : { ...t, effects: [...t.effects, event.effect] }
+        ));
+      }
+      if (last && last.kind === 'applied' && last.effect === event.effect) {
+        if (last.whos.some(w => sameWho(w, event.who))) return entries;
+        return replaceLast(entries, { ...last, whos: [...last.whos, event.who] });
+      }
+      return push(entries, { kind: 'applied', effect: event.effect, whos: [event.who] });
+    }
+
+    case 'trigger':
+      return push(entries, { kind: 'trigger', who: event.who, effect: event.effect });
+
+    case 'defeated':
+      return push(entries, { kind: 'defeated', who: event.who });
+
+    default:
+      return entries;
+  }
+}
+
+// ---- Rendering ----
+
+const SIDE_COLORS = { p1: '#4fc3f7', p2: '#ffb74d', p3: '#ce93d8' };
+const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#c4a8ff', energy: '#ffd54f', muted: '#94a3b8' };
+
+function Who({ who }) {
+  if (!who) return <span>Someone</span>;
+  return <span style={{ color: SIDE_COLORS[who.side] || '#e0e0e0', fontWeight: 600 }}>{who.name}</span>;
+}
+
+function joinWith(items, render, sep = ', ') {
+  const out = [];
+  items.forEach((item, i) => {
+    if (i > 0) out.push(sep);
+    out.push(<React.Fragment key={i}>{render(item, i)}</React.Fragment>);
+  });
+  return out;
+}
+
+function CastTarget({ t }) {
+  const bits = [];
+  if (t.dmg > 0) bits.push(<span key="d" style={{ color: C.dmg }}>{` −${t.dmg}`}</span>);
+  if (t.heal > 0) bits.push(<span key="h" style={{ color: C.heal }}>{` +${t.heal}`}</span>);
+  if (t.effects.length) bits.push(<span key="e" style={{ color: C.effect }}>{` ${t.effects.join(', ')}`}</span>);
+  return <><Who who={t.who} />{bits}</>;
+}
+
+export function CombatLogLine({ entry }) {
+  switch (entry.kind) {
+    case 'round':
+      return <div className="cl-round">Round {entry.round}</div>;
+    case 'cast': {
+      const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length);
+      return (
+        <div className="cl-line">
+          <Who who={entry.caster} /> <span style={{ color: C.muted }}>used</span> {entry.spell}
+          {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} />)}</> : null}
+        </div>
+      );
+    }
+    case 'pulse':
+      return (
+        <div className="cl-line">
+          <span style={{ color: C.effect }}>{entry.effect}</span>:{' '}
+          {joinWith(entry.items, it => (
+            <><Who who={it.who} /><span style={{ color: entry.action === 'heal' ? C.heal : C.dmg }}>{entry.action === 'heal' ? ` +${it.amount}` : ` −${it.amount}`}</span></>
+          ))}
+        </div>
+      );
+    case 'energy':
+      if (!entry.effect) {
+        return <div className="cl-line cl-quiet">Heroes gained <span style={{ color: C.energy }}>energy</span>.</div>;
+      }
+      return (
+        <div className="cl-line">
+          <span style={{ color: C.effect }}>{entry.effect}</span>:{' '}
+          {joinWith(entry.items, it => (
+            <><Who who={it.who} /><span style={{ color: C.energy }}>{` ${it.amount > 0 ? '+' : '−'}${Math.abs(it.amount)} energy`}</span></>
+          ))}
+        </div>
+      );
+    case 'applied':
+      return (
+        <div className="cl-line">
+          {joinWith(entry.whos, w => <Who who={w} />)} <span style={{ color: C.muted }}>gained</span>{' '}
+          <span style={{ color: C.effect }}>{entry.effect}</span>
+        </div>
+      );
+    case 'trigger':
+      return (
+        <div className="cl-line">
+          <Who who={entry.who} />: <span style={{ color: C.effect }}>{entry.effect || 'effect'}</span> <span style={{ color: C.muted }}>triggered</span>
+        </div>
+      );
+    case 'defeated':
+      return <div className="cl-line cl-defeated"><Who who={entry.who} /> was defeated</div>;
+    default:
+      return null;
+  }
+}

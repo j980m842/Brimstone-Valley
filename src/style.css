@@ -1272,3 +1272,168 @@ html.phone-portrait body {
 .battle-portrait .db-effect-slot-empty { display: none !important; }
 /* Hover lift sticks after a tap on touch screens */
 .battle-portrait .db-tile-highlight-over { transform: none; background: transparent; }
+
+/* Battle screen fills the visible screen; the combat log takes the space
+   left under the boards so the browser's address bar never covers it. */
+.battle-portrait {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.battle-portrait > * { flex-shrink: 0; }
+.bp-portrait-log {
+  flex: 1 1 auto !important;
+  min-height: 72px;
+  margin: 4px 6px 6px;
+  padding: 6px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(20, 20, 36, 0.92);
+  border: 1px solid #3a3a5a;
+  border-radius: 8px;
+  color: #e0e0e0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* Combat log lines (both layouts) */
+.cl-line { padding: 1px 0; }
+.cl-quiet { color: #94a3b8; }
+.cl-round {
+  margin: 6px 0 2px;
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #a78bfa;
+  border-bottom: 1px solid rgba(167, 139, 250, 0.3);
+}
+.cl-round:first-child { margin-top: 0; }
+.cl-defeated { color: #ff8a80; font-weight: 700; }
+
+/* Compact movement banner on phones */
+.mv-phone-bar {
+  margin: 4px 6px 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(46, 125, 50, 0.9);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+.mv-phone-bar-wait { background: rgba(0, 0, 0, 0.6); }
+
+/* Phone: stat numbers colored like their icons, icons dropped to save room */
+html.phone-portrait {
+  -webkit-touch-callout: none;
+}
+html.phone-portrait img { -webkit-user-drag: none; }
+html.phone-portrait .db-tile-stats .db-stat svg,
+html.phone-portrait .db-spell-counters .db-spell-item svg,
+html.phone-portrait .db-mini-stats > div > div,
+html.phone-portrait .db-mini-spells > div > div { display: none !important; }
+html.phone-portrait .db-tile-stats {
+  font-size: calc(1.3rem * var(--ui-scale));
+  font-weight: 800;
+  gap: calc(7px * var(--ui-scale));
+  height: auto;
+  line-height: 1;
+}
+html.phone-portrait .db-spell-counters {
+  font-size: calc(1.2rem * var(--ui-scale));
+  font-weight: 800;
+  line-height: 1;
+}
+html.phone-portrait .db-stat:nth-child(1) { color: #ff69b4; -webkit-text-fill-color: #ff69b4; }
+html.phone-portrait .db-stat:nth-child(2) { color: #cfd8dc; -webkit-text-fill-color: #cfd8dc; }
+html.phone-portrait .db-stat:nth-child(3) { color: #64b5f6; -webkit-text-fill-color: #64b5f6; }
+html.phone-portrait .db-stat:nth-child(4) { color: #ffd54f; -webkit-text-fill-color: #ffd54f; }
+html.phone-portrait .db-spell-item:nth-child(1) { color: #e8a87c; -webkit-text-fill-color: #e8a87c; }
+html.phone-portrait .db-spell-item:nth-child(2) { color: #b9a2ff; -webkit-text-fill-color: #b9a2ff; }
+html.phone-portrait .db-spell-item:nth-child(3) { color: #f59e0b; -webkit-text-fill-color: #f59e0b; }
+html.phone-portrait .db-mini-stats { font-weight: 800; column-gap: 0.4em !important; }
+html.phone-portrait .db-mini-stats > div:nth-child(1) { color: #ff69b4; }
+html.phone-portrait .db-mini-stats > div:nth-child(2) { color: #cfd8dc; }
+html.phone-portrait .db-mini-stats > div:nth-child(3) { color: #64b5f6; }
+html.phone-portrait .db-mini-stats > div:nth-child(4) { color: #ffd54f; }
+html.phone-portrait .db-mini-spells { font-weight: 800; }
+html.phone-portrait .db-mini-spells > div:nth-child(1) { color: #e8a87c; }
+html.phone-portrait .db-mini-spells > div:nth-child(2) { color: #b9a2ff; }
+html.phone-portrait .db-mini-spells > div:nth-child(3) { color: #f59e0b; }
+
+/* Expanded hero card */
+.hc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 6000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.72);
+  animation: hcFade 0.15s ease-out;
+}
+@keyframes hcFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hcGrow { from { transform: scale(0.9); } to { transform: scale(1); } }
+.hc-card {
+  position: relative;
+  width: min(94vw, 440px);
+  height: min(88vh, 700px);
+  height: min(88dvh, 700px);
+  border-radius: 14px;
+  border: 2px solid #90a4ae;
+  overflow: hidden;
+  background-color: #1a1a2e;
+  background-size: cover;
+  background-position: center top;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  animation: hcGrow 0.15s ease-out;
+  color: #f1f1f1;
+}
+.hc-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 18%, rgba(0,0,0,0.35) 32%, rgba(8,8,18,0.88) 48%, rgba(8,8,18,0.94) 100%);
+}
+.hc-content {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.38;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.hc-name { font-size: 24px; font-weight: 800; text-align: center; }
+.hc-stats {
+  display: flex;
+  justify-content: space-around;
+  margin: 6px 0 0;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.hc-stat { text-align: center; min-width: 52px; }
+.hc-stat-value { font-size: 26px; font-weight: 800; line-height: 1.05; }
+.hc-stat-label { font-size: 11px; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.4px; }
+.hc-section { margin-top: 10px; }
+.hc-spells { margin-top: auto; padding-top: 16vh; padding-top: 16dvh; }
+.hc-section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #a78bfa; margin-bottom: 2px; }
+.hc-spell { margin-top: 8px; }
+.hc-spell-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.hc-row-tag { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; }
+.hc-spell-name { font-weight: 700; font-size: 16px; }
+.hc-spell-meta { display: inline-flex; gap: 8px; font-size: 12px; font-weight: 700; margin-left: auto; }
+.hc-desc { color: #e2e8f0; margin-top: 2px; }
+.hc-muted { color: #94a3b8; }
+.hc-hint { margin-top: 12px; text-align: center; font-size: 12px; color: #94a3b8; }

@@ -329,7 +329,7 @@ function SpellSprite({ spellId, cfg, frameMs = 600 }) {
   return <canvas ref={canvasRef} className="bp-spell-sprite" style={{ background: 'transparent' }} />;
 }
 
-function SmallTile({ tile, movement, player, index, isReserve = false, events = [], effectPrecastMap = null, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null }) {
+function SmallTile({ tile, movement, player, index, isReserve = false, events = [], effectPrecastMap = null, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, onShowCard = null }) {
   const isEmpty = !tile || !tile.hero;
   const isMineTile = !!(isEmpty && tile && tile._tileState === 'mine');
   const token = tile && tile.id ? tile.id : (isReserve ? `${player}:reserve:${index}` : `${player}:${index}`);
@@ -343,10 +343,15 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   const tapSelected = !!(movement?.selected && movement.selected.token === token);
   const tapTarget = !!(movement?.selected && movement.selected.side === player && movement.selected.token !== token);
   const tapClasses = `${tapSelected ? 'bp-tile-tap-selected' : ''} ${tapTarget ? 'bp-tile-tap-target' : ''}`;
+  const canShowCard = !!(onShowCard && tile && tile.hero && !tile._dead);
   const handleTap = () => {
     if (movement?.onTapTile && movement.onTapTile(token, { ...(tile || {}), player })) return;
+    if (canShowCard) { onShowCard(tile, player, index, isReserve); return; }
     if (onHoverTile) onHoverTile(tile, player, index);
   };
+  // Holding a hero always opens its card, even mid-move.
+  const longPress = useLongPress(() => { if (canShowCard) onShowCard(tile, player, index, isReserve); });
+  const nativeDraggable = draggable && !onShowCard;
 
   if (isEmpty) {
     return (
@@ -355,7 +360,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           className={`db-tile db-tile-empty ${hover ? 'db-tile-can-drop' : ''} ${tapClasses}`}
           data-token={token}
           data-board-token={boardToken}
-          draggable={draggable}
+          draggable={nativeDraggable}
           onDragStart={e => movement?.onDragStart && movement.onDragStart(e, token)}
           onDragOver={e => { movement?.onDragOver && movement.onDragOver(e); e.preventDefault(); }}
           onDragEnter={e => { setHover(true); e.preventDefault(); onHoverTile && onHoverTile(tile, player, index); }}
@@ -388,7 +393,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           className={`db-tile db-tile-dead ${hover ? 'db-tile-can-drop' : ''} ${tapClasses}`}
           data-token={token}
           data-board-token={boardToken}
-          draggable={draggable}
+          draggable={nativeDraggable}
           onDragStart={e => movement?.onDragStart && movement.onDragStart(e, token)}
           onDragOver={e => { movement?.onDragOver && movement.onDragOver(e); e.preventDefault(); }}
           onDragEnter={e => { setHover(true); e.preventDefault(); onHoverTile && onHoverTile(tile, player, index); }}
@@ -447,7 +452,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
         className={`db-tile db-tile-occupied ${canDragHero ? 'db-tile-can-drag' : ''} ${hover ? 'db-tile-highlight-over' : ''} ${((events||[]).some(ev=>ev.kind==='cast' || ev.kind==='precast')) ? 'bp-cast-glow' : ''} ${((events||[]).some(ev=>ev.kind==='damage')) ? 'bp-damage-shake' : ''} ${((events||[]).some(ev=>ev.kind==='heal')) ? 'bp-heal-glow' : ''} ${((events||[]).some(ev=>ev.kind==='effect-glow')) ? 'bp-effect-glow' : ''} ${((events||[]).some(ev=>ev.kind==='augment-glow')) ? 'bp-augment-glow' : ''} ${tapClasses}`}
         data-token={token}
         data-board-token={boardToken}
-        draggable={draggable}
+        draggable={nativeDraggable}
         onDragStart={e => movement?.onDragStart && movement.onDragStart(e, token)}
         onDragOver={e => { movement?.onDragOver && movement.onDragOver(e); e.preventDefault(); }}
         onDragEnter={e => { setHover(true); onHoverTile && onHoverTile(tile, player, index); }}
@@ -457,6 +462,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
         onMouseLeave={() => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
         onWheel={e => { onTileWheel && onTileWheel(e); }}
           onClick={handleTap}
+        {...longPress}
         title={name}
         style={{ position: 'relative', '--bp-cast-scale': precastScale }}
       >
@@ -581,7 +587,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   );
 }
 
-function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isEliminated = false, isActive = false, eventsMap = {}, effectPrecastMap = {}, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, order = null }){
+function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isEliminated = false, isActive = false, eventsMap = {}, effectPrecastMap = {}, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, order = null, onShowCard = null }){
   const playerClass = player === 'p2' ? 'db-player2' : 'db-player1';
   return (
     <div
@@ -612,7 +618,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
             const reserveKey = `${player}:reserve:${i}`;
             const ev = eventsMap && eventsMap[reserveKey];
             const vkey = `${player}:reserve:${i}`;
-            return <SmallTile key={t && t.id ? t.id : `${player}:reserve:${i}`} tile={t} movement={movement} player={player} index={i} isReserve={isReserve} events={ev} effectPrecastMap={effectPrecastMap} onHoverTile={onHoverTile} onUnhoverTile={onUnhoverTile} onEffectHover={onEffectHover} onEffectOut={onEffectOut} onTileWheel={onTileWheel} />
+            return <SmallTile key={t && t.id ? t.id : `${player}:reserve:${i}`} tile={t} movement={movement} player={player} index={i} isReserve={isReserve} events={ev} effectPrecastMap={effectPrecastMap} onHoverTile={onHoverTile} onUnhoverTile={onUnhoverTile} onEffectHover={onEffectHover} onEffectOut={onEffectOut} onTileWheel={onTileWheel} onShowCard={onShowCard} />
           })}
         </div>
       ) : (
@@ -621,7 +627,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
             const t = tiles[i];
             const key = `${player}:${i}`;
             const ev = eventsMap && eventsMap[key];
-            return <SmallTile key={t && t.id ? t.id : key} tile={t} movement={movement} player={player} index={i} isReserve={isReserve} events={ev} effectPrecastMap={effectPrecastMap} onHoverTile={onHoverTile} onUnhoverTile={onUnhoverTile} onEffectHover={onEffectHover} onEffectOut={onEffectOut} onTileWheel={onTileWheel} />
+            return <SmallTile key={t && t.id ? t.id : key} tile={t} movement={movement} player={player} index={i} isReserve={isReserve} events={ev} effectPrecastMap={effectPrecastMap} onHoverTile={onHoverTile} onUnhoverTile={onUnhoverTile} onEffectHover={onEffectHover} onEffectOut={onEffectOut} onTileWheel={onTileWheel} onShowCard={onShowCard} />
           })}
         </div>
       )}
@@ -631,7 +637,9 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
-import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
+import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
+import { reduceCombatLog, CombatLogLine } from './combatLog.jsx';
+import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 
 export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null }){
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
@@ -659,7 +667,6 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const animationEndTimeRef = useRef(0);
   const [log, setLog] = useState([]);
   const [combatLog, setCombatLog] = useState([]);
-  const lastCombatSeqRef = useRef(0);
   const [showCombatLog, setShowCombatLog] = useState(() => {
     const saved = localStorage.getItem('showBattleCombatLog');
     return saved == null ? true : saved === 'true';
@@ -707,74 +714,106 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return `${boardName}[${token.index}]`;
   }, [resolveTileFromToken]);
 
-  const appendCombatLog = useCallback((msg) => {
-    if (!msg) return;
-    setCombatLog(prev => {
-      const next = [...prev, msg];
-      return next.slice(-80);
+  const tokenWho = useCallback((token) => {
+    const tile = resolveTileFromToken(token);
+    const boardName = String(token?.boardName || token?.board || '');
+    const side = boardName.slice(0, 2);
+    return { name: (tile && tile.hero && tile.hero.name) || formatTokenLabel(token), side };
+  }, [resolveTileFromToken, formatTokenLabel]);
+
+  // Steps are numbered from 1 in every round, so seen steps are tracked per round.
+  const combatSeenSeqRef = useRef(new Set());
+  const combatDeadRef = useRef(new Set());
+  const combatRoundRef = useRef(1);
+  const logCombat = useCallback((event) => {
+    if (event) setCombatLog(prev => reduceCombatLog(prev, event));
+  }, []);
+
+  // Keep the log scrolled to the newest line unless the player scrolled up to read.
+  const combatLogRef = useRef(null);
+  const combatLogPinnedRef = useRef(true);
+  const handleCombatLogScroll = useCallback((e) => {
+    const el = e.currentTarget;
+    combatLogPinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  }, []);
+  React.useLayoutEffect(() => {
+    const el = combatLogRef.current;
+    if (el && combatLogPinnedRef.current) el.scrollTop = el.scrollHeight;
+  }, [combatLog, usePortrait]);
+  // The phone log box shrinks when the movement banner appears; stay at the bottom.
+  useEffect(() => {
+    const el = combatLogRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => {
+      if (combatLogPinnedRef.current) el.scrollTop = el.scrollHeight;
     });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [usePortrait, showCombatLog]);
+
+  // Expanded hero card (phone): opened by tapping or holding a hero.
+  const [cardTile, setCardTile] = useState(null); // { tile, player, index, isReserve }
+  const openHeroCard = useCallback((tile, player, index, isReserve) => {
+    if (tile && tile.hero && !tile._dead) setCardTile({ tile, player, index, isReserve: !!isReserve });
   }, []);
 
   const appendCombatEntriesForAction = useCallback((action) => {
-    if (!action || !showCombatLog) return;
+    if (!action || !(showCombatLog || usePortrait)) return;
     if (typeof action.seq === 'number') {
-      if (action.seq <= lastCombatSeqRef.current) return;
-      lastCombatSeqRef.current = action.seq;
+      const seen = combatSeenSeqRef.current;
+      if (action.seq === 1 && !(seen.size === 1 && seen.has(1))) {
+        seen.clear();
+        logCombat({ type: 'round', round: combatRoundRef.current });
+      } else if (seen.has(action.seq)) {
+        return;
+      }
+      seen.add(action.seq);
     }
 
     if (action.type === 'cast') {
-      const casterLabel = formatTokenLabel(action.caster);
-      const spellName = action.spellId ? (getSpellById(action.spellId)?.name || action.spellId) : 'Spell';
       const results = Array.isArray(action.results) ? action.results : [];
-      results.forEach((result) => {
-        if (!result || !result.target) return;
-        const targetLabel = formatTokenLabel(result.target);
-        const applied = result.applied || (result.effectType ? { type: result.effectType, amount: result.amount } : null);
-        if (applied && applied.type === 'damage' && Number(applied.amount || 0) > 0) {
-          appendCombatLog(`${casterLabel} used ${spellName} on ${targetLabel} for ${Number(applied.amount || 0)} damage.`);
-        }
-        if (applied && applied.type === 'heal' && Number(applied.amount || 0) > 0) {
-          appendCombatLog(`${casterLabel} used ${spellName} on ${targetLabel} for ${Number(applied.amount || 0)} healing.`);
-        }
-        if (!applied) {
-          appendCombatLog(`${casterLabel} used ${spellName} on ${targetLabel}.`);
-        }
-        const effectsApplied = Array.isArray(result.effectsApplied) ? result.effectsApplied.filter(Boolean) : [];
-        if (effectsApplied.length > 0) {
-          appendCombatLog(`${casterLabel} applied ${effectsApplied.join(', ')} to ${targetLabel}.`);
-        }
+      logCombat({
+        type: 'cast',
+        caster: tokenWho(action.caster),
+        spell: action.spellId ? (getSpellById(action.spellId)?.name || action.spellId) : 'a spell',
+        targets: results.filter(r => r && r.target).map(r => ({
+          who: tokenWho(r.target),
+          effects: Array.isArray(r.effectsApplied) ? r.effectsApplied.filter(Boolean) : [],
+        })),
       });
-      return;
+    } else if (action.type === 'castApplied') {
+      logCombat({ type: 'castDone' });
+    } else if (action.type === 'effectPulse' && action.target && (action.action === 'damage' || action.action === 'heal')) {
+      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount });
+    } else if (action.type === 'energyIncrement' && action.target) {
+      logCombat({ type: 'energy', who: tokenWho(action.target), effect: action.effectName || null, amount: action.amount });
+    } else if (action.type === 'effectApplied' && action.target && action.effectName) {
+      logCombat({ type: 'applied', who: tokenWho(action.target), effect: action.effectName });
+    } else if (action.type === 'onRoundStartTriggered') {
+      logCombat({ type: 'trigger', who: action.source ? tokenWho(action.source) : null, effect: action.effectName });
     }
 
-    if (action.type === 'effectPulse' && action.target && Number(action.amount || 0) > 0) {
-      const targetLabel = formatTokenLabel(action.target);
-      const sourceLabel = action.source ? formatTokenLabel(action.source) : null;
-      if (action.action === 'damage') {
-        appendCombatLog(`${sourceLabel ? `${sourceLabel} ` : ''}${action.effectName || 'Effect'} dealt ${Number(action.amount || 0)} damage to ${targetLabel}.`);
-      } else if (action.action === 'heal') {
-        appendCombatLog(`${sourceLabel ? `${sourceLabel} ` : ''}${action.effectName || 'Effect'} healed ${targetLabel} for ${Number(action.amount || 0)}.`);
-      }
-      return;
+    // Defeats: heroes newly marked dead in this step's board snapshot.
+    const st = action.state;
+    if (st) {
+      const dead = combatDeadRef.current;
+      ['p1', 'p2', 'p3'].forEach(side => {
+        (st[`${side}Main`] || []).forEach((tile, i) => {
+          if (!tile || !tile.hero) return;
+          const key = `${side}:${tile.hero.id || tile.hero.name}`;
+          if (tile._dead) {
+            if (!dead.has(key)) {
+              dead.add(key);
+              logCombat({ type: 'defeated', who: { name: tile.hero.name, side } });
+            }
+          } else {
+            dead.delete(key);
+          }
+        });
+      });
     }
 
-    if (action.type === 'energyIncrement' && action.target && Number(action.amount || 0) !== 0) {
-      const targetLabel = formatTokenLabel(action.target);
-      appendCombatLog(`${targetLabel} gained ${Number(action.amount || 0)} Energy${action.effectName ? ` (${action.effectName})` : ''}.`);
-      return;
-    }
-
-    if (action.type === 'effectApplied' && action.target && action.effectName) {
-      const targetLabel = formatTokenLabel(action.target);
-      appendCombatLog(`${targetLabel} gained ${action.effectName}.`);
-      return;
-    }
-
-    if (action.type === 'onRoundStartTriggered') {
-      const sourceLabel = action.source ? formatTokenLabel(action.source) : 'Unknown';
-      appendCombatLog(`Round start: ${sourceLabel} triggered ${action.effectName || 'an effect'}.`);
-    }
-  }, [showCombatLog, formatTokenLabel, appendCombatLog]);
+  }, [showCombatLog, usePortrait, tokenWho, logCombat]);
 
   useEffect(() => {
     const action = gameState?.lastAction;
@@ -2772,7 +2811,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const arrowSide = (phase === 'movement' && movementSide) ? movementSide : prioritySide;
   const canControlRound = !localSide || localSide === prioritySide;
   const hideBattleControls = !!localSide && !aiDifficulty;
-  const displayedRoundNumber = Math.max(1, Number(gameState?.roundNumber ?? gameState?.round ?? 1));
+  // roundNumber counts finished rounds, so the round being played is one more.
+  const displayedRoundNumber = Math.max(1, Number(gameState?.roundNumber ?? gameState?.round ?? 0) + 1);
+  combatRoundRef.current = displayedRoundNumber;
 
   // Phone held upright: opponent's board on top, yours at the bottom, front
   // rows facing each other across the middle. Reserves sit beside each board.
@@ -2788,6 +2829,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       movement, eventsMap, effectPrecastMap,
       onHoverTile: handleHoverTile, onUnhoverTile: handleUnhoverTile,
       onEffectHover: handleEffectHover, onEffectOut: handleEffectOut, onTileWheel: handleTileWheel,
+      onShowCard: openHeroCard,
     };
     const renderSide = (side) => (
       <div className="bp-portrait-side">
@@ -2925,6 +2967,21 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       {/* Movement Phase UI */}
       {phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />}
 
+      {usePortrait && (
+        <div
+          className="bp-portrait-log"
+          ref={combatLogRef}
+          onScroll={handleCombatLogScroll}
+        >
+          {combatLog.length === 0 ? (
+            <div className="cl-line cl-quiet">The battle log appears here. Tap or hold a hero to see its card.</div>
+          ) : (
+            combatLog.map((entry, idx) => <CombatLogLine key={`cl-${idx}`} entry={entry} />)
+          )}
+        </div>
+      )}
+
+      {!usePortrait && (
       <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
         <div style={{
           width: usePortrait ? '100%' : 760,
@@ -3051,8 +3108,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           {/* log moved outside the hover panel to render below the box */}
         </div>
       </div>
+      )}
 
-      {showCombatLog && (
+      {showCombatLog && !usePortrait && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '0 12px 12px 12px' }}>
           <div style={{
             width: usePortrait ? '100%' : 760,
@@ -3068,14 +3126,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             boxSizing: 'border-box'
           }}
             onWheel={handleScrollablePanelWheel}
+            ref={combatLogRef}
+            onScroll={handleCombatLogScroll}
           >
             <div style={{ fontWeight: 700, marginBottom: 4, color: '#a78bfa' }}>Combat Log</div>
             {combatLog.length === 0 ? (
               <div style={{ color: '#6b7280' }}>Status-impact events will appear here.</div>
             ) : (
-              combatLog.map((entry, idx) => (
-                <div key={`combat-log-${idx}`}>{entry}</div>
-              ))
+              combatLog.map((entry, idx) => <CombatLogLine key={`combat-log-${idx}`} entry={entry} />)
             )}
           </div>
         </div>
@@ -3155,13 +3213,26 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 <button onClick={startMovement} disabled={!canControlRound} style={{ padding: '8px 16px', fontSize: 14 }}>Start Movement</button>
               </div>
             )}
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>Log</div>
-            <div style={{ maxHeight: 160, overflow: 'auto', background: '#111', color: '#fff', padding: 8, borderRadius: 6, fontSize: 13 }}>
-              {log.map((l, i) => <div key={`log-${i}`}>{l}</div>)}
-            </div>
+            {!usePortrait && (
+              <>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>Log</div>
+                <div style={{ maxHeight: 160, overflow: 'auto', background: '#111', color: '#fff', padding: 8, borderRadius: 6, fontSize: 13 }}>
+                  {log.map((l, i) => <div key={`log-${i}`}>{l}</div>)}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
+      {cardTile && (() => {
+        // Show live stats: look the hero up again on the current boards.
+        const boards = cardTile.isReserve
+          ? { p1: p1ReserveBoard, p2: p2ReserveBoard, p3: p3ReserveBoard }
+          : { p1: p1Board, p2: p2Board, p3: p3Board };
+        const live = (boards[cardTile.player] || [])[cardTile.index];
+        const tile = live && live.hero && live.hero.name === cardTile.tile.hero.name ? live : cardTile.tile;
+        return <HeroCardOverlay tile={tile} onClose={() => setCardTile(null)} />;
+      })()}
     </div>
   );
 

@@ -8,6 +8,7 @@ import getAssetPath from './utils/assetPath';
 import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
 import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
+import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -125,7 +126,7 @@ function MiniTile({ tile }) {
           ) : null}
 
           {/* Mini stats - compact 2x2 grid */}
-          <div style={{
+          <div className="db-mini-stats" style={{
             zIndex: 2,
             position: 'absolute',
             top: `calc(2px * var(--ui-scale) * ${miniScale})`,
@@ -158,7 +159,7 @@ function MiniTile({ tile }) {
           </div>
 
           {/* Mini spell counters - compact column on right */}
-          <div style={{
+          <div className="db-mini-spells" style={{
             zIndex: 2,
             position: 'absolute',
             top: `calc(2px * var(--ui-scale) * ${miniScale})`,
@@ -219,7 +220,8 @@ function MiniTile({ tile }) {
 }
 
 /* --- Draggable Hero --- */
-function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false }) {
+function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShowCard = null }) {
+  const longPress = useLongPress(() => { if (onShowCard) onShowCard(hero); });
   const [{ isDragging }, drag] = useDrag({
     type: 'HERO',
     item: { hero },
@@ -244,12 +246,13 @@ function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false }) {
 
   return (
     <div
-      ref={drag}
+      ref={onShowCard ? undefined : drag}
       className={selected ? 'db-hero-selected' : ''}
       style={{ opacity: isDragging ? 0.6 : 1, cursor: 'pointer' }}
       onMouseEnter={() => onHover && onHover(hero)}
       onMouseLeave={() => onUnhover && onUnhover()}
       onClick={() => onSelect && onSelect(hero)}
+      {...(onShowCard ? longPress : {})}
     >
       <MiniTile tile={mockTile} />
     </div>
@@ -342,7 +345,8 @@ function EffectsColumn({ tileId }) {
 }
 
 /* --- Droppable Tile --- */
-function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true }) {
+function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true, onShowCard = null }) {
+  const longPress = useLongPress(() => { if (onShowCard && tile.hero) onShowCard(tile.hero); });
   const [{ isOver, canDrop }, drop] = useDrop({
     accept: 'HERO',
     drop: (item) => onHeroDrop(item.hero, tile.player, tile.index, tile.type),
@@ -413,6 +417,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
         onMouseEnter={() => occupied && onHover && onHover(tile)}
         onMouseLeave={() => onUnhover && onUnhover()}
         onClick={() => onTap && onTap(tile)}
+        {...(onShowCard && tile.hero ? longPress : {})}
       >
         {tile.hero ? (
           <>
@@ -636,6 +641,11 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const [selectedHero, setSelectedHero] = useState(null);
   const [focusHero, setFocusHero] = useState(null); // last hero tapped anywhere, for details
   const [showDetails, setShowDetails] = useState(false);
+  const showHeroCard = useCallback((hero) => {
+    if (!hero) return;
+    setFocusHero(hero);
+    setShowDetails(true);
+  }, []);
 
   // Ref to measure the boards container width for hero pool anchoring
   const boardsContainerRef = useRef(null);
@@ -841,7 +851,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
           const highlightFor = isPickForPlayer ? playerId : null;
           const tapTarget = !!selectedHero && !disabled;
-          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} />;
+          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={isPhone ? showHeroCard : null} />;
         })}
       </div>
     </div>
@@ -863,7 +873,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
         const tapTarget = !!selectedHero && !disabled;
-        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} />;
+        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={isPhone ? showHeroCard : null} />;
       })}
     </div>
   );
@@ -1025,17 +1035,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           ) : renderActionBar()}
 
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
-            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} />)}
+            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}
             {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 6 }}>No heroes left</div>}
           </div>
 
           {showDetails && focusHero && (
-            <div className="db-details-backdrop" onClick={() => setShowDetails(false)}>
-              <div className="db-details-sheet" onClick={(e) => e.stopPropagation()}>
-                <HeroDetails hero={focusHero} />
-                <button className="db-action-btn db-action-btn-secondary" style={{ marginTop: 12, width: '100%' }} onClick={() => setShowDetails(false)}>Close</button>
-              </div>
-            </div>
+            <HeroCardOverlay tile={{ hero: focusHero }} onClose={() => setShowDetails(false)} />
           )}
         </div>
       </DndProvider>

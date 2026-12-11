@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { isPhonePortraitViewport } from './phoneLayout.js';
 
 // movement.jsx
 // Exports a hook `useMovement` that encapsulates the movement phase logic,
@@ -296,6 +297,15 @@ export function useMovement({
     if (!movementPhase) return null;
     const moverCode = normalizeMover(movementPhase.sequence[movementPhase.index]);
     const moverLabel = moverCode === 'p1' ? 'Player 1' : (moverCode === 'p2' ? 'Player 2' : 'Player 3');
+    if (isPhonePortraitViewport()) {
+      const mine = aiDifficulty ? moverCode === 'p1' : (!localSide || moverCode === localSide);
+      return (
+        <div className={`mv-phone-bar${mine ? '' : ' mv-phone-bar-wait'}`}>
+          <strong>Move {movementPhase.index + 1}/{movementPhase.sequence.length}</strong>
+          {mine ? ' · Tap your hero, then a tile to swap' : ` · ${moverLabel} is moving`}
+        </div>
+      );
+    }
     return (
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
         <div style={{ width: 800, maxWidth: '100%', background: '#fff', borderRadius: 8, padding: 10, boxShadow: '0 1px 0 rgba(0,0,0,0.06)', color: '#111' }}>
@@ -309,7 +319,7 @@ export function useMovement({
         </div>
       </div>
     );
-  }, [movementPhase]);
+  }, [movementPhase, aiDifficulty, localSide]);
 
   return {
     movementPhase,
