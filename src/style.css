@@ -1150,7 +1150,7 @@ html.phone-portrait body {
   height: 100vh;
   height: 100dvh;
   min-height: 0 !important;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) !important;
+  padding: 6px 8px 0 !important; /* hero list runs off the bottom edge */
   box-sizing: border-box;
   overflow: hidden;
   color: #fff;
@@ -1190,6 +1190,11 @@ html.phone-portrait body {
   justify-content: center;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  /* Cards are cut by the screen edge (shows there is more to scroll);
+     the space for the iPhone home bar is inside the scroll area. */
+  margin-bottom: 0;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important;
+  border-radius: 0;
 }
 .db-details-backdrop {
   position: fixed;
