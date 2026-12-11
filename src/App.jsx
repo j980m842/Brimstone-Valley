@@ -167,7 +167,9 @@ function App() {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       transports: ['websocket'],
-      rememberUpgrade: !localServer
+      rememberUpgrade: !localServer,
+      // Tells the server this client can rebuild battle steps from board changes.
+      query: { stepPatch: '1' }
     });
     setSocket(newSocket);
     setOnlineSocket(newSocket); // Keep reference to online socket
