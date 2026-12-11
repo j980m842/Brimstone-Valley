@@ -13,9 +13,9 @@ export const STAT_COLORS = {
   speed: '#64b5f6',
   energy: '#ffd54f',
   spellPower: '#ce93d8',
-  front: '#e8a87c',
-  middle: '#a78bfa',
-  back: '#f59e0b',
+  front: '#8c5cff',
+  middle: '#a98bff',
+  back: '#d9ccff',
 };
 
 // Long press (about half a second) on touch or mouse. Spread the returned
