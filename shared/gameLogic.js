@@ -731,6 +731,14 @@ export async function processMove(gameState, action, io = null, options = {}) {
       break;
     case 'startBattle':
       newState.phase = 'battle';
+      // Who acts first is decided by a coin flip (the battle screen spins the
+      // priority sign to show it), unless the caller already chose.
+      if (action.priorityPlayer) {
+        newState.priorityPlayer = action.priorityPlayer;
+      } else {
+        const contenders = newState.gameMode === 'ffa3' ? ['player1', 'player2', 'player3'] : ['player1', 'player2'];
+        newState.priorityPlayer = contenders[Math.floor(Math.random() * contenders.length)];
+      }
       break;
     case 'startRound':
       // Execute a battle round
@@ -798,7 +806,9 @@ export async function processMove(gameState, action, io = null, options = {}) {
             postEffectDelayMs: 0,
             reactionDelayMs: 0,
             postCastDelayMs: 500,
-            speedMultiplier
+            speedMultiplier,
+            // Steps are queued and played back by the clients; don't wait while computing.
+            realtimeDelays: false
           }
         );
         if (result && result.lastCastActionBySide) {

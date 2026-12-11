@@ -1,4 +1,5 @@
 import React from 'react';
+import { EFFECTS } from './effects.js';
 
 // Combat log: turns battle steps into short, grouped lines.
 //
@@ -141,6 +142,26 @@ export function reduceCombatLog(entries, event) {
 const SIDE_COLORS = { p1: '#4fc3f7', p2: '#ffb74d', p3: '#ce93d8' };
 const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#f0b87a', energy: '#ffd54f', muted: '#b9aa98' };
 
+// Effect names are colored by what they do: helpful (buff) aqua green,
+// harmful (debuff) a muddy red-brown, anything else warm tan.
+const EFFECT_COLORS = { buff: '#3fd0b0', debuff: '#b25a3c' };
+const normName = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const EFFECT_KIND_BY_NAME = (() => {
+  const map = {};
+  Object.entries(EFFECTS || {}).forEach(([key, e]) => {
+    if (!e) return;
+    map[normName(key)] = e.kind;
+    if (e.name) map[normName(e.name)] = e.kind;
+  });
+  return map;
+})();
+export function effectColor(name) {
+  return EFFECT_COLORS[EFFECT_KIND_BY_NAME[normName(name)]] || C.effect;
+}
+function Fx({ name }) {
+  return <span style={{ color: effectColor(name) }}>{name}</span>;
+}
+
 function Who({ who }) {
   if (!who) return <span>Someone</span>;
   return <span style={{ color: SIDE_COLORS[who.side] || '#e0e0e0', fontWeight: 600 }}>{who.name}</span>;
@@ -159,7 +180,7 @@ function CastTarget({ t }) {
   const bits = [];
   if (t.dmg > 0) bits.push(<span key="d" style={{ color: C.dmg }}>{` −${t.dmg}`}</span>);
   if (t.heal > 0) bits.push(<span key="h" style={{ color: C.heal }}>{` +${t.heal}`}</span>);
-  if (t.effects.length) bits.push(<span key="e" style={{ color: C.effect }}>{` ${t.effects.join(', ')}`}</span>);
+  if (t.effects.length) bits.push(<span key="e"> {joinWith(t.effects, n => <Fx name={n} />)}</span>);
   return <><Who who={t.who} />{bits}</>;
 }
 
@@ -179,7 +200,7 @@ export function CombatLogLine({ entry }) {
     case 'pulse':
       return (
         <div className="cl-line">
-          <span style={{ color: C.effect }}>{entry.effect}</span>:{' '}
+          <Fx name={entry.effect} />:{' '}
           {joinWith(entry.items, it => (
             <><Who who={it.who} /><span style={{ color: entry.action === 'heal' ? C.heal : C.dmg }}>{entry.action === 'heal' ? ` +${it.amount}` : ` −${it.amount}`}</span></>
           ))}
@@ -191,7 +212,7 @@ export function CombatLogLine({ entry }) {
       }
       return (
         <div className="cl-line">
-          <span style={{ color: C.effect }}>{entry.effect}</span>:{' '}
+          <Fx name={entry.effect} />:{' '}
           {joinWith(entry.items, it => (
             <><Who who={it.who} /><span style={{ color: C.energy }}>{` ${it.amount > 0 ? '+' : '−'}${Math.abs(it.amount)} energy`}</span></>
           ))}
@@ -201,13 +222,13 @@ export function CombatLogLine({ entry }) {
       return (
         <div className="cl-line">
           {joinWith(entry.whos, w => <Who who={w} />)} <span style={{ color: C.muted }}>gained</span>{' '}
-          <span style={{ color: C.effect }}>{entry.effect}</span>
+          <Fx name={entry.effect} />
         </div>
       );
     case 'trigger':
       return (
         <div className="cl-line">
-          <Who who={entry.who} />: <span style={{ color: C.effect }}>{entry.effect || 'effect'}</span> <span style={{ color: C.muted }}>triggered</span>
+          <Who who={entry.who} />: <Fx name={entry.effect || 'effect'} /> <span style={{ color: C.muted }}>triggered</span>
         </div>
       );
     case 'defeated':

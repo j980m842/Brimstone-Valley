@@ -509,8 +509,11 @@ function getCastOrder(casts = [], p1Board = [], p2Board = [], p3Board = [], prio
   return { ordered, priorityPlayer };
 }
 
-export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p1Reserve = [], p2Reserve = [], p3Reserve = [], addLog, priorityPlayer = 'player1', roundNumber = 1, lastCastActionBySide = null, gameMode = null }, { castDelayMs = 700, onStep, postEffectDelayMs = 0, reactionDelayMs = 1000, postCastDelayMs = 500, quiet = false, speedMultiplier = 1, rowBasicAttackWhenSlotEmpty = true } = {}) {
+export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p1Reserve = [], p2Reserve = [], p3Reserve = [], addLog, priorityPlayer = 'player1', roundNumber = 1, lastCastActionBySide = null, gameMode = null }, { castDelayMs = 700, onStep, postEffectDelayMs = 0, reactionDelayMs = 1000, postCastDelayMs = 500, quiet = false, speedMultiplier = 1, rowBasicAttackWhenSlotEmpty = true, realtimeDelays = true } = {}) {
   const normalizedSpeedMultiplier = Math.max(1, Number(speedMultiplier || 1));
+  // When the caller only collects steps to play back later, waiting in real
+  // time just delays the first step. The step durations are unchanged.
+  const waitMs = (ms) => (realtimeDelays ? new Promise(res => setTimeout(res, ms)) : Promise.resolve());
   const scaleDelay = (ms) => Math.max(0, Math.floor(Number(ms || 0) / normalizedSpeedMultiplier));
   const scaledPostCastDelayMs = scaleDelay(postCastDelayMs);
   const healingAugmentsActive = Number(roundNumber || 1) <= HEALING_DURATION_CAP_ROUNDS;
@@ -974,7 +977,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
                     onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: { type: 'energyIncrement', target: { boardName, index: idx }, amount: 1, effectName: 'Frenzy' } });
                   }
                   // Wait for the emote animation to display
-                  await new Promise(res => setTimeout(res, scaleDelay(800)));
+                  await waitMs(scaleDelay(800));
                   tile.currentEnergy = (typeof tile.currentEnergy === 'number' ? tile.currentEnergy : (tile.hero && tile.hero.energy) || 0) + 1;
                   clampEnergy(tile);
                   addLog && addLog(`  > ${boardName}[${idx}] gained 1 Energy from Frenzy (now ${tile.currentEnergy})`);
@@ -1509,7 +1512,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
         try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: pauseAction }); } catch (e) {}
       }
     } catch (e) {}
-    await new Promise(res => setTimeout(res, Number(scaledPostEffectDelayMs)));
+    await waitMs(Number(scaledPostEffectDelayMs));
   }
 
   // Apply energy increments sequentially (emit event BEFORE applying each increment)
@@ -1678,7 +1681,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: pulse }); } catch (e) {}
           }
         });
-        try { await new Promise(res => setTimeout(res, scaleDelay(500))); } catch (e) {}
+        try { await waitMs(scaleDelay(500)); } catch (e) {}
       }
 
       pendingOnDeathApplies.forEach((ap) => {
@@ -5377,7 +5380,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: pulse }); } catch (e) {}
           }
         });
-        try { await new Promise(res => setTimeout(res, scaleDelay(500))); } catch (e) {}
+        try { await waitMs(scaleDelay(500)); } catch (e) {}
       }
 
       pendingOnDeathApplies.forEach(ap => {
@@ -5612,7 +5615,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     // corresponding damage/heal pulses.
     try {
       if (typeof scaledPostCastDelayMs === 'number' && scaledPostCastDelayMs > 0) {
-        await new Promise(res => setTimeout(res, Number(scaledPostCastDelayMs || 0)));
+        await waitMs(Number(scaledPostCastDelayMs || 0));
       }
     } catch (e) {}
 
@@ -6038,7 +6041,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: pulse }); } catch (e) {}
             }
           });
-          try { await new Promise(res => setTimeout(res, scaleDelay(500))); } catch (e) {}
+          try { await waitMs(scaleDelay(500)); } catch (e) {}
         }
 
         pendingOnDeathApplies.forEach(ap => {
@@ -6202,7 +6205,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     try {
       // Notify UI that engine is pausing between casts (duration in ms)
       try { if (typeof onStep === 'function') onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), priorityPlayer, lastAction: { type: 'postCastWait', duration: scaledPostCastDelayMs } }); } catch (e) {}
-      await new Promise(res => setTimeout(res, scaledPostCastDelayMs));
+      await waitMs(scaledPostCastDelayMs);
       if (movedHeroLocationsThisCast.length > 0) {
         const getBoardByName = (boardName) => {
           if ((boardName || '').startsWith('p1')) return cP1;

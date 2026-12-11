@@ -20,7 +20,7 @@ export function isPhonePortraitViewport() {
 // UI scale that fits two 3x3 boards plus a reserve column on screen.
 export function computePhoneUiScale(width, height) {
   const byWidth = (width - 16) / 520;
-  const byHeight = (height - 200) / 800;
+  const byHeight = (height - 240) / 800; // leaves room for 4+ log lines
   return Math.max(0.45, Math.min(1, byWidth, byHeight));
 }
 

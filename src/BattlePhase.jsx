@@ -175,30 +175,99 @@ function BookIcon() {
   );
 }
 
-/* Priority Arrow - points toward the player with priority */
-function PriorityArrow({ direction = 'left' }) {
-  // direction: 'left' points to P1, 'right' points to P2
-  const isLeft = direction === 'left';
-  const transform = direction === 'left' ? 'scaleX(-1)' : (direction === 'down' ? 'rotate(90deg)' : (direction === 'up' ? 'rotate(-90deg)' : 'none'));
+/* Priority sign: a weathered wooden road-sign plank that points at the
+   player with priority. It turns the short way when priority changes (with a
+   small pulse so it gets noticed) and spins a few times before settling when
+   priority is decided by a coin flip (spinKey changes). */
+const SIGN_ANGLES = { right: 0, down: 90, left: 180, up: 270 };
+const SIGN_SPIN_MS = 1900;
+function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
+  const target = SIGN_ANGLES[direction] ?? 0;
+  const [angle, setAngle] = useState(target);
+  const [mode, setMode] = useState('idle'); // idle | pulse | spin
+  const angleRef = useRef(target);
+  const spinBaseRef = useRef(null); // angle where the current spin began
+  const lastSpinKeyRef = useRef(spinKey);
+  const timerRef = useRef(null);
+  const startRef = useRef(0);
+  useEffect(() => () => { clearTimeout(timerRef.current); clearTimeout(startRef.current); }, []);
+  useEffect(() => {
+    const cur = angleRef.current;
+    let next = cur;
+    let nextMode = null;
+    let ms = 0;
+    if (spinKey !== lastSpinKeyRef.current) {
+      lastSpinKeyRef.current = spinKey;
+      spinBaseRef.current = cur;
+      next = cur + 1080 + (((target - cur) % 360) + 360) % 360;
+      nextMode = 'spin'; ms = SIGN_SPIN_MS;
+    } else if (spinBaseRef.current !== null) {
+      // Priority arrived while spinning: land on it without restarting.
+      const base = spinBaseRef.current;
+      next = base + 1080 + (((target - base) % 360) + 360) % 360;
+    } else {
+      const delta = ((((target - cur) % 360) + 540) % 360) - 180;
+      if (delta === 0) return;
+      next = cur + delta;
+      nextMode = 'pulse'; ms = 650;
+    }
+    angleRef.current = next;
+    const apply = () => {
+      setAngle(next);
+      if (nextMode) {
+        setMode(nextMode);
+        clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => { spinBaseRef.current = null; setMode('idle'); }, ms);
+      }
+    };
+    if (nextMode === 'spin') {
+      // Let the sign be painted where it is first, or there is nothing to spin from.
+      clearTimeout(startRef.current);
+      startRef.current = setTimeout(apply, 60);
+    } else {
+      apply();
+    }
+  }, [target, spinKey]);
+  const scale = mode === 'spin' ? 1.4 : mode === 'pulse' ? 1.22 : 1;
+  const turnTime = mode === 'spin' ? `${SIGN_SPIN_MS}ms cubic-bezier(0.12, 0.75, 0.18, 1)` : '0.55s cubic-bezier(0.3, 1.4, 0.5, 1)';
+  const h = Math.round(size * 0.42);
   return (
-    <svg
-      width="40"
-      height="24"
-      viewBox="0 0 40 24"
-      style={{
-        transform,
-        transition: 'transform 0.3s ease',
-      }}
-    >
-      {/* Arrow pointing right by default, flip for left */}
-      <path
-        d="M4 12 L28 12 L28 6 L38 12 L28 18 L28 12"
-        fill="white"
-        stroke="black"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <div className="bp-sign-slot" style={{ width: Math.round(size * 0.72), height: h }}>
+      <svg
+        className={`bp-sign${mode !== 'idle' ? ' bp-sign-active' : ''}`}
+        width={size}
+        height={h}
+        viewBox="0 0 120 50"
+        style={{
+          transform: `rotate(${angle}deg) scale(${scale})`,
+          transition: `transform ${turnTime}`,
+        }}
+        aria-label="Priority"
+      >
+        <defs>
+          <linearGradient id="bpSignWood" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#a8723f" />
+            <stop offset="0.45" stopColor="#87562c" />
+            <stop offset="1" stopColor="#5e3a1b" />
+          </linearGradient>
+        </defs>
+        {/* plank with a cut point, slightly uneven like hand-sawn wood */}
+        <path d="M7 11 Q30 8.5 58 9.5 L90 8 L115 25 L90 42 L58 40.5 Q30 41.5 7 39 Q3 25 7 11 Z"
+          fill="url(#bpSignWood)" stroke="#24150a" strokeWidth="2.6" strokeLinejoin="round" />
+        {/* top edge catches the light */}
+        <path d="M9 13 Q31 10.6 58 11.6 L89 10.2" fill="none" stroke="rgba(255,225,180,0.35)" strokeWidth="1.4" />
+        {/* grain */}
+        <path d="M12 19 Q40 16.5 70 18 T104 21" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.55" />
+        <path d="M10 27 Q35 29 62 26.5 T110 26" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.5" />
+        <path d="M14 34 Q42 32 72 34.5 T98 35" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.45" />
+        <ellipse cx="44" cy="22.5" rx="5" ry="2.2" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.5" />
+        {/* iron nails */}
+        <circle cx="16" cy="17" r="2.6" fill="#2d2a27" stroke="#120c07" strokeWidth="0.8" />
+        <circle cx="15.3" cy="16.3" r="0.9" fill="#8d877f" />
+        <circle cx="16" cy="33" r="2.6" fill="#2d2a27" stroke="#120c07" strokeWidth="0.8" />
+        <circle cx="15.3" cy="32.3" r="0.9" fill="#8d877f" />
+      </svg>
+    </div>
   );
 }
 
@@ -351,7 +420,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   };
   // Holding a hero always opens its card, even mid-move.
   const longPress = useLongPress(() => { if (canShowCard) onShowCard(tile, player, index, isReserve); });
-  const nativeDraggable = draggable && !onShowCard;
+  const nativeDraggable = draggable && !isPhonePortraitViewport(); // a hold would start a drag on phones
 
   if (isEmpty) {
     return (
@@ -714,11 +783,24 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return `${boardName}[${token.index}]`;
   }, [resolveTileFromToken]);
 
+  // Board snapshot of the step being logged: heroes are looked up there
+  // first, so a hero that just died or moved still gets its name.
+  const combatStepStateRef = useRef(null);
   const tokenWho = useCallback((token) => {
-    const tile = resolveTileFromToken(token);
     const boardName = String(token?.boardName || token?.board || '');
     const side = boardName.slice(0, 2);
-    return { name: (tile && tile.hero && tile.hero.name) || formatTokenLabel(token), side };
+    let name = token?.heroName || null;
+    const snap = combatStepStateRef.current;
+    if (!name && snap && side) {
+      const key = /reserve/i.test(boardName) ? `${side}Reserve` : `${side}Main`;
+      const t = Array.isArray(snap[key]) ? snap[key][Number(token?.index)] : null;
+      if (t && t.hero && t.hero.name) name = t.hero.name;
+    }
+    if (!name) {
+      const tile = resolveTileFromToken(token);
+      if (tile && tile.hero && tile.hero.name) name = tile.hero.name;
+    }
+    return { name: name || formatTokenLabel(token), side };
   }, [resolveTileFromToken, formatTokenLabel]);
 
   // Steps are numbered from 1 in every round, so seen steps are tracked per round.
@@ -751,6 +833,59 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return () => ro.disconnect();
   }, [usePortrait, showCombatLog]);
 
+  // ---- Round replay ----
+  // The steps of the round in progress are kept; when it completes they
+  // become the last round, which can be played again on the board while
+  // the players are moving (later: catching up on an async game).
+  const currentRoundStepsRef = useRef([]);
+  const currentRoundNumberRef = useRef(1);
+  const lastRoundRef = useRef(null); // { round, steps }
+  const [replayRound, setReplayRound] = useState(null); // round number offered
+  const [replaying, setReplaying] = useState(false);
+  const replayingRef = useRef(false);
+  const recordRoundStep = useCallback((step) => {
+    if (!step || typeof step.seq !== 'number') return;
+    if (step.seq === 1) {
+      currentRoundStepsRef.current = [];
+      currentRoundNumberRef.current = combatRoundRef.current;
+    }
+    currentRoundStepsRef.current.push(step);
+    if (step.type === 'roundComplete') {
+      lastRoundRef.current = { round: currentRoundNumberRef.current, steps: currentRoundStepsRef.current };
+      currentRoundStepsRef.current = [];
+      setReplayRound(step.winner ? null : currentRoundNumberRef.current);
+    }
+  }, []);
+  const latestGameStateRef = useRef(gameState);
+  latestGameStateRef.current = gameState;
+  const stopReplay = useCallback(() => { replayingRef.current = false; }, []);
+  // A live update (e.g. the opponent moved) ends the replay.
+  useEffect(() => { replayingRef.current = false; }, [gameState]);
+
+  // Log shows whole lines only: the scroller's height is snapped to a
+  // multiple of the line height. Tapping the log opens it full screen.
+  const LOG_LINE_PX = 20;
+  const logPanelRef = useRef(null);
+  const [logLines, setLogLines] = useState(0);
+  useEffect(() => {
+    const panel = logPanelRef.current;
+    if (!panel || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const cs = getComputedStyle(panel);
+      const inner = panel.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0);
+      setLogLines(Math.max(1, Math.floor(inner / LOG_LINE_PX)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(panel);
+    return () => ro.disconnect();
+  }, [usePortrait, showCombatLog]);
+  const [logFull, setLogFull] = useState(false);
+  const fullLogRef = useRef(null);
+  useEffect(() => {
+    if (logFull && fullLogRef.current) fullLogRef.current.scrollTop = fullLogRef.current.scrollHeight;
+  }, [logFull, combatLog]);
+
   // Expanded hero card (phone): opened by tapping or holding a hero.
   const [cardTile, setCardTile] = useState(null); // { tile, player, index, isReserve }
   const openHeroCard = useCallback((tile, player, index, isReserve) => {
@@ -759,6 +894,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
   const appendCombatEntriesForAction = useCallback((action) => {
     if (!action || !(showCombatLog || usePortrait)) return;
+    if (action.state) combatStepStateRef.current = action.state;
     if (typeof action.seq === 'number') {
       const seen = combatSeenSeqRef.current;
       if (action.seq === 1 && !(seen.size === 1 && seen.has(1))) {
@@ -937,6 +1073,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           lastResyncRequestAt = Date.now();
           socket.emit('requestStepSnapshot', { matchId: action && action.matchId });
         }
+        recordRoundStep(step);
         enqueueAnimation(step);
       });
       socket.on('stepSnapshot', (snapshot) => {
@@ -1156,8 +1293,17 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return Math.max(Number(minMs || 0), Math.floor(Number(ms || 0) / (baseSpeed * catchup)));
   };
 
-  const applyStateSnapshot = (snapshot) => {
+  const applyStateSnapshot = (snapshot, opts = {}) => {
     if (!snapshot) return;
+    if (opts.boardsOnly) {
+      setP1Board(snapshot.p1Main || []);
+      setP2Board(snapshot.p2Main || []);
+      if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Main')) setP3Board(snapshot.p3Main || []);
+      setP1ReserveBoard(snapshot.p1Reserve || []);
+      setP2ReserveBoard(snapshot.p2Reserve || []);
+      if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Reserve')) setP3ReserveBoard(snapshot.p3Reserve || []);
+      return;
+    }
     
     setP1Board(snapshot.p1Main || []);
     setP2Board(snapshot.p2Main || []);
@@ -1176,22 +1322,22 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
   const handleAnimationAction = async (lastAction, options = {}) => {
     const skipVisuals = !!options.skipVisuals;
-    
+    const isReplay = !!options.replay;
 
     if (!lastAction || !lastAction.type) return;
 
-    if (typeof lastAction.seq === 'number') {
+    if (typeof lastAction.seq === 'number' && !isReplay) {
       lastProcessedSeqRef.current = lastAction.seq;
     }
 
-    appendCombatEntriesForAction(lastAction);
+    if (!isReplay) appendCombatEntriesForAction(lastAction);
 
     if (lastAction.type === 'onRoundStartTriggered' || lastAction.type === 'roundComplete') {
       lastPulseSeenRef.current = {};
     }
 
     if (lastAction.state) {
-      applyStateSnapshot(lastAction.state);
+      applyStateSnapshot(lastAction.state, { boardsOnly: isReplay });
     }
 
     if (skipVisuals) {
@@ -2091,8 +2237,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             return n;
           });
         }, scaleClientDelay(2000));
-        await sleep(scaleClientDelay(500));
+        // Every hero gains energy at the same moment: no pause per hero
+        // (that was ~5 s per round); one short pause follows on energyApplied.
       }
+    } else if (lastAction.type === 'energyApplied') {
+      await sleep(scaleClientDelay(500));
     } else if (lastAction.type === 'onRoundStartTriggered') {
       // no-op or log for now
       
@@ -2219,6 +2368,32 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         setGameOver(pendingWinnerRef.current);
         pendingWinnerRef.current = null;
       }
+    }
+  };
+
+  const runReplay = async () => {
+    const last = lastRoundRef.current;
+    if (!last || !last.steps.length || replayingRef.current || processingQueueRef.current) return;
+    replayingRef.current = true;
+    setReplaying(true);
+    setCardTile(null);
+    lastPulseSeenRef.current = {};
+    pendingSecondaryRef.current = null;
+    try {
+      for (const step of last.steps) {
+        if (!replayingRef.current) break;
+        if (step.type === 'roundComplete' || step.type === 'gameEnd') continue;
+        try { await handleAnimationAction(step, { replay: true }); } catch (e) { /* keep going */ }
+      }
+    } finally {
+      replayingRef.current = false;
+      lastPulseSeenRef.current = {};
+      pendingSecondaryRef.current = null;
+      setEventsMap({});
+      setDiceRoll(null);
+      // Back to the live boards.
+      applyStateSnapshot(latestGameStateRef.current, { boardsOnly: true });
+      setReplaying(false);
     }
   };
 
@@ -2495,6 +2670,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const hasStartedRef = useRef(false);
   const firstRoundTimerRef = useRef(null);
   const runRoundRef = useRef(null);
+  // Bumped when the battle starts: the priority sign spins and lands on
+  // whoever won the coin flip, then the first round begins.
+  const [prioritySpinKey, setPrioritySpinKey] = useState(0);
   const battleSpeedRef = useRef(normalizedBattleSpeed);
 
   useEffect(() => {
@@ -2522,12 +2700,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (!gameState || gameState.phase !== 'battle' || gameState.lastAction) return;
     
     hasStartedRef.current = true;
+    setPrioritySpinKey(k => k + 1);
     firstRoundTimerRef.current = setTimeout(() => {
       if (runRoundRef.current) {
         runRoundRef.current();
       }
       firstRoundTimerRef.current = null;
-    }, Math.max(250, Math.floor(1500 / Math.max(1, Number(battleSpeedRef.current || 1)))));
+    }, SIGN_SPIN_MS + 500); // the sign settles, then half a second before the first round
     
     return () => {
       if (firstRoundTimerRef.current) {
@@ -2566,7 +2745,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       // Extra delay to ensure all movement visuals are done
       const timer = setTimeout(() => {
         runRound();
-      }, Math.max(600, Math.floor(2500 / normalizedBattleSpeed))); // Scale with battle speed while preserving readability
+      }, 500); // half a second between movement and the next round
       
       return () => clearTimeout(timer);
     }
@@ -2815,6 +2994,25 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const displayedRoundNumber = Math.max(1, Number(gameState?.roundNumber ?? gameState?.round ?? 0) + 1);
   combatRoundRef.current = displayedRoundNumber;
 
+  const canOfferReplay = !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
+  const renderLogLines = () => (
+    <>
+      {combatLog.length === 0 ? (
+        <div className="cl-line cl-quiet">The battle log appears here. Tap or hold a hero to see its card.</div>
+      ) : (
+        combatLog.map((entry, idx) => <CombatLogLine key={`cl-${idx}`} entry={entry} />)
+      )}
+      {canOfferReplay && (
+        <button
+          className="cl-line cl-replay"
+          onClick={(e) => { e.stopPropagation(); setLogFull(false); runReplay(); }}
+        >
+          ▶ Replay round {replayRound}?
+        </button>
+      )}
+    </>
+  );
+
   // Phone held upright: opponent's board on top, yours at the bottom, front
   // rows facing each other across the middle. Reserves sit beside each board.
   const renderPortraitBoards = () => {
@@ -2842,7 +3040,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         {renderSide(top)}
         <div className="bp-portrait-middle">
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
-          <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} />
+          <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} size={70} />
           {renderDiceOverlay()}
         </div>
         {renderSide(bottom)}
@@ -2918,7 +3116,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           );
 
   return (
-    <div className={`battle-phase${usePortrait ? ' battle-portrait' : ''}`}>
+    <div className={`battle-phase${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
       {!usePortrait && (
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
         <div style={{
@@ -2941,7 +3139,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', padding: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
-            <BoardGrid label="P1 Reserve" tiles={p1ReserveBoard} movement={movement} player="p1" isReserve={true} isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+            <BoardGrid label="P1 Reserve" tiles={p1ReserveBoard} movement={movement} player="p1" isReserve={true} isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
             {!autoPlay && !hideBattleControls && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', padding: 8 }}>
                 <button onClick={() => runRound()} disabled={!canControlRound || gameState === 'running'}>Run Round</button>
@@ -2949,192 +3147,57 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             )}
           </div>
 
-          <BoardGrid label={matchPlayers?.p1 || 'Player 1'} tiles={p1Board} movement={movement} player="p1" isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+          <BoardGrid label={matchPlayers?.p1 || 'Player 1'} tiles={p1Board} movement={movement} player="p1" isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
         </div>
 
-        <div style={{ width: 48, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} />
+        <div style={{ width: 116, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} spinKey={prioritySpinKey} size={104} />
           {renderDiceOverlay()}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          <BoardGrid label={matchPlayers?.p2 || 'Player 2'} tiles={p2Board} movement={movement} player="p2" isEliminated={p2Eliminated} isActive={activeHighlightSide === 'p2'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
-          <BoardGrid label="P2 Reserve" tiles={p2ReserveBoard} movement={movement} player="p2" isReserve={true} isEliminated={p2Eliminated} isActive={activeHighlightSide === 'p2'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+          <BoardGrid label={matchPlayers?.p2 || 'Player 2'} tiles={p2Board} movement={movement} player="p2" isEliminated={p2Eliminated} isActive={activeHighlightSide === 'p2'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
+          <BoardGrid label="P2 Reserve" tiles={p2ReserveBoard} movement={movement} player="p2" isReserve={true} isEliminated={p2Eliminated} isActive={activeHighlightSide === 'p2'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
         </div>
       </div>
       )}
 
-      {/* Movement Phase UI */}
-      {phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />}
+      {/* Movement Phase UI (or the replay notice while a round replays) */}
+      {replaying ? (
+        <div className="bv-instruction-area mv-phone-bar">
+          <button className="bv-instruction-btn" onClick={stopReplay}>
+            <div className="bv-instruction">Replaying round {lastRoundRef.current?.round}</div>
+            <div className="bv-instruction-sub">Tap here to stop</div>
+          </button>
+        </div>
+      ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
 
-      {usePortrait && (
+      {(usePortrait || showCombatLog) && (
         <div
-          className="bp-portrait-log"
-          ref={combatLogRef}
-          onScroll={handleCombatLogScroll}
+          className={usePortrait ? 'bp-portrait-log' : 'bp-portrait-log bp-desktop-log'}
+          ref={logPanelRef}
+          onClick={() => setLogFull(true)}
+          title="Tap to open the full battle log"
         >
-          {combatLog.length === 0 ? (
-            <div className="cl-line cl-quiet">The battle log appears here. Tap or hold a hero to see its card.</div>
-          ) : (
-            combatLog.map((entry, idx) => <CombatLogLine key={`cl-${idx}`} entry={entry} />)
-          )}
-        </div>
-      )}
-
-      {!usePortrait && (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
-        <div style={{
-          width: usePortrait ? '100%' : 760,
-          height: 'calc(180px * var(--ui-scale, 1))',
-          background: '#1a1a2e',
-          border: '1px solid #3a3a5a',
-          padding: 'calc(6px * var(--ui-scale, 1))',
-          borderRadius: 'var(--tile-border-radius, 6px)',
-          fontSize: 'calc(11px * var(--ui-scale, 1))',
-          lineHeight: 1.2,
-          color: '#e0e0e0',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          overscrollBehavior: 'contain',
-          scrollbarGutter: 'stable',
-          boxSizing: 'border-box'
-        }}
-          ref={hoverPanelRef}
-          onWheel={handleScrollablePanelWheel}
-          onMouseEnter={() => {
-            hoverPanelActiveRef.current = true;
-            clearHoverClearTimeout();
-          }}
-          onMouseLeave={() => {
-            hoverPanelActiveRef.current = false;
-            scheduleHoverClear();
-          }}
-        >
-          {hoverInfo ? (
-            hoverInfo.type === 'tile' && hoverInfo.tile && hoverInfo.tile.hero ? (
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 'calc(12px * var(--ui-scale, 1))', marginBottom: 2 }}>{hoverInfo.tile.hero.name}</div>
-                {hoverInfo.tile.hero?.isBoss && (
-                  <div style={{ marginTop: 2, fontSize: 'calc(10px * var(--ui-scale, 1))', color: '#b0b0c8' }}>
-                    {(() => {
-                      const h = hoverInfo.tile.hero;
-                      const sp = (h && typeof h.currentSpellPower === 'number') ? h.currentSpellPower : (typeof h?.spellPower === 'number' ? h.spellPower : 0);
-                      return `Spell Power: ${sp}`;
-                    })()}
-                  </div>
-                )}
-                <div style={{ marginTop: 2 }}>
-                  <span style={{ fontWeight: 600 }}>{(() => { const s = hoverInfo.tile.hero?.spells?.front; const sd = s ? getSpellById(s.id) : null; return s ? `Front - ${sd?.name || s.id} [${s.cost || '?'}]: ` : 'Front: '; })()}</span>
-                  <span>{(() => { const s = hoverInfo.tile.hero?.spells?.front; const sd = s ? getSpellById(s.id) : null; return sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—'; })()}</span>
-                </div>
-                <div style={{ marginTop: 2 }}>
-                  <span style={{ fontWeight: 600 }}>{(() => { const s = hoverInfo.tile.hero?.spells?.middle; const sd = s ? getSpellById(s.id) : null; return s ? `Middle - ${sd?.name || s.id} [${s.cost || '?'}]: ` : 'Middle: '; })()}</span>
-                  <span>{(() => { const s = hoverInfo.tile.hero?.spells?.middle; const sd = s ? getSpellById(s.id) : null; return sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—'; })()}</span>
-                </div>
-                <div style={{ marginTop: 2 }}>
-                  <span style={{ fontWeight: 600 }}>{(() => { const s = hoverInfo.tile.hero?.spells?.back; const sd = s ? getSpellById(s.id) : null; return s ? `Back - ${sd?.name || s.id} [${s.cost || '?'}]: ` : 'Back: '; })()}</span>
-                  <span>{(() => { const s = hoverInfo.tile.hero?.spells?.back; const sd = s ? getSpellById(s.id) : null; return sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—'; })()}</span>
-                </div>
-                {/* Tower Augments (if present) */}
-                {(() => {
-                  const towerAugments = hoverInfo.tile.hero?._towerAugments || [];
-                  if (!Array.isArray(towerAugments) || towerAugments.length === 0) return null;
-                  return (
-                    <div style={{ marginTop: 2 }}>
-                      <div style={{ fontWeight: 600 }}>Augments:</div>
-                      <div style={{ marginLeft: 6 }}>
-                        {towerAugments.map((aug, ai) => (
-                          <div key={`aug-${ai}`}>
-                            <span style={{ fontWeight: 700 }}>{aug?.name || 'Augment'}:</span> {aug?.description || '—'}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Passive (if present) */}
-                {(() => {
-                  const passives = hoverInfo.tile.hero?.passives || [];
-                  const posMods = hoverInfo.tile.hero?.positionalModifiers;
-                  if ((!passives || !passives.length) && !posMods) return null;
-                  const renderPositional = () => {
-                    if (!posMods) return null;
-                    const rows = Object.keys(posMods || {});
-                    const parts = [];
-                    rows.forEach((r) => {
-                      const mods = posMods[r];
-                      if (!mods) return;
-                      Object.keys(mods).forEach((stat) => {
-                        const val = mods[stat];
-                        const statLabel = stat === 'armor' ? 'Armor' : (stat === 'speed' ? 'Speed' : stat.charAt(0).toUpperCase() + stat.slice(1));
-                        parts.push(`${r} ${val >= 0 ? '+' + val : val} ${statLabel}`);
-                      });
-                    });
-                    if (!parts.length) return null;
-                    return <div key="positional"><span style={{ fontWeight: 700 }}>Shapeshift:</span> {parts.join(', ')}</div>;
-                  };
-
-                  return (
-                    <div style={{ marginTop: 2 }}>
-                      <div style={{ fontWeight: 600 }}>Passive:</div>
-                      <div style={{ marginLeft: 6 }}>
-                        {renderPositional()}
-                        {passives.map((p, pi) => {
-                          let eff = null;
-                          if (!p) return null;
-                          if (typeof p === 'string') eff = getEffectByName(p);
-                          else if (p && p.name) eff = p;
-                          else if (p && p.effect) eff = getEffectByName(p.effect);
-                          const pname = (eff && eff.name) || (p && p.name) || String(p);
-                          const pdesc = (eff && eff.description) || (p && p.description) || '';
-                          return <div key={`pass-${pi}`}><span style={{ fontWeight: 700 }}>{pname}:</span> {pdesc}</div>;
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            ) : hoverInfo.type === 'effect' && hoverInfo.effect ? (
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 'calc(12px * var(--ui-scale, 1))', marginBottom: 2 }}>{hoverInfo.effect.name || 'Effect'}</div>
-                <div style={{ marginTop: 2 }}>{hoverInfo.effect && hoverInfo.effect.description ? hoverInfo.effect.description : (hoverInfo.effect && hoverInfo.effect.name) || '—'}</div>
-              </div>
-            ) : (<div style={{ fontSize: 13 }}>No data</div>)
-          ) : (
-            <div style={{ color: '#888' }}>Hover over a hero or an effect to see details.</div>
-          )}
-
-          {/* log moved outside the hover panel to render below the box */}
-        </div>
-      </div>
-      )}
-
-      {showCombatLog && !usePortrait && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '0 12px 12px 12px' }}>
-          <div style={{
-            width: usePortrait ? '100%' : 760,
-            maxHeight: 'calc(140px * var(--ui-scale, 1))',
-            background: '#141424',
-            border: '1px solid #2f2f46',
-            borderRadius: 'var(--tile-border-radius, 6px)',
-            padding: 'calc(6px * var(--ui-scale, 1))',
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
-            fontSize: 'calc(10px * var(--ui-scale, 1))',
-            color: '#cbd5e1',
-            boxSizing: 'border-box'
-          }}
-            onWheel={handleScrollablePanelWheel}
+          <div
+            className="cl-scroll"
             ref={combatLogRef}
             onScroll={handleCombatLogScroll}
+            style={logLines ? { height: logLines * LOG_LINE_PX } : undefined}
           >
-            <div style={{ fontWeight: 700, marginBottom: 4, color: '#a78bfa' }}>Combat Log</div>
-            {combatLog.length === 0 ? (
-              <div style={{ color: '#6b7280' }}>Status-impact events will appear here.</div>
-            ) : (
-              combatLog.map((entry, idx) => <CombatLogLine key={`combat-log-${idx}`} entry={entry} />)
-            )}
+            {renderLogLines()}
+          </div>
+        </div>
+      )}
+
+      {logFull && (
+        <div className="cl-full" onClick={() => setLogFull(false)}>
+          <div className="cl-full-head">
+            <span className="cl-full-title">Battle Log</span>
+            <span className="bv-instruction-sub">Tap anywhere to close</span>
+          </div>
+          <div className="cl-full-scroll" ref={fullLogRef}>
+            {renderLogLines()}
           </div>
         </div>
       )}
@@ -3142,8 +3205,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       {gameMode === 'ffa3' && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 16 }}>
           <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-            <BoardGrid label={matchPlayers?.p3 || 'Player 3'} tiles={p3Board} movement={movement} player="p3" isEliminated={p3Eliminated} isActive={activeHighlightSide === 'p3'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
-            <BoardGrid label="P3 Reserve" tiles={p3ReserveBoard} movement={movement} player="p3" isReserve={true} isEliminated={p3Eliminated} isActive={activeHighlightSide === 'p3'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} />
+            <BoardGrid label={matchPlayers?.p3 || 'Player 3'} tiles={p3Board} movement={movement} player="p3" isEliminated={p3Eliminated} isActive={activeHighlightSide === 'p3'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
+            <BoardGrid label="P3 Reserve" tiles={p3ReserveBoard} movement={movement} player="p3" isReserve={true} isEliminated={p3Eliminated} isActive={activeHighlightSide === 'p3'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
           </div>
         </div>
       )}

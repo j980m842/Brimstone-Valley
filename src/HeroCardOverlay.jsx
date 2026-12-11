@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
 import getAssetPath from './utils/assetPath';
+import { effectColor } from './combatLog.jsx';
 
 // A hero's card blown up to fill most of the screen, with everything about
 // the hero written on top of the art. Tap anywhere to close.
@@ -206,7 +207,7 @@ export function HeroCardOverlay({ tile, onClose }) {
               <div className="hc-section-title">Effects on this hero</div>
               {effects.map((ef, i) => (
                 <div key={i} className="hc-desc">
-                  <strong style={{ color: '#f0b87a' }}>{ef.name}</strong>
+                  <strong style={{ color: effectColor(ef.name) }}>{ef.name}</strong>
                   {ef.duration ? <span className="hc-muted"> ({ef.duration} {ef.duration === 1 ? 'round' : 'rounds'} left)</span> : null}
                   {ef.desc ? <>: {ef.desc}</> : null}
                 </div>

@@ -220,7 +220,7 @@ function MiniTile({ tile }) {
 }
 
 /* --- Draggable Hero --- */
-function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShowCard = null }) {
+function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShowCard = null, noDrag = false }) {
   const longPress = useLongPress(() => { if (onShowCard) onShowCard(hero); });
   const [{ isDragging }, drag] = useDrag({
     type: 'HERO',
@@ -246,7 +246,7 @@ function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShow
 
   return (
     <div
-      ref={onShowCard ? undefined : drag}
+      ref={noDrag ? undefined : drag}
       className={selected ? 'db-hero-selected' : ''}
       style={{ opacity: isDragging ? 0.6 : 1, cursor: 'pointer' }}
       onMouseEnter={() => onHover && onHover(hero)}
@@ -255,64 +255,6 @@ function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShow
       {...(onShowCard ? longPress : {})}
     >
       <MiniTile tile={mockTile} />
-    </div>
-  );
-}
-
-/* --- Spell and passive details for one hero --- */
-function HeroDetails({ hero }) {
-  if (!hero) return null;
-  const spellLine = (slot, label) => {
-    const s = hero?.spells?.[slot];
-    const sd = s ? getSpellById(s.id) : null;
-    const title = s ? `${label} - ${sd?.name || s.id} [${s.cost || '?'}]: ` : `${label}: `;
-    const desc = sd && (sd.description || (sd.spec && sd.spec.description)) ? (sd.description || (sd.spec && sd.spec.description)) : '—';
-    return (
-      <div style={{ marginTop: 2 }}>
-        <span style={{ fontWeight: 600 }}>{title}</span>
-        <span>{desc}</span>
-      </div>
-    );
-  };
-  const passives = hero?.passives || [];
-  const posMods = hero?.positionalModifiers;
-  const renderPositional = () => {
-    if (!posMods) return null;
-    const parts = [];
-    Object.keys(posMods || {}).forEach((r) => {
-      const mods = posMods[r];
-      if (!mods) return;
-      Object.keys(mods).forEach((stat) => {
-        const val = mods[stat];
-        const statLabel = stat === 'armor' ? 'Armor' : (stat === 'speed' ? 'Speed' : stat.charAt(0).toUpperCase() + stat.slice(1));
-        parts.push(`${r} ${val >= 0 ? '+' + val : val} ${statLabel}`);
-      });
-    });
-    if (!parts.length) return null;
-    return <span><span style={{ fontWeight: 700 }}>Shapeshift:</span> {parts.join(', ')}</span>;
-  };
-  return (
-    <div>
-      <div style={{ fontWeight: 700, fontSize: 'calc(12px * var(--ui-scale, 1))', marginBottom: 2 }}>{hero.name}</div>
-      {spellLine('front', 'Front')}
-      {spellLine('middle', 'Middle')}
-      {spellLine('back', 'Back')}
-      {((passives && passives.length) || posMods) ? (
-        <div style={{ marginTop: 2 }}>
-          <span style={{ fontWeight: 600 }}>Passive: </span>
-          {renderPositional()}
-          {passives.map((p, pi) => {
-            let eff = null;
-            if (!p) return null;
-            if (typeof p === 'string') eff = getEffectByName(p);
-            else if (p && p.name) eff = p;
-            else if (p && p.effect) eff = getEffectByName(p.effect);
-            const pname = (eff && eff.name) || (p && p.name) || String(p);
-            const pdesc = (eff && eff.description) || (p && p.description) || '';
-            return <span key={`pass-${pi}`}><span style={{ fontWeight: 700 }}>{pname}:</span> {pdesc} </span>;
-          })}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -670,6 +612,19 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     ? (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7 && countPicks(p3Main, p3Reserve) >= 7)
     : (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7);
 
+  // Draft done: show "Let the battle begin!" and start on its own. Only one
+  // client sends it (player 1's, or the only one) so online games start once.
+  const battleStartSentRef = useRef(false);
+  useEffect(() => {
+    if (!finished || battleStartSentRef.current || !socket) return undefined;
+    if (localPlayerId && localPlayerId !== 'player1' && !aiDifficulty) return undefined;
+    const t = setTimeout(() => {
+      battleStartSentRef.current = true;
+      socket.emit('makeMove', { type: 'startBattle' });
+    }, 1600);
+    return () => clearTimeout(t);
+  }, [finished, socket, localPlayerId, aiDifficulty]);
+
   const advance = () => {
     if (socket) {
       socket.emit('makeMove', { type: 'advanceDraft' });
@@ -851,7 +806,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
           const highlightFor = isPickForPlayer ? playerId : null;
           const tapTarget = !!selectedHero && !disabled;
-          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={isPhone ? showHeroCard : null} />;
+          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
         })}
       </div>
     </div>
@@ -873,36 +828,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
         const tapTarget = !!selectedHero && !disabled;
-        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={isPhone ? showHeroCard : null} />;
+        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
       })}
     </div>
   );
 
   const isPickFor = (playerId) => !!(currentAction && currentAction.type === 'pick' && currentAction.player === playerId && (!localPlayerId || localPlayerId === playerId));
-
-  // Hint and button shown with the selected hero, in both layouts.
-  const renderActionBar = () => {
-    const banTurn = canActNow('ban');
-    const pickTurn = canActNow('pick');
-    let hint = null;
-    if (selectedHero && pickTurn) hint = 'Tap a glowing slot to place';
-    else if (!selectedHero && banTurn) hint = 'Tap a hero, then Ban';
-    else if (!selectedHero && pickTurn) hint = 'Tap a hero to pick';
-    return (
-      <div className="db-action-bar">
-        <div className="db-action-text">
-          {selectedHero ? <strong>{selectedHero.name}</strong> : (focusHero ? <span>{focusHero.name}</span> : null)}
-          {hint ? <span className="db-action-hint">{hint}</span> : null}
-        </div>
-        {isPhone && focusHero && (
-          <button className="db-action-btn db-action-btn-secondary" onClick={() => setShowDetails(true)}>Details</button>
-        )}
-        {selectedHero && banTurn && (
-          <button className="db-action-btn db-action-btn-ban" onClick={handleBanSelected}>Ban</button>
-        )}
-      </div>
-    );
-  };
 
   /* Player sections arranged so players face each other horizontally.
      Reserves are on the outer sides (player1 reserve on left, player2 reserve on right). */
@@ -977,6 +908,36 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   // Phone held upright: opponent's board on top, yours below it, hero pool at
   // the bottom within thumb reach. Three-player mode keeps the desktop layout.
+  // Instructions shown between the boards and the hero list (both layouts):
+  // big plain text, no box. On your ban turn a tapped hero turns into
+  // "Ban <hero>?", and tapping that confirms.
+  const playerLabelOf = (playerId) => ({ player1: matchPlayers?.p1 || 'Player 1', player2: matchPlayers?.p2 || 'Player 2', player3: matchPlayers?.p3 || 'Player 3' }[playerId] || 'Opponent');
+  const renderInstructions = () => {
+    let hint = null;
+    if (canActNow('pick')) hint = selectedHero ? `Tap a glowing slot for ${selectedHero.name}` : 'Tap a hero to pick';
+    else if (canActNow('ban')) hint = selectedHero ? null : 'Tap a hero to ban';
+    else if (currentAction) hint = `${playerLabelOf(currentAction.player)} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
+    return (
+      <div className="bv-instruction-area">
+        {hint && <div className="bv-instruction">{hint}</div>}
+        {selectedHero && canActNow('ban') ? (
+          <button className="bv-instruction-btn" onClick={handleBanSelected}>
+            <div className="bv-instruction">Ban {selectedHero.name}?</div>
+            <div className="bv-instruction-sub">Tap here to confirm</div>
+          </button>
+        ) : (
+          <div className="bv-instruction-sub">Hold any hero to see its card</div>
+        )}
+      </div>
+    );
+  };
+  const battleIntro = finished ? (
+    <div className="bv-battle-intro"><div className="bv-battle-intro-text">Let the battle begin!</div></div>
+  ) : null;
+  const heroCardOverlay = showDetails && focusHero ? (
+    <HeroCardOverlay tile={{ hero: focusHero }} onClose={() => setShowDetails(false)} />
+  ) : null;
+
   if (isPhone && gameMode !== 'ffa3') {
     const bottomId = localPlayerId === 'player2' ? 'player2' : 'player1';
     const topId = bottomId === 'player1' ? 'player2' : 'player1';
@@ -1012,12 +973,6 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     else if (actorIsLocal) status = `${actor?.label || currentAction.player}: ${currentAction.type}`;
     else status = `${actor?.label || 'Opponent'} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
 
-    // Short instructions in the status box (the old action bar is gone on phones).
-    let portraitHint = null;
-    if (canActNow('pick')) portraitHint = selectedHero ? `Tap a glowing slot for ${selectedHero.name}` : 'Tap a hero to pick';
-    else if (canActNow('ban')) portraitHint = selectedHero ? null : 'Tap a hero to ban';
-    else if (currentAction) portraitHint = `${actor?.label || 'Opponent'} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
-
     // Five pool cards per row across the screen width.
     const poolScale = Math.max(0.6, Math.min(1.2, ((window.innerWidth - 40) / 5) / 78));
 
@@ -1034,32 +989,15 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           {renderPortraitSide(topId, 'calc(80px * var(--ui-scale))')}
           {renderPortraitSide(bottomId, 'calc(100px * var(--ui-scale))')}
 
-          {finished ? (
-            <button className="db-action-btn db-start-battle" onClick={() => socket && socket.emit('makeMove', { type: 'startBattle' })}>
-              Start Battle
-            </button>
-          ) : (
-            <div className="bv-instruction-area">
-              {portraitHint && <div className="bv-instruction">{portraitHint}</div>}
-              {selectedHero && canActNow('ban') ? (
-                <button className="bv-instruction-btn" onClick={handleBanSelected}>
-                  <div className="bv-instruction">Ban {selectedHero.name}?</div>
-                  <div className="bv-instruction-sub">Tap here to confirm</div>
-                </button>
-              ) : (
-                <div className="bv-instruction-sub">Hold any hero to see its card</div>
-              )}
-            </div>
-          )}
+          {!finished && renderInstructions()}
 
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
-            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}
+            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} noDrag />)}
             {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 6 }}>No heroes left</div>}
           </div>
 
-          {showDetails && focusHero && (
-            <HeroCardOverlay tile={{ hero: focusHero }} onClose={() => setShowDetails(false)} />
-          )}
+          {heroCardOverlay}
+          {battleIntro}
         </div>
       </DndProvider>
     );
@@ -1107,6 +1045,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
               {renderPlayerSection(p2Main, p2Reserve, matchPlayers?.p2 || 'Player 2', 'player2')}
             </div>
 
+            {!finished && renderInstructions()}
+
             {/* Hero pool below the two boards - anchored to boards width */}
             <div style={{ 
               width: boardsWidth > 0 ? boardsWidth : '100%',
@@ -1128,39 +1068,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
                   boxSizing: 'border-box'
                 }}
               >
-                {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onHover={handleHeroHover} onUnhover={handleTileUnhover} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} />)}
+                {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onHover={handleHeroHover} onUnhover={handleTileUnhover} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}
                 {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 'var(--padding-small, 6px)' }}>No heroes left</div>}
-              </div>
-            </div>
-
-            <div style={{
-              width: boardsWidth > 0 ? boardsWidth : '100%',
-              maxWidth: boardsWidth > 0 ? boardsWidth : '100%'
-            }}>
-              {renderActionBar()}
-            </div>
-
-            {/* Hero info box - shows spell details on hover */}
-            <div style={{ 
-              width: boardsWidth > 0 ? boardsWidth : '100%',
-              maxWidth: boardsWidth > 0 ? boardsWidth : '100%',
-              marginTop: 'var(--gap-small, 4px)'
-            }}>
-              <div style={{ 
-                minHeight: 'calc(100px * var(--ui-scale, 1))', 
-                background: '#1a1a2e', 
-                border: '1px solid #3a3a5a', 
-                padding: 'calc(6px * var(--ui-scale, 1))', 
-                borderRadius: 'var(--tile-border-radius, 6px)', 
-                fontSize: 'calc(11px * var(--ui-scale, 1))', 
-                lineHeight: 1.2, 
-                color: '#e0e0e0'
-              }}>
-                {(hoverInfo && hoverInfo.hero) || focusHero ? (
-                  <HeroDetails hero={(hoverInfo && hoverInfo.hero) || focusHero} />
-                ) : (
-                  <div style={{ color: '#888' }}>Hover over or tap a hero to see spell details.</div>
-                )}
               </div>
             </div>
 
@@ -1170,26 +1079,6 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
               </div>
             )}
 
-            {/* Start Battle Button when draft finished */}
-            {finished && (
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 'var(--gap-small, 4px)', marginTop: 'var(--gap-small, 4px)' }}>
-                <button 
-                  onClick={() => socket && socket.emit('makeMove', { type: 'startBattle' })} 
-                  style={{ 
-                    padding: 'var(--padding-small, 6px) var(--padding-medium, 10px)', 
-                    background: '#4caf50', 
-                    border: 'none', 
-                    borderRadius: 'var(--tile-border-radius, 6px)', 
-                    color: '#fff', 
-                    fontWeight: 700,
-                    fontSize: 'var(--font-lg, 0.95rem)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Start Battle
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Right: Ban pile */}
@@ -1212,6 +1101,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             />
           </div>
         </div>
+        {heroCardOverlay}
+        {battleIntro}
       </div>
     </DndProvider>
   );
