@@ -206,7 +206,7 @@ export function HeroCardOverlay({ tile, onClose }) {
               <div className="hc-section-title">Effects on this hero</div>
               {effects.map((ef, i) => (
                 <div key={i} className="hc-desc">
-                  <strong style={{ color: '#c4a8ff' }}>{ef.name}</strong>
+                  <strong style={{ color: '#f0b87a' }}>{ef.name}</strong>
                   {ef.duration ? <span className="hc-muted"> ({ef.duration} {ef.duration === 1 ? 'round' : 'rounds'} left)</span> : null}
                   {ef.desc ? <>: {ef.desc}</> : null}
                 </div>

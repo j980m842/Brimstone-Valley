@@ -1014,8 +1014,9 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
     // Short instructions in the status box (the old action bar is gone on phones).
     let portraitHint = null;
-    if (canActNow('pick')) portraitHint = selectedHero ? `Tap a glowing slot to place ${selectedHero.name}` : 'Tap a hero to pick · hold to see its card';
-    else if (canActNow('ban') && !selectedHero) portraitHint = 'Tap a hero to ban · hold to see its card';
+    if (canActNow('pick')) portraitHint = selectedHero ? `Tap a glowing slot for ${selectedHero.name}` : 'Tap a hero to pick';
+    else if (canActNow('ban')) portraitHint = selectedHero ? null : 'Tap a hero to ban';
+    else if (currentAction) portraitHint = `${actor?.label || 'Opponent'} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
 
     // Five pool cards per row across the screen width.
     const poolScale = Math.max(0.6, Math.min(1.2, ((window.innerWidth - 40) / 5) / 78));
@@ -1025,12 +1026,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         <div className="draft-board-root draft-portrait">
           <div className={`db-portrait-status ${actorIsLocal && !finished ? 'db-portrait-status-mine' : ''}`}>
             <span>{status}</span>
-            {!finished && portraitHint && <span className="db-portrait-hint">{portraitHint}</span>}
             {bans.length > 0 && (
               <span className="db-portrait-bans">Banned: {bans.map(h => h.name).join(', ')}</span>
-            )}
-            {selectedHero && canActNow('ban') && (
-              <button className="db-action-btn db-action-btn-ban db-portrait-ban-btn" onClick={handleBanSelected}>Ban {selectedHero.name}</button>
             )}
           </div>
 
@@ -1041,7 +1038,19 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             <button className="db-action-btn db-start-battle" onClick={() => socket && socket.emit('makeMove', { type: 'startBattle' })}>
               Start Battle
             </button>
-          ) : null}
+          ) : (
+            <div className="bv-instruction-area">
+              {portraitHint && <div className="bv-instruction">{portraitHint}</div>}
+              {selectedHero && canActNow('ban') ? (
+                <button className="bv-instruction-btn" onClick={handleBanSelected}>
+                  <div className="bv-instruction">Ban {selectedHero.name}?</div>
+                  <div className="bv-instruction-sub">Tap here to confirm</div>
+                </button>
+              ) : (
+                <div className="bv-instruction-sub">Hold any hero to see its card</div>
+              )}
+            </div>
+          )}
 
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
             {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}

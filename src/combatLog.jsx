@@ -139,7 +139,7 @@ export function reduceCombatLog(entries, event) {
 // ---- Rendering ----
 
 const SIDE_COLORS = { p1: '#4fc3f7', p2: '#ffb74d', p3: '#ce93d8' };
-const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#c4a8ff', energy: '#ffd54f', muted: '#94a3b8' };
+const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#f0b87a', energy: '#ffd54f', muted: '#b9aa98' };
 
 function Who({ who }) {
   if (!who) return <span>Someone</span>;

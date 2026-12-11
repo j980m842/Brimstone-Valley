@@ -300,9 +300,11 @@ export function useMovement({
     if (isPhonePortraitViewport()) {
       const mine = aiDifficulty ? moverCode === 'p1' : (!localSide || moverCode === localSide);
       return (
-        <div className={`mv-phone-bar${mine ? '' : ' mv-phone-bar-wait'}`}>
-          <strong>Move {movementPhase.index + 1}/{movementPhase.sequence.length}</strong>
-          {mine ? ' · Tap your hero, then a tile to swap' : ` · ${moverLabel} is moving`}
+        <div className="bv-instruction-area mv-phone-bar">
+          <div className="bv-instruction">{mine ? 'Your move' : `${moverLabel} is moving…`}</div>
+          <div className="bv-instruction-sub">
+            {mine ? 'Tap your hero, then a tile to swap' : 'Movement'} · {movementPhase.index + 1} of {movementPhase.sequence.length}
+          </div>
         </div>
       );
     }
