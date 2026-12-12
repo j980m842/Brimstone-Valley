@@ -2222,7 +2222,7 @@ export const SPELLS = {
   // Huntress spells (from provided card)
   lieInWait: {
     id: 'lieInWait', name: 'Lie In Wait',
-    description: 'Grants an ally +2 Spell Power and makes them untargetable by single-target spells for 5 rounds.',
+    description: 'Targets the caster, granting +2 Spell Power and making them untargetable by single-target spells for 5 rounds.',
     spec: { targets: [{ type: 'self', side: 'ally' }], effects: [EFFECTS.LieInWait], animationMs: 1200 }, animation: 'Elixir_2x2_4frames', animationPlacement: 'inplace',
     sound: '/images/sounds/Armor Bearer.mp3',
     soundVolume: 1.00,
