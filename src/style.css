@@ -1693,3 +1693,4 @@ html.phone-portrait img { -webkit-user-drag: none; }
 }
 .hc-hl-effect { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(217, 164, 65, 0.4); }
 @keyframes hcHlPulse { 0% { box-shadow: 0 0 0 rgba(217,164,65,0); } 40% { box-shadow: 0 0 22px rgba(217,164,65,0.8); } 100% { box-shadow: 0 0 14px rgba(217,164,65,0.45); } }
+.cl-aim-quiet { color: #a89a86; }

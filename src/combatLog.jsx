@@ -75,7 +75,7 @@ export function reduceCombatLog(entries, event) {
           targets.push({ who, dmg: 0, heal: 0, effects: [...new Set(effects || [])], armor });
         }
       });
-      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, targets, open: true });
+      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, note: event.note || null, targets, open: true });
     }
 
     case 'castDone': {
@@ -95,10 +95,11 @@ export function reduceCombatLog(entries, event) {
           event.action === 'heal' ? { ...t, heal: t.heal + amount } : { ...t, dmg: t.dmg + amount }
         ));
       }
-      if (last && last.kind === 'pulse' && last.effect === event.effect && last.action === event.action) {
+      const cause = event.cause || null;
+      if (last && last.kind === 'pulse' && last.effect === event.effect && last.action === event.action && ((!last.cause && !cause) || (last.cause && cause && sameWho(last.cause.who, cause.who)))) {
         return replaceLast(entries, { ...last, items: [...last.items, { who: event.who, amount }] });
       }
-      return push(entries, { kind: 'pulse', effect: event.effect, action: event.action, items: [{ who: event.who, amount }] });
+      return push(entries, { kind: 'pulse', effect: event.effect, action: event.action, cause, items: [{ who: event.who, amount }] });
     }
 
     case 'energy': {
@@ -119,11 +120,12 @@ export function reduceCombatLog(entries, event) {
           t.effects.includes(event.effect) ? t : { ...t, effects: [...t.effects, event.effect] }
         ));
       }
-      if (last && last.kind === 'applied' && last.effect === event.effect) {
+      const cause = event.cause || null;
+      if (last && last.kind === 'applied' && last.effect === event.effect && (last.cause?.name || null) === (cause?.name || null)) {
         if (last.whos.some(w => sameWho(w, event.who))) return entries;
         return replaceLast(entries, { ...last, whos: [...last.whos, event.who] });
       }
-      return push(entries, { kind: 'applied', effect: event.effect, whos: [event.who] });
+      return push(entries, { kind: 'applied', effect: event.effect, cause, whos: [event.who] });
     }
 
     case 'trigger':
@@ -194,6 +196,10 @@ function Who({ who }) {
   if (!who) return <span>Someone</span>;
   return <Tap open={{ who }} style={{ color: SIDE_COLORS[who.side] || '#e0e0e0', fontWeight: 600 }}>{who.name}</Tap>;
 }
+function Cause({ cause }) {
+  if (!cause || !cause.who) return null;
+  return <><Who who={cause.who} /><span style={{ color: C.muted }}>'s</span> <Tap open={{ who: cause.who, effect: cause.name }} style={{ color: effectColor(cause.name) }}>{cause.name}</Tap></>;
+}
 function SpellName({ entry, strong }) {
   const label = strong ? <strong>{entry.spell}</strong> : entry.spell;
   return <Tap open={{ who: entry.caster, spell: entry.spell }}>{label}</Tap>;
@@ -237,6 +243,7 @@ export function aimPhrase(target) {
   if (!target || !target.type) return null;
   const side = target.side === 'ally' ? 'ally' : 'enemy';
   if (target.type === 'self') return 'on itself';
+  if (target.type === 'board') return `at the whole ${side} board`;
   if (AIM_AREA[target.type]) return `at the ${side} ${AIM_AREA[target.type]}`;
   if (AIM[target.type] && AIM[target.type].includes('{side}')) return `at the ${AIM[target.type].replace('{side}', side)}`;
   if (AIM[target.type]) {
@@ -256,7 +263,8 @@ function ExpandedEntry({ entry }) {
       <div className="cl-line">
         <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <SpellName entry={entry} strong />
         {entry.aim ? <span className="cl-aim">{` ${entry.aim}`}</span> : null}
-        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : <span style={{ color: C.muted }}>: no effect</span>}
+        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : (entry.note ? null : <span style={{ color: C.muted }}>: no effect</span>)}
+        {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
       </div>
     </div>
   );
@@ -283,14 +291,16 @@ export function CombatLogLine({ entry, expanded = false }) {
       return (
         <div className="cl-line">
           <Who who={entry.caster} /> <span style={{ color: C.muted }}>used</span> <SpellName entry={entry} />
+          {entry.aim ? <span className="cl-aim cl-aim-quiet">{` ${entry.aim}`}</span> : null}
           {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : null}
+          {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
         </div>
       );
     }
     case 'pulse':
       return (
         <div className="cl-line">
-          <Fx name={entry.effect} owner={entry.items[0]?.who} />:{' '}
+          {entry.cause ? <Cause cause={entry.cause} /> : <Fx name={entry.effect} owner={entry.items[0]?.who} />}:{' '}
           {joinWith(entry.items, it => (
             <><Who who={it.who} /><span style={{ color: entry.action === 'heal' ? C.heal : C.dmg }}>{entry.action === 'heal' ? ` +${it.amount}` : ` −${it.amount}`}</span></>
           ))}
@@ -312,7 +322,8 @@ export function CombatLogLine({ entry, expanded = false }) {
       return (
         <div className="cl-line">
           {joinWith(entry.whos, w => <Who who={w} />)} <span style={{ color: C.muted }}>gained</span>{' '}
-          <Fx name={entry.effect} owner={entry.whos[0]} />
+          <Fx name={entry.effect} owner={entry.cause?.who || entry.whos[0]} />
+          {entry.cause ? <><span style={{ color: C.muted }}> from </span><Cause cause={entry.cause} /></> : null}
         </div>
       );
     case 'trigger':

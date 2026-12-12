@@ -1019,6 +1019,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (tile && tile.hero && !tile._dead) setCardTile({ tile, player, index, isReserve: !!isReserve });
   }, []);
 
+  // Why things happened: spell costs paid before a cast, passives that answer
+  // a cast (e.g. Smolder burning the attacker), reactions owned by a hero.
+  const preCastPulsesRef = useRef(null);
+  const castOpenRef = useRef(false);
+  const lastCastTargetsRef = useRef([]);
   const appendCombatEntriesForAction = useCallback((action) => {
     if (!action || !(showCombatLog || usePortrait)) return;
     if (action.state) combatStepStateRef.current = action.state;
@@ -1033,23 +1038,47 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       seen.add(action.seq);
     }
 
+    // Hero tiles from this step's snapshot.
+    const snapTile = (token) => {
+      const snap = combatStepStateRef.current;
+      const boardName = String(token?.boardName || '');
+      const side = boardName.slice(0, 2);
+      if (!snap || !side) return null;
+      const key = /reserve/i.test(boardName) ? `${side}Reserve` : `${side}Main`;
+      return Array.isArray(snap[key]) ? snap[key][Number(token?.index)] : null;
+    };
+    const objPassives = (tile) => (tile?.hero?.passives || []).filter(p => p && typeof p === 'object');
+    const mentions = (obj, name) => { try { return JSON.stringify(obj).toLowerCase().includes(String(name).toLowerCase()); } catch (e) { return false; } };
+
+    if (action.type === 'preCast') {
+      preCastPulsesRef.current = [];
+      return;
+    }
+    // A spell's own cost (e.g. health paid by the caster) arrives before the cast.
+    if (action.type === 'effectPulse' && action.effectName === 'Spell' && !castOpenRef.current && Array.isArray(preCastPulsesRef.current)) {
+      preCastPulsesRef.current.push(action);
+      return;
+    }
+
     if (action.type === 'cast') {
       const results = Array.isArray(action.results) ? action.results : [];
       const spellDef = action.spellId ? getSpellById(action.spellId) : null;
-      // Hero tiles from this step's snapshot: which row's spell, target armor.
-      const snapTile = (token) => {
-        const snap = combatStepStateRef.current;
-        const boardName = String(token?.boardName || '');
-        const side = boardName.slice(0, 2);
-        if (!snap || !side) return null;
-        const key = /reserve/i.test(boardName) ? `${side}Reserve` : `${side}Main`;
-        return Array.isArray(snap[key]) ? snap[key][Number(token?.index)] : null;
+      castOpenRef.current = true;
+      lastCastTargetsRef.current = results.filter(r => r && r.target).map(r => r.target);
+      const post = spellDef?.spec?.post || {};
+      const MOVE_NOTES = {
+        moveAllBack: 'pushed back', moveRowBack: 'pushed back', swapWithReserve: 'swapped to reserve',
+        moveToFurthestFromCaster: 'moved away', moveToFrontmostAvailable: 'pulled forward',
+        moveAllToCasterRightmostAvailableAndDamageByDistance: 'pulled over', moveToFirstOpenReverseBook: 'moved',
+        summonFromReserveNearest: 'ally summoned', placeMineInOpposingColumn: 'mine placed', raiseDeadToHeroId: 'raised the dead',
       };
+      const moveKey = Object.keys(MOVE_NOTES).find(k => post[k]);
       logCombat({
         type: 'cast',
         caster: tokenWho(action.caster),
         spell: spellDef?.name || action.spellId || 'a spell',
         aim: aimPhrase(spellDef?.spec?.targets?.[0]),
+        note: moveKey ? MOVE_NOTES[moveKey] : null,
         targets: results.filter(r => r && r.target).map(r => {
           const t = snapTile(r.target);
           const armor = t ? (t.currentArmor != null ? t.currentArmor : t.hero?.armor) : undefined;
@@ -1060,14 +1089,44 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           };
         }),
       });
+      (preCastPulsesRef.current || []).forEach(p => {
+        if (p.target && (p.action === 'damage' || p.action === 'heal')) {
+          logCombat({ type: 'pulse', who: tokenWho(p.target), effect: 'Spell', action: p.action, amount: p.amount });
+        }
+      });
+      preCastPulsesRef.current = null;
     } else if (action.type === 'castApplied') {
+      castOpenRef.current = false;
+      preCastPulsesRef.current = null;
       logCombat({ type: 'castDone' });
     } else if (action.type === 'effectPulse' && action.target && (action.action === 'damage' || action.action === 'heal')) {
-      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount });
+      let cause = null;
+      if (action.ownerBoardName) {
+        cause = { who: tokenWho({ boardName: action.ownerBoardName, index: action.ownerIndex }), name: action.effectName };
+      } else if (action.source && (action.source.boardName !== action.target.boardName || action.source.index !== action.target.index)) {
+        cause = { who: tokenWho(action.source), name: action.effectName };
+      }
+      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount, cause });
     } else if (action.type === 'energyIncrement' && action.target) {
       logCombat({ type: 'energy', who: tokenWho(action.target), effect: action.effectName || null, amount: action.amount });
     } else if (action.type === 'effectApplied' && action.target && action.effectName) {
-      logCombat({ type: 'applied', who: tokenWho(action.target), effect: action.effectName });
+      let cause = null;
+      if (!castOpenRef.current) {
+        const eff = action.effectName;
+        // A passive on a hero the last spell targeted (Smolder: burn the attacker).
+        for (const tok of lastCastTargetsRef.current) {
+          const p = objPassives(snapTile(tok)).find(x => x.onTargeted && mentions(x.onTargeted, eff));
+          if (p) { cause = { who: tokenWho(tok), name: p.name }; break; }
+        }
+        // Or something on the hero itself (a passive or effect it carries).
+        if (!cause) {
+          const own = snapTile(action.target);
+          const p = objPassives(own).find(x => mentions(x, eff))
+            || (own?.effects || []).find(x => x && typeof x === 'object' && x.name !== eff && mentions(x, eff));
+          if (p) cause = { who: tokenWho(action.target), name: p.name };
+        }
+      }
+      logCombat({ type: 'applied', who: tokenWho(action.target), effect: action.effectName, cause });
     } else if (action.type === 'onRoundStartTriggered') {
       logCombat({ type: 'trigger', who: action.source ? tokenWho(action.source) : null, effect: action.effectName });
     }
