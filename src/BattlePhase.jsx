@@ -733,7 +733,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
-import { reduceCombatLog, CombatLogLine, latestEventIndex } from './combatLog.jsx';
+import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 
@@ -1045,14 +1045,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         const key = /reserve/i.test(boardName) ? `${side}Reserve` : `${side}Main`;
         return Array.isArray(snap[key]) ? snap[key][Number(token?.index)] : null;
       };
-      const casterTile = snapTile(action.caster);
-      const slot = ['front', 'middle', 'back'].find(k => casterTile?.hero?.spells?.[k]?.id === action.spellId) || null;
       logCombat({
         type: 'cast',
         caster: tokenWho(action.caster),
         spell: spellDef?.name || action.spellId || 'a spell',
-        desc: spellDef?.description || null,
-        slot,
+        aim: aimPhrase(spellDef?.spec?.targets?.[0]),
         targets: results.filter(r => r && r.target).map(r => {
           const t = snapTile(r.target);
           const armor = t ? (t.currentArmor != null ? t.currentArmor : t.hero?.armor) : undefined;

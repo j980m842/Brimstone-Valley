@@ -75,7 +75,7 @@ export function reduceCombatLog(entries, event) {
           targets.push({ who, dmg: 0, heal: 0, effects: [...new Set(effects || [])], armor });
         }
       });
-      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, desc: event.desc || null, slot: event.slot || null, targets, open: true });
+      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, targets, open: true });
     }
 
     case 'castDone': {
@@ -196,57 +196,49 @@ function CastTarget({ t }) {
   return <><Who who={t.who} />{bits}</>;
 }
 
-// The full story of one event, shown for the newest event while battles are
-// stepped through by hand: what was cast, what the spell does, and what
-// happened to each hero it reached. It shrinks to the one-line form after.
-function ExpandedEntry({ entry }) {
-  const note = (text) => text ? <div className="cl-x-desc">{text}</div> : null;
-  switch (entry.kind) {
-    case 'cast': {
-      return (
-        <div className="cl-x">
-          <div className="cl-line">
-            <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <strong>{entry.spell}</strong>
-            {entry.slot ? <span style={{ color: C.muted }}>{` (${entry.slot}-row spell)`}</span> : null}
-          </div>
-          {entry.targets.length === 0 ? <div className="cl-x-row cl-quiet">No heroes were affected.</div> : null}
-          {entry.targets.map((t, i) => {
-            const parts = [];
-            if (t.dmg > 0) parts.push(<span key="d"><span style={{ color: C.dmg }}>took {t.dmg} damage</span>{typeof t.armor === 'number' ? <span style={{ color: C.muted }}>{` (armor ${t.armor})`}</span> : null}</span>);
-            if (t.heal > 0) parts.push(<span key="h" style={{ color: C.heal }}>healed {t.heal}</span>);
-            t.effects.forEach(n => {
-              const d = effectDescription(n);
-              parts.push(<span key={`e-${n}`}><span style={{ color: C.muted }}>gained </span><Fx name={n} />{d ? <span style={{ color: C.muted }}>{` (${d.replace(/\.$/, '')})`}</span> : null}</span>);
-            });
-            if (!parts.length) parts.push(<span key="n" style={{ color: C.muted }}>{'was not affected'}</span>);
-            return (
-              <div key={i} className="cl-x-row">
-                → <Who who={t.who} /> {joinWith(parts, p => p, ', ')}
-              </div>
-            );
-          })}
-          {note(entry.desc ? `Why: ${entry.desc}` : null)}
-        </div>
-      );
-    }
-    case 'pulse':
-    case 'energy':
-    case 'applied':
-    case 'trigger': {
-      const d = entry.effect ? effectDescription(entry.effect) : null;
-      return (
-        <div className="cl-x">
-          <CombatLogLine entry={entry} />
-          {entry.kind === 'energy' && !entry.effect ? (
-            <div className="cl-x-row">{joinWith(entry.items, it => <><Who who={it.who} /><span style={{ color: C.energy }}>{` +${it.amount}`}</span></>)}</div>
-          ) : null}
-          {note(d)}
-        </div>
-      );
-    }
-    default:
-      return <CombatLogLine entry={entry} />;
+// Short "why" for a spell: its targeting rule in a few words.
+const AIM = {
+  highestHealth: 'highest Health', lowestHealth: 'lowest Health', mostMissingHealth: 'most missing Health',
+  highestArmor: 'highest Armor', leastArmor: 'lowest Armor', highestSpeed: 'highest Speed', lowestSpeed: 'lowest Speed',
+  highestEnergy: 'highest Energy', lowestEnergy: 'lowest Energy', mostBuffs: 'most buffs', mostDebuffs: 'most debuffs',
+  leastEffects: 'fewest effects', mostEffectName: 'most stacks', mostPoisonEffects: 'most Poison',
+  leastVoidShields: 'fewest Void Shields', highestSpeedLeastEffects: 'highest Speed', leastSpeedAndArmor: 'lowest Speed + Armor',
+  nearest: 'nearest', furthest: 'furthest', projectile: 'first in line', projectilePlus1: 'first in line',
+  reverseBook: 'last in reading order', nearestWithEffect: 'nearest Minion', nearestDeadAlly: 'nearest fallen',
+  nearestDeadEnemy: 'nearest fallen', adjacentToSelf: 'adjacent',
+};
+const AIM_AREA = {
+  board: 'whole board', column: 'column', frontRow: 'front row', middleRow: 'middle row', backRow: 'back row',
+  frontTwoRows: 'front two rows', frontmostRowWithHero: 'front-most row', backmostRowWithHero: 'back-most row',
+  rowWithMostHeroes: 'fullest row', rowWithHighestSumArmor: 'most-armored row', rowContainingLowestArmor: 'row of lowest Armor',
+  rowContainingHighestArmor: 'row of highest Armor', cornerTiles: 'corners', firstEmptyInOpposingColumn: 'open tile in column',
+};
+export function aimPhrase(target) {
+  if (!target || !target.type) return null;
+  const side = target.side === 'ally' ? 'ally' : 'enemy';
+  if (target.type === 'self') return 'on itself';
+  if (AIM_AREA[target.type]) return `at the ${side} ${AIM_AREA[target.type]}`;
+  if (AIM[target.type]) {
+    const placeWord = /^(nearest|furthest|first|last|adjacent)/.test(AIM[target.type]);
+    return placeWord ? `at the ${AIM[target.type]} ${side}` : `at the ${side} with ${AIM[target.type]}`;
   }
+  return `at an ${side}`;
+}
+
+// The event just played, while stepping by hand: who cast what, why it
+// picked its targets (the spell's targeting rule), then the usual shorthand.
+function ExpandedEntry({ entry }) {
+  if (entry.kind !== 'cast') return <CombatLogLine entry={entry} />;
+  const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length);
+  return (
+    <div className="cl-x">
+      <div className="cl-line">
+        <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <strong>{entry.spell}</strong>
+        {entry.aim ? <span className="cl-aim">{` ${entry.aim}`}</span> : null}
+        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} />)}</> : <span style={{ color: C.muted }}>: no effect</span>}
+      </div>
+    </div>
+  );
 }
 
 // Which entry is "the event just played": the newest event line, if no new
