@@ -66,16 +66,16 @@ export function reduceCombatLog(entries, event) {
     case 'cast': {
       const closed = entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e));
       const targets = [];
-      (event.targets || []).forEach(({ who, effects }) => {
+      (event.targets || []).forEach(({ who, effects, armor }) => {
         if (!who) return;
         const existing = targets.find(t => sameWho(t.who, who));
         if (existing) {
           (effects || []).forEach(n => { if (!existing.effects.includes(n)) existing.effects.push(n); });
         } else {
-          targets.push({ who, dmg: 0, heal: 0, effects: [...new Set(effects || [])] });
+          targets.push({ who, dmg: 0, heal: 0, effects: [...new Set(effects || [])], armor });
         }
       });
-      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, targets, open: true });
+      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, desc: event.desc || null, slot: event.slot || null, targets, open: true });
     }
 
     case 'castDone': {
@@ -155,6 +155,18 @@ const EFFECT_KIND_BY_NAME = (() => {
   });
   return map;
 })();
+const EFFECT_BY_NAME = (() => {
+  const map = {};
+  Object.entries(EFFECTS || {}).forEach(([key, e]) => {
+    if (!e) return;
+    map[normName(key)] = e;
+    if (e.name) map[normName(e.name)] = e;
+  });
+  return map;
+})();
+function effectDescription(name) {
+  return EFFECT_BY_NAME[normName(name)]?.description || null;
+}
 export function effectColor(name) {
   return EFFECT_COLORS[EFFECT_KIND_BY_NAME[normName(name)]] || C.effect;
 }
@@ -184,7 +196,72 @@ function CastTarget({ t }) {
   return <><Who who={t.who} />{bits}</>;
 }
 
-export function CombatLogLine({ entry }) {
+// The full story of one event, shown for the newest event while battles are
+// stepped through by hand: what was cast, what the spell does, and what
+// happened to each hero it reached. It shrinks to the one-line form after.
+function ExpandedEntry({ entry }) {
+  const note = (text) => text ? <div className="cl-x-desc">{text}</div> : null;
+  switch (entry.kind) {
+    case 'cast': {
+      return (
+        <div className="cl-x">
+          <div className="cl-line">
+            <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <strong>{entry.spell}</strong>
+            {entry.slot ? <span style={{ color: C.muted }}>{` (${entry.slot}-row spell)`}</span> : null}
+          </div>
+          {entry.targets.length === 0 ? <div className="cl-x-row cl-quiet">No heroes were affected.</div> : null}
+          {entry.targets.map((t, i) => {
+            const parts = [];
+            if (t.dmg > 0) parts.push(<span key="d"><span style={{ color: C.dmg }}>took {t.dmg} damage</span>{typeof t.armor === 'number' ? <span style={{ color: C.muted }}>{` (armor ${t.armor})`}</span> : null}</span>);
+            if (t.heal > 0) parts.push(<span key="h" style={{ color: C.heal }}>healed {t.heal}</span>);
+            t.effects.forEach(n => {
+              const d = effectDescription(n);
+              parts.push(<span key={`e-${n}`}><span style={{ color: C.muted }}>gained </span><Fx name={n} />{d ? <span style={{ color: C.muted }}>{` (${d.replace(/\.$/, '')})`}</span> : null}</span>);
+            });
+            if (!parts.length) parts.push(<span key="n" style={{ color: C.muted }}>{'was not affected'}</span>);
+            return (
+              <div key={i} className="cl-x-row">
+                → <Who who={t.who} /> {joinWith(parts, p => p, ', ')}
+              </div>
+            );
+          })}
+          {note(entry.desc ? `Why: ${entry.desc}` : null)}
+        </div>
+      );
+    }
+    case 'pulse':
+    case 'energy':
+    case 'applied':
+    case 'trigger': {
+      const d = entry.effect ? effectDescription(entry.effect) : null;
+      return (
+        <div className="cl-x">
+          <CombatLogLine entry={entry} />
+          {entry.kind === 'energy' && !entry.effect ? (
+            <div className="cl-x-row">{joinWith(entry.items, it => <><Who who={it.who} /><span style={{ color: C.energy }}>{` +${it.amount}`}</span></>)}</div>
+          ) : null}
+          {note(d)}
+        </div>
+      );
+    }
+    default:
+      return <CombatLogLine entry={entry} />;
+  }
+}
+
+// Which entry is "the event just played": the newest event line, if no new
+// round has started after it.
+export function latestEventIndex(entries) {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const k = entries[i].kind;
+    if (k === 'round') return -1;
+    if (k === 'cast' || k === 'pulse' || k === 'energy' || k === 'applied' || k === 'trigger') return i;
+  }
+  return -1;
+}
+
+export function CombatLogLine({ entry, expanded = false }) {
+  if (expanded) return <ExpandedEntry entry={entry} />;
   switch (entry.kind) {
     case 'round':
       return <div className="cl-round">Round {entry.round}</div>;

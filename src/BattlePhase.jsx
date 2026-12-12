@@ -709,7 +709,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
-import { reduceCombatLog, CombatLogLine } from './combatLog.jsx';
+import { reduceCombatLog, CombatLogLine, latestEventIndex } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 
@@ -906,18 +906,31 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const combatLogPinnedRef = useRef(true);
   const handleCombatLogScroll = useCallback((e) => {
     const el = e.currentTarget;
-    combatLogPinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    // Pinned while at the bottom, or while the expanded event fills the view.
+    const x = el.querySelector('.cl-x');
+    const xTop = x ? x.getBoundingClientRect().top - el.getBoundingClientRect().top : null;
+    combatLogPinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24 || (xTop != null && Math.abs(xTop) < 24);
   }, []);
+  // Pinned to the newest line, but never past the start of an expanded event.
+  const scrollLogToLatest = (el) => {
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    const x = el.querySelector('.cl-x');
+    if (x) {
+      const top = x.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      if (top < el.scrollTop) el.scrollTop = top;
+    }
+  };
   React.useLayoutEffect(() => {
     const el = combatLogRef.current;
-    if (el && combatLogPinnedRef.current) el.scrollTop = el.scrollHeight;
-  }, [combatLog, usePortrait]);
+    if (el && combatLogPinnedRef.current) scrollLogToLatest(el);
+  });
   // The phone log box shrinks when the movement banner appears; stay at the bottom.
   useEffect(() => {
     const el = combatLogRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(() => {
-      if (combatLogPinnedRef.current) el.scrollTop = el.scrollHeight;
+      if (combatLogPinnedRef.current) scrollLogToLatest(el);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -998,14 +1011,33 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
     if (action.type === 'cast') {
       const results = Array.isArray(action.results) ? action.results : [];
+      const spellDef = action.spellId ? getSpellById(action.spellId) : null;
+      // Hero tiles from this step's snapshot: which row's spell, target armor.
+      const snapTile = (token) => {
+        const snap = combatStepStateRef.current;
+        const boardName = String(token?.boardName || '');
+        const side = boardName.slice(0, 2);
+        if (!snap || !side) return null;
+        const key = /reserve/i.test(boardName) ? `${side}Reserve` : `${side}Main`;
+        return Array.isArray(snap[key]) ? snap[key][Number(token?.index)] : null;
+      };
+      const casterTile = snapTile(action.caster);
+      const slot = ['front', 'middle', 'back'].find(k => casterTile?.hero?.spells?.[k]?.id === action.spellId) || null;
       logCombat({
         type: 'cast',
         caster: tokenWho(action.caster),
-        spell: action.spellId ? (getSpellById(action.spellId)?.name || action.spellId) : 'a spell',
-        targets: results.filter(r => r && r.target).map(r => ({
-          who: tokenWho(r.target),
-          effects: Array.isArray(r.effectsApplied) ? r.effectsApplied.filter(Boolean) : [],
-        })),
+        spell: spellDef?.name || action.spellId || 'a spell',
+        desc: spellDef?.description || null,
+        slot,
+        targets: results.filter(r => r && r.target).map(r => {
+          const t = snapTile(r.target);
+          const armor = t ? (t.currentArmor != null ? t.currentArmor : t.hero?.armor) : undefined;
+          return {
+            who: tokenWho(r.target),
+            effects: Array.isArray(r.effectsApplied) ? r.effectsApplied.filter(Boolean) : [],
+            armor: typeof armor === 'number' ? armor : undefined,
+          };
+        }),
       });
     } else if (action.type === 'castApplied') {
       logCombat({ type: 'castDone' });
@@ -3119,12 +3151,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   }, [usePortrait]);
 
   const canOfferReplay = !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
+  // While stepping through by hand, the newest event is shown in full.
+  const expandedLogIndex = (playMode !== 'auto' && manualAllowed && !replaying) ? latestEventIndex(combatLog) : -1;
   const renderLogLines = () => (
     <>
       {combatLog.length === 0 ? (
         <div className="cl-line cl-quiet">The battle log appears here. Tap or hold a hero to see its card.</div>
       ) : (
-        combatLog.map((entry, idx) => <CombatLogLine key={`cl-${idx}`} entry={entry} />)
+        combatLog.map((entry, idx) => <CombatLogLine key={`cl-${idx}`} entry={entry} expanded={idx === expandedLogIndex} />)
       )}
       {canOfferReplay && (
         <button
@@ -3293,8 +3327,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       {awaitingSwipe && !replaying ? (
         <div className="bv-instruction-area mv-phone-bar">
           <button className="bv-instruction-btn bv-step-prompt" onClick={advanceStep}>
-            <div className="bv-instruction">{usePortrait ? 'Swipe ← for the next action' : 'Next action →'}</div>
-            <div className="bv-instruction-sub">{usePortrait ? 'or tap here' : 'Click here, drag left, or press →'}</div>
+            <div className="bv-instruction bv-step-line">{usePortrait ? <>Swipe ← for next <span className="bv-instruction-sub">or tap</span></> : 'Next action →'}</div>
+            {usePortrait ? null : <div className="bv-instruction-sub">Click here, drag left, or press →</div>}
           </button>
         </div>
       ) : replaying ? (

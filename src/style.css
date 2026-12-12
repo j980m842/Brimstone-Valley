@@ -1625,3 +1625,11 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .bv-step-prompt .bv-instruction { color: #ffffff; }
 .bv-step-prompt { animation: bvStepNudge 1.6s ease-in-out infinite; }
 @keyframes bvStepNudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(-6px); } 90% { transform: translateX(0); } }
+
+/* Expanded combat log event (manual playback) */
+.cl-x { padding: 2px 0 4px; }
+.cl-x-desc { color: #d8c9b4; font-style: italic; padding-left: 10px; }
+.cl-x-row { padding-left: 10px; }
+.cl-x-desc { font-size: 12.5px; line-height: 16px; padding-top: 2px; }
+.battle-portrait .bv-step-line { font-size: 17px; line-height: 22px; }
+.battle-portrait .bv-step-line .bv-instruction-sub { font-size: 12px; margin-left: 6px; }
