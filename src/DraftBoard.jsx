@@ -99,8 +99,8 @@ function MiniTile({ tile }) {
         boxSizing: 'border-box',
         overflow: 'hidden',
         position: 'relative',
-        background: occupied ? 'transparent' : '#2b2b2b',
-        border: occupied ? '1px solid #90a4ae' : '1px dashed #616161',
+        background: occupied ? 'transparent' : 'var(--tile-bg, #2b2b2b)',
+        border: occupied ? '1px solid #90a4ae' : '1px solid var(--tile-border, #3a3a3a)',
         color: occupied ? '#111111' : '#9e9e9e',
       }}
     >
@@ -210,14 +210,7 @@ function MiniTile({ tile }) {
             {tile.hero.name}
           </div>
         </>
-      ) : (
-        <div style={{
-          fontSize: `calc(0.7rem * var(--ui-scale) * ${miniScale})`,
-          color: '#9e9e9e'
-        }}>
-          Empty
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -340,7 +333,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
     }
     if (!isOver && canDrop) {
       return {
-        border: `2px dashed ${highlightColor}`,
+        border: `2px solid ${highlightColor}99`,
       };
     }
     return {};
@@ -357,7 +350,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
       <div
         ref={drop}
         className={`db-tile ${occupied ? 'db-tile-occupied' : 'db-tile-empty'} ${stateClass} ${disabledClass} ${tapTarget ? 'db-tile-tap-target' : ''}`}
-        title={occupied ? tile.hero.name : 'Empty'}
+        title={occupied ? tile.hero.name : undefined}
         style={{ ...baseStyle, ...highlightStyle, cursor: (occupied || tapTarget) ? 'pointer' : 'default' }}
         onMouseEnter={() => occupied && onHover && onHover(tile)}
         onMouseLeave={() => onUnhover && onUnhover()}
@@ -417,9 +410,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
               {tile.hero.name}
             </div>
           </>
-        ) : (
-          <div className="db-tile-empty-text">Empty</div>
-        )}
+        ) : null}
       </div>
 
       {/* Effects column */}
@@ -809,11 +800,11 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       {!opts.hideLabel && (
         <div style={{ fontSize: 'var(--font-lg, 0.95rem)', fontWeight: 700, color: '#bdbdbd', marginBottom: 'var(--gap-small, 4px)' }}>{playerLabel}</div>
       )}
-      <div style={{
+      <div className={`db-team-${(playerId === (localPlayerId || 'player1') ? 'mine' : 'theirs')}`} style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, 1fr)',
         gap: 'var(--gap-small, 4px)',
-        background: isPickForPlayer ? 'rgba(76, 200, 80, 0.25)' : 'transparent',
+        background: isPickForPlayer ? 'linear-gradient(rgba(76, 200, 80, 0.22), rgba(76, 200, 80, 0.22)), var(--board-bg)' : 'var(--board-bg)',
         padding: 'var(--padding-small, 4px)',
         borderRadius: 'var(--tile-border-radius, 6px)',
         transition: 'background 0.3s ease'
@@ -830,17 +821,17 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   );
 
   const renderReserveColumn = (reserveTiles, playerLabel, playerId, isPickForPlayer, reserveCount, opts = {}) => (
-    <div style={{
+    <div className={`db-team-${(playerId === (localPlayerId || 'player1') ? 'mine' : 'theirs')}`} style={{
       display: 'flex',
       flexDirection: 'column',
       gap: 'var(--gap-small, 4px)',
       alignItems: 'center',
-      background: isPickForPlayer ? 'rgba(76, 200, 80, 0.25)' : 'transparent',
+      background: isPickForPlayer ? 'linear-gradient(rgba(76, 200, 80, 0.22), rgba(76, 200, 80, 0.22)), var(--board-bg)' : 'var(--board-bg)',
       padding: 'var(--padding-small, 4px)',
       borderRadius: 'var(--tile-border-radius, 6px)',
       transition: 'background 0.3s ease'
     }}>
-      <div style={{ fontSize: 'var(--font-md, 0.9rem)', fontWeight: 700, color: playerId === 'player1' ? '#4fc3f7' : '#ffb74d' }}>Reserve</div>
+      <div style={{ fontSize: 'var(--font-md, 0.9rem)', fontWeight: 700, color: 'var(--team-label)' }}>Reserve</div>
       {reserveTiles.map((tile, index) => {
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
@@ -962,8 +953,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     const topId = bottomId === 'player1' ? 'player2' : 'player1';
     const order = portraitTileOrder(bottomId === 'player2');
     const sides = {
-      player1: { main: p1Main, reserve: p1Reserve, label: matchPlayers?.p1 || 'Player 1', color: '#4fc3f7' },
-      player2: { main: p2Main, reserve: p2Reserve, label: matchPlayers?.p2 || 'Player 2', color: '#ffb74d' },
+      player1: { main: p1Main, reserve: p1Reserve, label: matchPlayers?.p1 || 'Player 1', color: bottomId === 'player1' ? '#7fa6d6' : '#d1857e' },
+      player2: { main: p2Main, reserve: p2Reserve, label: matchPlayers?.p2 || 'Player 2', color: bottomId === 'player2' ? '#7fa6d6' : '#d1857e' },
     };
     const renderPortraitSide = (playerId, tileSize) => {
       const side = sides[playerId];

@@ -435,17 +435,18 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           onDragEnter={e => { setHover(true); e.preventDefault(); onHoverTile && onHoverTile(tile, player, index); }}
           onDragLeave={e => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
           onDrop={e => { setHover(false); movement?.onDrop && movement.onDrop(e, token); }}
-          title={isReserve ? 'Reserve' : (isMineTile ? 'Mine' : 'Empty')}
+          title={isMineTile ? 'Mine' : undefined}
           onMouseEnter={() => { setHover(true); onHoverTile && onHoverTile(tile, player, index); }}
           onMouseLeave={() => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
           onWheel={e => { onTileWheel && onTileWheel(e); }}
           onClick={handleTap}
         >
-          <div className="db-tile-empty-text" style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: isReserve ? 12 : 14 }}>{isReserve ? 'Reserve' : (isMineTile ? 'Mine' : 'Empty')}</div>
-            {isMineTile ? <div style={{ fontSize: 11, color: '#ff9800', marginTop: 4 }}>Explosive</div> : null}
-            {isReserve ? <div style={{ fontSize: 11, color: '#aaa', marginTop: 4 }}>Drop here to reserve</div> : null}
-          </div>
+          {isMineTile ? (
+            <div className="db-tile-empty-text" style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 14 }}>Mine</div>
+              <div style={{ fontSize: 11, color: '#ff9800', marginTop: 4 }}>Explosive</div>
+            </div>
+          ) : null}
         </div>
         <EffectsColumn tileId={token} effects={[]} effectPrecast={null} />
       </div>
@@ -474,10 +475,11 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           onWheel={e => { onTileWheel && onTileWheel(e); }}
           onClick={handleTap}
         >
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f44336' }}>Dead</div>
-            <div style={{ fontSize: 11, color: '#bbb', marginTop: 6 }}>{name}</div>
-          </div>
+          {tile.hero?.image ? (
+            <img className="db-tile-dead-art" src={getAssetPath(tile.hero.image)} alt="" draggable={false} />
+          ) : null}
+          <div className="db-tile-dead-tint" />
+          <div className="db-tile-name db-tile-dead-name">{name}</div>
         </div>
         <EffectsColumn tileId={token} effects={[]} />
       </div>
@@ -660,7 +662,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
   const playerClass = player === 'p2' ? 'db-player2' : 'db-player1';
   return (
     <div
-      className={isEliminated ? 'db-board-eliminated' : ''}
+      className={`db-side-${player}${isEliminated ? ' db-board-eliminated' : ''}`}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -3147,7 +3149,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           );
 
   return (
-    <div className={`battle-phase${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
+    <div className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
       {!usePortrait && (
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
         <div style={{
