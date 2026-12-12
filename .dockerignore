@@ -50,3 +50,6 @@ server/.env
 *.map
 coverage/
 .nyc_output/
+
+# Local async match storage
+data/

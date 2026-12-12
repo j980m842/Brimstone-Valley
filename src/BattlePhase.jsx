@@ -736,7 +736,7 @@ import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackS
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false }){
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
   // Playback: play mode (full / smart manual, auto) and speed from the settings.
@@ -1464,6 +1464,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     aiDifficulty,
     localSide,
     serverMovementPhase: gameState?.movementPhase || null,
+    playerNames: matchPlayers,
+    waitingNote: asyncDuel ? 'They’ll be alerted' : null,
     onServerMove: socket ? ((sourceId, targetId) => {
       // The engine only starts a movement phase after its final animation ACK.
       // Do not discard a valid move while the client finishes that animation.
@@ -3462,7 +3464,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 ? 'The battle ends in a draw'
                 : `${gameOver === 'player1' ? (matchPlayers?.p1 || 'Player 1') : (gameOver === 'player2' ? (matchPlayers?.p2 || 'Player 2') : (matchPlayers?.p3 || 'Player 3'))} is victorious`}
             </div>
-            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? 'Look over the board, then tap here for the main menu' : 'The clash is settled'}</div>
+            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? (asyncDuel ? 'Look over the board, then tap here for your duels' : 'Look over the board, then tap here for the main menu') : 'The clash is settled'}</div>
           </button>
         </div>
       ) : awaitingSwipe && !replaying ? (

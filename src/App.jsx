@@ -8,7 +8,7 @@ import BattlePhase from "./BattlePhase";
 import TestBattle from "./TestBattle";
 import SpellLab from './SpellLab';
 import musicManager from "./MusicManager";
-import { createOfflineSocket } from "./offline/LocalGameEngine";
+import { createOfflineSocket, loadSinglePlayerSave } from "./offline/LocalGameEngine";
 import getAssetPath from "./utils/assetPath";
 import { TowerMode } from "./tower";
 import { StoryMode } from "./story";
@@ -16,24 +16,34 @@ import League4Mode from "./League4Mode";
 import BettingMode from "./BettingMode";
 import { usePhoneLayoutRoot } from "./phoneLayout.js";
 
-const DEFAULT_ONLINE_SERVER_URL = 'https://brimstonevalley.fly.dev';
-const isElectron = typeof window !== 'undefined' && window.electronAPI?.isElectron;
+import { SERVER_URL } from './utils/serverUrl.js';
+import DuelsScreen from './online/DuelsScreen.jsx';
+import AsyncMatchSocket from './online/AsyncMatchSocket.js';
+import * as asyncApi from './online/asyncApi.js';
+import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
-const resolveServerUrl = () => {
-  const fromEnv = (import.meta.env.VITE_SERVER_URL || '').trim();
-  if (fromEnv) return fromEnv;
-  if (isElectron) return DEFAULT_ONLINE_SERVER_URL;
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
-    if (!isLocalHost) {
-      return window.location.origin;
-    }
+// Links into the game: ?c=CODE (a duel challenge), ?match=ID (open a duel,
+// used by turn alerts), ?player=ID.SECRET (play your duels on this device).
+const readLaunchParams = () => {
+  if (typeof window === 'undefined') return {};
+  const p = new URLSearchParams(window.location.search);
+  const out = {
+    challenge: p.get('c'),
+    match: p.get('match'),
+    player: p.get('player'),
+    playerName: p.get('name')
+  };
+  if (out.challenge || out.match || out.player) {
+    ['c', 'match', 'player', 'name'].forEach((k) => p.delete(k));
+    const rest = p.toString();
+    try {
+      window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    } catch (e) {}
   }
-  return 'http://localhost:3002';
+  return out;
 };
-
-const SERVER_URL = resolveServerUrl();
+const launchParams = readLaunchParams();
+if (launchParams.player) asyncApi.adoptIdentityFromToken(launchParams.player, launchParams.playerName);
 
 const isLocalServerUrl = (url) => {
   try {
@@ -82,7 +92,7 @@ function App() {
   const testMode = params.has("testBattle");
 
   usePhoneLayoutRoot();
-  const [currentScreen, setCurrentScreen] = useState('start');
+  const [currentScreen, setCurrentScreen] = useState(() => ((launchParams.challenge || launchParams.match) ? 'duels' : 'start'));
   const [aiDifficulty, setAiDifficulty] = useState(null);
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
@@ -101,6 +111,16 @@ function App() {
   const [localSocket, setLocalSocket] = useState(null);
   const [isSinglePlayer, setIsSinglePlayer] = useState(false);
   const isSinglePlayerRef = useRef(false); // Ref for use in event handlers
+
+  // Async duels
+  const [inviteCode, setInviteCode] = useState(launchParams.challenge || null);
+  const [asyncMatchId, setAsyncMatchId] = useState(null);
+  const asyncSocketRef = useRef(null);
+  const asyncActiveRef = useRef(false);
+  const [duelsRefreshKey, setDuelsRefreshKey] = useState(0);
+  const [yourTurnCount, setYourTurnCount] = useState(0);
+  const [duelToast, setDuelToast] = useState(null); // { text, matchId }
+  const duelToastTimerRef = useRef(null);
 
   // Music phase management
   useEffect(() => {
@@ -180,6 +200,8 @@ function App() {
       
       setConnectionStatus('online');
       setOfflineMode(false);
+      const duelToken = asyncApi.identityToken();
+      if (duelToken) newSocket.emit('asyncWatch', { token: duelToken });
       const session = getStoredSession();
       if (session && session.sessionTicket) {
         newSocket.emit('auth', { sessionTicket: session.sessionTicket });
@@ -194,12 +216,16 @@ function App() {
       // Only apply game state from online socket if we're not in single-player mode
       // (single-player uses its own localSocket)
       
-      if (!isSinglePlayerRef.current) {
+      if (!isSinglePlayerRef.current && !asyncActiveRef.current) {
         setGameState(state);
         if (state && state.phase === 'draft') {
           setForceDraft(false);
         }
       }
+    });
+
+    newSocket.on('asyncUpdate', (payload) => {
+      handleAsyncUpdateRef.current && handleAsyncUpdateRef.current(payload);
     });
 
     newSocket.on('authResult', (payload) => {
@@ -262,6 +288,147 @@ function App() {
     };
   }, [testMode, spellLabMode, offlineMode]);
 
+  // ---------- async duels ----------
+  const closeAsyncMatch = () => {
+    if (asyncSocketRef.current) asyncSocketRef.current.close();
+    asyncSocketRef.current = null;
+    asyncActiveRef.current = false;
+    setAsyncMatchId(null);
+  };
+
+  const showDuelToast = (text, matchId = null) => {
+    clearTimeout(duelToastTimerRef.current);
+    setDuelToast({ text, matchId });
+    duelToastTimerRef.current = setTimeout(() => setDuelToast(null), 6000);
+  };
+
+  const openAsyncMatch = (matchId) => {
+    if (!matchId) return;
+    if (asyncSocketRef.current && asyncSocketRef.current.matchId === matchId) return;
+    closeAsyncMatch();
+    if (localSocket) {
+      localSocket.close();
+      setLocalSocket(null);
+    }
+    const adapter = new AsyncMatchSocket(matchId, {
+      onView: (view) => {
+        setLocalSide(view.mySide === 'player2' ? 'p2' : 'p1');
+        setMatchPlayers({ p1: view.players?.player1 || 'Player 1', p2: view.players?.player2 || 'Player 2' });
+      },
+      onError: (e) => showDuelToast(e && e.message ? e.message : 'Something went wrong')
+    });
+    adapter.on('gameState', (state) => {
+      setGameState(state);
+      setForceDraft(false);
+    });
+    asyncSocketRef.current = adapter;
+    asyncActiveRef.current = true;
+    isSinglePlayerRef.current = false;
+    setIsSinglePlayer(false);
+    setAiDifficulty(null);
+    setGameMode('classic');
+    setAutoPlayLocal(true);
+    setGameState(null);
+    setForceDraft(true);
+    setAsyncMatchId(matchId);
+    setSocket(adapter);
+    setCurrentScreen('draft');
+    adapter.refresh();
+  };
+
+  const leaveAsyncMatchToDuels = () => {
+    closeAsyncMatch();
+    if (onlineSocket) setSocket(onlineSocket);
+    setGameState(null);
+    setLocalSide(null);
+    setMatchPlayers(null);
+    setDuelsRefreshKey((k) => k + 1);
+    setCurrentScreen('duels');
+  };
+
+  // The server says a duel changed (opponent moved, accepted, ...).
+  const handleAsyncUpdateRef = useRef(null);
+  handleAsyncUpdateRef.current = (payload) => {
+    const adapter = asyncSocketRef.current;
+    if (adapter && payload && adapter.matchId === payload.matchId) {
+      adapter.refresh();
+      return;
+    }
+    setDuelsRefreshKey((k) => k + 1);
+    if (payload && payload.matchId) {
+      asyncApi.getMatch(payload.matchId).then((view) => {
+        if (!view || !view.yourTurn) return;
+        const opp = view.mySide === 'player1' ? view.players?.player2 : view.players?.player1;
+        showDuelToast(`Your turn against ${opp || 'your opponent'}. Tap to play.`, view.id);
+      }).catch(() => {});
+    }
+  };
+
+  // Live duel updates for this device's player (also once a name is chosen).
+  const onlineSocketRef = useRef(null);
+  onlineSocketRef.current = onlineSocket;
+  useEffect(() => {
+    const watch = () => {
+      const s = onlineSocketRef.current;
+      const token = asyncApi.identityToken();
+      if (s && s.connected && token) s.emit('asyncWatch', { token });
+    };
+    watch();
+    window.addEventListener(asyncApi.IDENTITY_EVENT, watch);
+    return () => window.removeEventListener(asyncApi.IDENTITY_EVENT, watch);
+  }, [onlineSocket]);
+
+  // Coming back to the app: catch up on anything that happened meanwhile.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (asyncSocketRef.current) asyncSocketRef.current.refresh();
+      setDuelsRefreshKey((k) => k + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, []);
+
+  // Turn alerts: keep the service worker registered, and open the duel an
+  // alert was tapped for.
+  useEffect(() => {
+    if (testMode || spellLabMode) return undefined;
+    registerServiceWorker();
+    if (asyncApi.getIdentity()) syncSubscription(false).catch(() => {});
+    if (launchParams.match && asyncApi.getIdentity()) openAsyncMatch(launchParams.match);
+    if (!('serviceWorker' in navigator)) return undefined;
+    const onMessage = (event) => {
+      const data = event.data || {};
+      if (data.type !== 'bv-open' || !data.url) return;
+      try {
+        const id = new URL(data.url).searchParams.get('match');
+        if (id) openAsyncMatchRef.current(id);
+      } catch (e) {}
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const openAsyncMatchRef = useRef(openAsyncMatch);
+  openAsyncMatchRef.current = openAsyncMatch;
+
+  // How many duels are waiting on this player (for the menu badge and tab title).
+  useEffect(() => {
+    if (!asyncApi.getIdentity()) return undefined;
+    let live = true;
+    asyncApi.listMatches()
+      .then((list) => { if (live) setYourTurnCount(list.filter((m) => m.status === 'active' && m.yourTurn).length); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [duelsRefreshKey, currentScreen]);
+  useEffect(() => {
+    document.title = yourTurnCount > 0 ? `(${yourTurnCount}) Brimstone Valley` : 'Brimstone Valley';
+  }, [yourTurnCount]);
+
   const resetGameOnServer = () => {
     pendingResetRef.current = true;
     // In offline mode, socket.connected is always true (it's a local engine property)
@@ -272,6 +439,11 @@ function App() {
   };
 
   const handleSelectMode = (mode) => {
+    if (mode === 'duels') {
+      setDuelsRefreshKey((k) => k + 1);
+      setCurrentScreen('duels');
+      return;
+    }
     setForceDraft(true);
     if (mode === 'bettingOnline') {
       setIsSinglePlayer(false);
@@ -396,7 +568,7 @@ function App() {
     if (localSocket) {
       localSocket.close();
     }
-    const newLocalSocket = createOfflineSocket();
+    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty } });
     setLocalSocket(newLocalSocket);
     setSocket(newLocalSocket);
     
@@ -414,9 +586,39 @@ function App() {
     setCurrentScreen('draft');
   };
 
+  // Continue a game against the computer that was saved on this device.
+  const handleResumeSinglePlayer = () => {
+    const save = loadSinglePlayerSave();
+    if (!save) return;
+    closeAsyncMatch();
+    if (localSocket) localSocket.close();
+    setIsSinglePlayer(true);
+    isSinglePlayerRef.current = true;
+    setAiDifficulty(save.meta.aiDifficulty);
+    setGameMode(save.state.gameMode || 'classic');
+    setLocalSide(null);
+    setMatchPlayers(null);
+    setAutoPlayLocal(true);
+    setGameState(null);
+    setForceDraft(false);
+    const engine = createOfflineSocket({ saveMeta: save.meta });
+    setLocalSocket(engine);
+    setSocket(engine);
+    engine.on('gameState', (state) => {
+      setGameState(state);
+      setForceDraft(false);
+    });
+    engine._emit('connect');
+    engine.resume(save.state);
+    setCurrentScreen('draft');
+  };
+
   const handleBackToMenu = () => {
-    // If in an online match, notify server we're leaving
-    if (localSide && onlineSocket && onlineSocket.connected) {
+    if (asyncActiveRef.current) {
+      // A duel just waits; nothing to tell the server.
+      closeAsyncMatch();
+    } else if (localSide && onlineSocket && onlineSocket.connected) {
+      // If in an online match, notify server we're leaving
       onlineSocket.emit('leaveMatch');
     }
     
@@ -471,7 +673,17 @@ function App() {
       />
       
       <div className="app-content">
-        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} />}
+        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} duelTurnCount={yourTurnCount} singlePlayerSave={loadSinglePlayerSave()} onResumeSinglePlayer={handleResumeSinglePlayer} />}
+        {currentScreen === 'duels' && (
+          <DuelsScreen
+            inviteCode={inviteCode}
+            onInviteDone={() => setInviteCode(null)}
+            onOpenMatch={openAsyncMatch}
+            onBack={() => { setInviteCode(null); setCurrentScreen('start'); }}
+            refreshKey={duelsRefreshKey}
+            onYourTurnCount={setYourTurnCount}
+          />
+        )}
         {currentScreen === 'difficulty' && (
           <DifficultySelect 
             onSelectDifficulty={handleSelectDifficulty} 
@@ -482,18 +694,37 @@ function App() {
         {currentScreen === 'story' && <StoryMode onExit={handleBackToMenu} />}
         {currentScreen === 'league4' && <League4Mode gameState={gameState} socket={socket} localSide={localSide} matchPlayers={matchPlayers} onExit={handleBackToMenu} />}
         {currentScreen === 'betting' && <BettingMode socket={socket} onExit={handleBackToMenu} />}
-        {currentScreen === 'draft' && !inBattle && <DraftBoard aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
+        {currentScreen === 'draft' && asyncMatchId && !gameState && (
+          <div className="bv-menu duel-screen" style={{ justifyContent: 'center' }}>
+            <div className="duel-note">Opening your duel…</div>
+          </div>
+        )}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || 'draft'} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}
             socket={socket}
-            onGameEnd={handleBackToMenu}
+            key={asyncMatchId || 'battle'}
+            asyncDuel={!!asyncMatchId}
+            onGameEnd={asyncMatchId ? leaveAsyncMatchToDuels : handleBackToMenu}
             aiDifficulty={aiDifficulty}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
             disableBackgroundFastForward={true}
             matchPlayers={matchPlayers}
           />
+        )}
+        {currentScreen === 'draft' && asyncMatchId && (
+          <button className="duel-exit" onClick={leaveAsyncMatchToDuels} title="Your duel waits for you">‹ Duels</button>
+        )}
+        {duelToast && !(asyncMatchId && duelToast.matchId === asyncMatchId) && (
+          <div
+            className="duel-toast"
+            role="status"
+            onClick={() => { const id = duelToast.matchId; setDuelToast(null); if (id) openAsyncMatch(id); }}
+          >
+            {duelToast.text}
+          </div>
         )}
       </div>
     </div>

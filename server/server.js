@@ -40,6 +40,7 @@ import { HEROES } from '../src/heroes.js';
 import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
 import { createBettingModeManager } from './bettingMode.js';
+import { createAsyncMatches } from './asyncMatches.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -244,7 +245,7 @@ const getClassicMatchDepartureResult = (match, departingSocketId) => {
 const app = express();
 
 const allowedOrigins = (process.env.CORS_ORIGINS
-  || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173,https://brimstonevalley.fly.dev,file://')
+  || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173,https://brimstonevalley.fly.dev,https://j980m842.github.io,file://')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -325,6 +326,13 @@ try {
 }
 
 const bettingModeManager = createBettingModeManager(io);
+
+// Async challenge matches (played by turns, stored on disk).
+await createAsyncMatches({
+  app,
+  io,
+  dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
+});
 
 const isDraftableHero = (hero) => hero && hero.draftable !== false;
 const DRAFTABLE_HEROES = HEROES.filter(isDraftableHero);

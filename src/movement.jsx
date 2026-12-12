@@ -17,7 +17,9 @@ export function useMovement({
   aiDifficulty,
   localSide,
   serverMovementPhase,
-  onServerMove
+  onServerMove,
+  playerNames = null,
+  waitingNote = null
 }) {
   // Client no longer maintains local movement state - server is fully authoritative
   // Use serverMovementPhase directly instead of mirroring it
@@ -296,14 +298,14 @@ export function useMovement({
   const UI = useCallback(() => {
     if (!movementPhase) return null;
     const moverCode = normalizeMover(movementPhase.sequence[movementPhase.index]);
-    const moverLabel = moverCode === 'p1' ? 'Player 1' : (moverCode === 'p2' ? 'Player 2' : 'Player 3');
+    const moverLabel = (playerNames && playerNames[moverCode]) || (moverCode === 'p1' ? 'Player 1' : (moverCode === 'p2' ? 'Player 2' : 'Player 3'));
     if (true) { // same plain instruction text on phone and desktop
       const mine = aiDifficulty ? moverCode === 'p1' : (!localSide || moverCode === localSide);
       return (
         <div className="bv-instruction-area mv-phone-bar">
           <div className="bv-instruction">{mine ? 'Your move' : `${moverLabel} is moving…`}</div>
           <div className="bv-instruction-sub">
-            {mine ? (isPhonePortraitViewport() ? 'Tap your hero, then a tile to swap' : 'Click or drag your hero onto a tile to swap') : 'Movement'} · {movementPhase.index + 1} of {movementPhase.sequence.length}
+            {mine ? (isPhonePortraitViewport() ? 'Tap your hero, then a tile to swap' : 'Click or drag your hero onto a tile to swap') : (waitingNote || 'Movement')} · {movementPhase.index + 1} of {movementPhase.sequence.length}
           </div>
         </div>
       );
@@ -321,7 +323,7 @@ export function useMovement({
         </div>
       </div>
     );
-  }, [movementPhase, aiDifficulty, localSide]);
+  }, [movementPhase, aiDifficulty, localSide, playerNames, waitingNote]);
 
   return {
     movementPhase,

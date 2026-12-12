@@ -1,0 +1,207 @@
+// Lets the normal draft and battle screens play an async duel.
+//
+// It looks like the socket those screens already use: they emit bans, picks
+// and moves, and receive game states and battle steps. Behind it, moves go to
+// the server over HTTP, and a round the server has already fought is played
+// back from its stored steps whenever this player hasn't watched it yet.
+import * as api from './asyncApi.js';
+
+const FIRST_ROUND_START_MS = 2600; // after the coin-flip sign settles
+const ROUND_START_MS = 900;
+const DRAFT_DONE_PAUSE_MS = 2200;
+
+export default class AsyncMatchSocket {
+  constructor(matchId, { onView = null, onError = null } = {}) {
+    this.matchId = matchId;
+    this.onView = onView;
+    this.onError = onError;
+    this.listeners = new Map();
+    this.connected = true;
+    this.closed = false;
+    this.view = null;
+    this.shownState = null; // the last state handed to the screens
+    this.playback = null; // { round, index, awaitingAck }
+    this.pendingRound = null;
+    this.startTimer = null;
+    this.busy = false;
+    // Backup for missed live updates: look again now and then while waiting.
+    this.pollTimer = setInterval(() => {
+      const v = this.view;
+      if (!v || v.status === 'finished' || v.yourTurn || this.playback || this.pendingRound) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      this.refresh();
+    }, 20000);
+  }
+
+  on(event, cb) {
+    if (!this.listeners.has(event)) this.listeners.set(event, []);
+    this.listeners.get(event).push(cb);
+  }
+
+  off(event, cb) {
+    if (!this.listeners.has(event)) return;
+    if (!cb) { this.listeners.set(event, []); return; }
+    const list = this.listeners.get(event);
+    const i = list.indexOf(cb);
+    if (i > -1) list.splice(i, 1);
+  }
+
+  _emit(event, data) {
+    (this.listeners.get(event) || []).slice().forEach((cb) => {
+      try { cb(data); } catch (e) { console.error(`[AsyncMatch] ${event} listener failed`, e); }
+    });
+  }
+
+  _showState(state) {
+    if (!state || this.closed) return;
+    this.shownState = state;
+    this._emit('gameState', JSON.parse(JSON.stringify(state)));
+  }
+
+  _fail(e) {
+    console.warn('[AsyncMatch]', e && e.message);
+    if (this.onError) this.onError(e);
+  }
+
+  // Fetch the latest version of the match from the server.
+  async refresh() {
+    if (this.closed) return;
+    try {
+      const view = await api.getMatch(this.matchId);
+      this.applyView(view);
+    } catch (e) {
+      this._fail(e);
+    }
+  }
+
+  applyView(view) {
+    if (!view || this.closed) return;
+    const prevView = this.view;
+    if (prevView && view.version != null && prevView.version != null && view.version < prevView.version) return;
+    this.view = view;
+    if (this.onView) this.onView(view);
+
+    // Mid-playback: finish watching first; the new state is shown afterwards.
+    if (this.playback || this.pendingRound) return;
+
+    const round = view.round;
+    if (round && round.number > (view.seenRound || 0) && Array.isArray(round.steps) && round.steps.length) {
+      this._queueRound(round, prevView);
+      return;
+    }
+    this._showState(view.state);
+  }
+
+  _queueRound(round, prevView) {
+    this.pendingRound = round;
+    const fromDraft = round.number === 1 && (!this.shownState || this.shownState.phase === 'draft');
+    const show = () => {
+      if (this.closed) return;
+      this._showState(round.preState);
+      clearTimeout(this.startTimer);
+      // The battle screen asks to start the round itself when it holds
+      // priority; otherwise start it after a short pause.
+      this.startTimer = setTimeout(() => this._startPlayback(), round.number === 1 ? FIRST_ROUND_START_MS : ROUND_START_MS);
+    };
+    if (fromDraft && this.shownState) {
+      // Let the finished draft sit on screen for a moment first.
+      const finishedDraft = { ...round.preState, phase: 'draft', step: 999 };
+      this._showState(finishedDraft);
+      setTimeout(show, DRAFT_DONE_PAUSE_MS);
+    } else {
+      show();
+    }
+  }
+
+  _startPlayback() {
+    clearTimeout(this.startTimer);
+    const round = this.pendingRound;
+    if (!round || this.playback || this.closed) return;
+    this.pendingRound = null;
+    this.playback = { round, index: 0, awaitingAck: false };
+    this._sendNextStep();
+  }
+
+  _sendNextStep() {
+    const pb = this.playback;
+    if (!pb || this.closed) return;
+    if (pb.index >= pb.round.steps.length) {
+      this.playback = null;
+      api.markSeen(this.matchId, pb.round.number).catch(() => {});
+      if (this.view) {
+        this.view = { ...this.view, seenRound: Math.max(this.view.seenRound || 0, pb.round.number) };
+        if (this.view.round && this.view.round.number <= this.view.seenRound) this.view.round = null;
+        if (this.onView) this.onView(this.view);
+        this.applyView({ ...this.view, version: this.view.version });
+      }
+      return;
+    }
+    pb.awaitingAck = true;
+    this._emit('step', JSON.parse(JSON.stringify(pb.round.steps[pb.index])));
+  }
+
+  _handleStepAck() {
+    const pb = this.playback;
+    if (!pb || !pb.awaitingAck) return;
+    pb.awaitingAck = false;
+    pb.index += 1;
+    setTimeout(() => this._sendNextStep(), 30);
+  }
+
+  async _send(action) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const view = await api.sendAction(this.matchId, action);
+      this.busy = false;
+      this.applyView(view);
+    } catch (e) {
+      this.busy = false;
+      this._fail(e);
+      // Put the screens back in step with the server.
+      this.refresh();
+    }
+  }
+
+  emit(event, data) {
+    if (this.closed) return;
+    switch (event) {
+      case 'makeMove': {
+        const type = data && data.type;
+        if (type === 'banHero' && data.hero) {
+          this._send({ type: 'banHero', heroName: data.hero.name });
+        } else if (type === 'draftHero' && data.hero) {
+          this._send({ type: 'draftHero', heroName: data.hero.name, tileIndex: data.tileIndex, tileType: data.tileType });
+        } else if (type === 'syncBattleState') {
+          // The server already holds the boards.
+          setTimeout(() => this._emit('syncBattleAck', { requestId: data.requestId || null, ok: true }), 0);
+        } else if (type === 'startRound') {
+          this._startPlayback();
+        }
+        // startBattle / advanceDraft: the server does these itself.
+        break;
+      }
+      case 'movementMove':
+        if (data && data.sourceId && data.targetId) {
+          this._send({ type: 'movementMove', sourceId: data.sourceId, targetId: data.targetId });
+        }
+        break;
+      case 'stepAck':
+        this._handleStepAck(data);
+        break;
+      default:
+        // movementComplete, requestStepSnapshot, leaveMatch, forceBattleSync: nothing to do.
+        break;
+    }
+  }
+
+  close() {
+    this.closed = true;
+    this.connected = false;
+    clearTimeout(this.startTimer);
+    clearInterval(this.pollTimer);
+    this.listeners.clear();
+  }
+
+  connect() {}
+}

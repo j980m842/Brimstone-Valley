@@ -1,0 +1,111 @@
+// Talks to the server's async (play-by-turns) match API.
+// This device's player identity (a random id and secret, no account) is kept
+// in localStorage so duels survive closing the app.
+import { SERVER_URL } from '../utils/serverUrl.js';
+
+const IDENTITY_KEY = 'bv_async_identity';
+const API = `${SERVER_URL}/async`;
+
+export const appUrl = () => {
+  if (typeof window === 'undefined') return null;
+  return `${window.location.origin}${window.location.pathname}`;
+};
+
+export const getIdentity = () => {
+  try {
+    const raw = localStorage.getItem(IDENTITY_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && v.id && v.secret ? v : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+export const IDENTITY_EVENT = 'bv-duel-identity';
+
+const saveIdentity = (v) => {
+  try { localStorage.setItem(IDENTITY_KEY, JSON.stringify(v)); } catch (e) {}
+  try { window.dispatchEvent(new Event(IDENTITY_EVENT)); } catch (e) {}
+};
+
+export const identityToken = (who = getIdentity()) => (who ? `${who.id}.${who.secret}` : null);
+
+export class AsyncApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const call = async (method, path, body, { auth = true } = {}) => {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth) {
+    const token = identityToken();
+    if (!token) throw new AsyncApiError('Choose a name first', 401);
+    headers.Authorization = `Bearer ${token}`;
+  }
+  let res;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  } catch (e) {
+    throw new AsyncApiError('Can’t reach the game server right now', 0);
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  // Not the game server answering (e.g. no server configured for this site).
+  if (!data) throw new AsyncApiError('Can\u2019t reach the game server right now', 0);
+  if (!res.ok || data.ok === false) {
+    throw new AsyncApiError((data && data.error) || `Server error (${res.status})`, res.status);
+  }
+  return data;
+};
+
+export const createPlayer = async (name) => {
+  const data = await call('POST', '/players', { name, appUrl: appUrl() }, { auth: false });
+  const who = { id: data.id, secret: data.secret, name: data.name };
+  saveIdentity(who);
+  return who;
+};
+
+export const renamePlayer = async (name) => {
+  const data = await call('POST', '/me', { name, appUrl: appUrl() });
+  const who = { ...getIdentity(), name: data.name };
+  saveIdentity(who);
+  return who;
+};
+
+export const checkIdentity = () => call('GET', '/me');
+
+// A link that signs this same player in on another device.
+export const deviceLink = () => {
+  const who = getIdentity();
+  if (!who) return null;
+  return `${appUrl()}?player=${encodeURIComponent(`${who.id}.${who.secret}`)}&name=${encodeURIComponent(who.name || '')}`;
+};
+
+export const adoptIdentityFromToken = (token, name) => {
+  const [id, secret] = String(token || '').split('.');
+  if (!id || !secret) return null;
+  const who = { id, secret, name: name || 'Player' };
+  saveIdentity(who);
+  return who;
+};
+
+export const challengeLink = (code) => `${appUrl()}?c=${encodeURIComponent(code)}`;
+
+export const createChallenge = async () => (await call('POST', '/challenges', {})).match;
+export const lookupChallenge = (code) => call('GET', `/challenges/${encodeURIComponent(code)}`, undefined, { auth: false });
+export const acceptChallenge = async (code) => (await call('POST', `/challenges/${encodeURIComponent(code)}/accept`, {})).match;
+export const listMatches = async () => (await call('GET', '/matches')).matches;
+export const getMatch = async (id) => (await call('GET', `/matches/${encodeURIComponent(id)}`)).match;
+export const sendAction = async (id, action) => (await call('POST', `/matches/${encodeURIComponent(id)}/action`, action)).match;
+export const markSeen = (id, round) => call('POST', `/matches/${encodeURIComponent(id)}/seen`, { round });
+export const resignMatch = async (id) => (await call('POST', `/matches/${encodeURIComponent(id)}/resign`, {})).match;
+export const hideMatch = (id) => call('POST', `/matches/${encodeURIComponent(id)}/hide`, {});
+export const getPushKey = async () => (await call('GET', '/push-key', undefined, { auth: false })).publicKey;
+export const savePushSubscription = (subscription) => call('POST', '/push', { subscription, appUrl: appUrl() });
+export const sendTestPush = () => call('POST', '/push/test', {});

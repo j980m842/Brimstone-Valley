@@ -32,6 +32,29 @@
 
 import { processMove, makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { HEROES } from '../heroes.js';
+import { cloneForWire } from '../../shared/statePatch.js';
+
+// A game against the computer is saved on this device at every calm moment
+// (each draft step, each move, and as soon as a round is computed), so it can
+// be continued after the phone closes the page.
+export const SINGLE_PLAYER_SAVE_KEY = 'bv_single_player_save_v1';
+
+export const loadSinglePlayerSave = () => {
+  try {
+    const raw = localStorage.getItem(SINGLE_PLAYER_SAVE_KEY);
+    const save = raw ? JSON.parse(raw) : null;
+    if (!save || !save.state || !save.meta || !save.meta.aiDifficulty) return null;
+    return save;
+  } catch (e) {
+    return null;
+  }
+};
+
+export const clearSinglePlayerSave = () => {
+  try { localStorage.removeItem(SINGLE_PLAYER_SAVE_KEY); } catch (e) {}
+};
+
+const sideHasLivingHero = (board) => (board || []).some((t) => t && t.hero && !t._dead && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0));
 
 // Sample n heroes from source array (Fisher-Yates shuffle)
 const isDraftableHero = (hero) => hero && hero.draftable !== false;
@@ -88,7 +111,9 @@ const getNextPriorityPlayer = (state) => {
 };
 
 class LocalGameEngine {
-  constructor() {
+  constructor(options = {}) {
+    // { aiDifficulty } turns saving on for this game.
+    this.saveMeta = options.saveMeta || null;
     this.gameState = null;
     this.listeners = new Map();
     this.connected = true; // Always "connected" locally
@@ -125,8 +150,36 @@ class LocalGameEngine {
     }
   }
 
+  _save(state) {
+    if (!this.saveMeta || !state) return;
+    try {
+      localStorage.setItem(SINGLE_PLAYER_SAVE_KEY, JSON.stringify({
+        v: 1,
+        savedAt: Date.now(),
+        meta: this.saveMeta,
+        state: cloneForWire(state)
+      }));
+    } catch (e) {
+      console.warn('[LocalGameEngine] Could not save the game', e);
+    }
+  }
+
+  // Continue a saved game: show its state as it was.
+  resume(state) {
+    this.gameState = JSON.parse(JSON.stringify(state));
+    this.gameMode = this.gameState.gameMode || 'classic';
+    this.stepQueue = [];
+    this.stepIndex = 0;
+    this.awaitingAck = false;
+    this.pendingMovementStart = false;
+    this._emit('gameState', { ...this.gameState });
+  }
+
   // Emit event to listeners
   _emit(event, data) {
+    if (event === 'gameState' && data && (data.phase === 'draft' || data.phase === 'movement')) {
+      this._save(data);
+    }
     if (this.listeners.has(event)) {
       this.listeners.get(event).forEach(callback => {
         try {
@@ -534,6 +587,22 @@ class LocalGameEngine {
       // For startRound actions, do NOT emit gameState immediately - let step animations
       // drive the state updates to avoid heroes disappearing and premature winner detection.
       // The final state (including winner) will be applied via step events.
+      if (action.type === 'startRound' && this.saveMeta) {
+        // Save where this round leaves things (the next movement phase), so
+        // closing the page mid-round doesn't lose or replay it.
+        const ended = (result.steps || []).some((s) => s && (s.type === 'gameEnd' || (s.type === 'roundComplete' && s.winner)))
+          || !sideHasLivingHero(this.gameState.p1Main) || !sideHasLivingHero(this.gameState.p2Main);
+        if (ended) {
+          clearSinglePlayerSave();
+        } else {
+          const after = cloneForWire(this.gameState);
+          const prio = normalizePrioritySide(after.priorityPlayer || 'player1');
+          after.movementPhase = { sequence: prio === 'p1' ? ['p1', 'p2', 'p2', 'p1'] : ['p2', 'p1', 'p1', 'p2'], index: 0 };
+          after.phase = 'movement';
+          this._save(after);
+        }
+      }
+
       if (result.steps && result.steps.length > 0) {
         this.stepQueue = result.steps;
         this.stepIndex = 0;
@@ -572,8 +641,8 @@ class LocalGameEngine {
 }
 
 // Factory function to create local engine or attempt server connection
-export function createOfflineSocket() {
-  return new LocalGameEngine();
+export function createOfflineSocket(options = {}) {
+  return new LocalGameEngine(options);
 }
 
 export default LocalGameEngine;

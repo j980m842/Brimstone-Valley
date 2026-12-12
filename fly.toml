@@ -16,3 +16,11 @@ primary_region = "iad"
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"
+# Async duels are saved as files on this volume so they survive restarts and
+# deploys. Create it once with: fly volumes create bv_data --size 1 --region iad
+[env]
+  DATA_DIR = "/data"
+
+[mounts]
+  source = "bv_data"
+  destination = "/data"

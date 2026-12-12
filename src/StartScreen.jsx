@@ -3,7 +3,16 @@ import { loginWithEmail, registerWithEmail, getStoredSession, clearSession, getP
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
 
-export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound, socket, playFabUser }) {
+const DIFFICULTY_NAMES = { 'super-easy': 'Super Easy', easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const savedAgo = (ts) => {
+  const m = Math.max(0, Math.round((Date.now() - (ts || Date.now())) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+};
+
+export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound, socket, playFabUser, duelTurnCount = 0, singlePlayerSave = null, onResumeSinglePlayer = null }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -395,6 +404,25 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
 
       {!showOnlineMenu && !showLocalMenu && (
         <>
+          {singlePlayerSave && onResumeSinglePlayer ? (
+            <button
+              className="bv-menu-btn bv-menu-btn--bronze bv-menu-continue"
+              onClick={() => {
+                musicManager.tryPlay();
+                onResumeSinglePlayer();
+              }}
+            >
+              <span className="bv-menu-btn-stack">
+                <span>Continue Battle</span>
+                <span className="bv-menu-btn-note">
+                  vs {DIFFICULTY_NAMES[singlePlayerSave.meta.aiDifficulty] || 'Computer'}
+                  {' · '}
+                  {singlePlayerSave.state.phase === 'draft' ? 'drafting' : `round ${(singlePlayerSave.state.roundNumber || 0) + 1}`}
+                  {' · saved '}{savedAgo(singlePlayerSave.savedAt)}
+                </span>
+              </span>
+            </button>
+          ) : null}
           <button
             className="bv-menu-btn bv-menu-btn--ember"
             onClick={() => {
@@ -403,6 +431,17 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
             }}
           >
             Single Player vs. Computer
+          </button>
+
+          <button
+            className="bv-menu-btn bv-menu-btn--crimson"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('duels');
+            }}
+          >
+            Duel a Friend
+            {duelTurnCount > 0 ? <span className="bv-menu-badge" aria-label={`${duelTurnCount} waiting on you`}>{duelTurnCount}</span> : null}
           </button>
 
           <button

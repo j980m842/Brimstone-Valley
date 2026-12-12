@@ -1,0 +1,740 @@
+// Async ("play by turns") matches.
+//
+// A challenger creates a match and gets a short code to send as a link. The
+// friend who opens the link joins as player 2. Neither player needs to stay
+// connected: every ban, pick and move is sent over HTTP, the server keeps the
+// match on disk, and a round is computed the moment the last move of a
+// movement phase arrives. Each player then watches that round whenever they
+// next open the game, and the server tells the player whose turn it is
+// (live over the socket when the app is open, by push notification when not).
+//
+// Players are identified by a random id and secret kept on their device; no
+// account is needed. Everything is stored as JSON files under DATA_DIR (a Fly
+// volume in production).
+
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import express from 'express';
+import { makeEmptyMain, makeReserve, processMove, indexToRow } from '../shared/gameLogic.js';
+import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
+import { HEROES } from '../src/heroes.js';
+
+const DRAFT_POOL_SIZE = 30;
+const KEEP_ROUNDS = 2;
+const MAX_ROUNDS = 80;
+const OPEN_CHALLENGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const NAME_MAX = 20;
+
+// Same order as the draft screen: before each pick, the other player bans.
+const PICK_ORDER = [
+  'player1', 'player2', 'player2', 'player1', 'player1', 'player2', 'player2',
+  'player1', 'player1', 'player2', 'player2', 'player1', 'player1', 'player2'
+];
+export const DRAFT_ACTIONS = PICK_ORDER.flatMap((p) => [
+  { type: 'ban', player: p === 'player1' ? 'player2' : 'player1' },
+  { type: 'pick', player: p }
+]);
+
+const isDraftableHero = (hero) => hero && hero.draftable !== false;
+const sampleHeroes = (n) => {
+  const pool = HEROES.filter(isDraftableHero);
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n);
+};
+
+const sideOf = (playerKey) => (playerKey === 'player1' ? 'p1' : 'p2');
+const keyOf = (side) => (side === 'p1' ? 'player1' : 'player2');
+const otherKey = (playerKey) => (playerKey === 'player1' ? 'player2' : 'player1');
+const jsonClone = (v) => JSON.parse(JSON.stringify(cloneForWire(v)));
+const newId = (bytes = 12) => crypto.randomBytes(bytes).toString('base64url');
+const hashSecret = (secret) => crypto.createHash('sha256').update(String(secret)).digest('hex');
+const cleanName = (name) => String(name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, NAME_MAX);
+
+// Short, unambiguous code for links: no 0/O/1/l/I.
+const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+const newCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
+
+const countPicks = (state, playerKey) => {
+  const side = sideOf(playerKey);
+  return [...(state[`${side}Main`] || []), ...(state[`${side}Reserve`] || [])].filter((t) => t && t.hero).length;
+};
+
+const countsTowardMainLimit = (tile) => tile && tile.hero && !tile._dead && !tile._revivedExtra && tile.hero.isMinion !== true;
+
+const isSideAlive = (board) => (board || []).some((t) => {
+  if (!t || !t.hero || t._dead) return false;
+  if (typeof t.currentHealth === 'number' && t.currentHealth <= 0) return false;
+  return true;
+});
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function createAsyncMatches({ app, io, dataDir, log = console }) {
+  const matchesDir = path.join(dataDir, 'async-matches');
+  const playersFile = path.join(dataDir, 'async-players.json');
+  fs.mkdirSync(matchesDir, { recursive: true });
+
+  const writeJson = (file, value) => {
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(value));
+    fs.renameSync(tmp, file);
+  };
+  const readJson = (file, fallback) => {
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+      return fallback;
+    }
+  };
+
+  // ---------- storage ----------
+  const players = new Map(Object.entries(readJson(playersFile, {})));
+  const savePlayers = () => writeJson(playersFile, Object.fromEntries(players));
+
+  const matches = new Map();
+  const codes = new Map();
+  for (const file of fs.readdirSync(matchesDir)) {
+    if (!file.endsWith('.json')) continue;
+    const m = readJson(path.join(matchesDir, file), null);
+    if (!m || !m.id) continue;
+    matches.set(m.id, m);
+    if (m.code) codes.set(m.code, m.id);
+  }
+  log.log(`[Async] Loaded ${matches.size} matches and ${players.size} players from ${dataDir}`);
+
+  const saveMatch = (m) => {
+    m.updatedAt = Date.now();
+    m.version = (m.version || 0) + 1;
+    writeJson(path.join(matchesDir, `${m.id}.json`), m);
+  };
+
+  // One change at a time per match (rounds are computed asynchronously).
+  const locks = new Map();
+  const withMatchLock = (id, fn) => {
+    const prev = locks.get(id) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tail = next.catch(() => {});
+    locks.set(id, tail);
+    tail.then(() => { if (locks.get(id) === tail) locks.delete(id); });
+    return next;
+  };
+
+  // ---------- push notifications ----------
+  let webpush = null;
+  let vapid = null;
+  try {
+    webpush = (await import('web-push')).default;
+    vapid = (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY)
+      ? { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY }
+      : readJson(path.join(dataDir, 'vapid.json'), null);
+    if (!vapid) {
+      vapid = webpush.generateVAPIDKeys();
+      writeJson(path.join(dataDir, 'vapid.json'), vapid);
+      log.log('[Async] Generated push notification keys');
+    }
+  } catch (e) {
+    log.warn('[Async] Push notifications disabled:', e && e.message);
+    webpush = null;
+  }
+
+  const sendPush = async (playerId, payload) => {
+    const player = players.get(playerId);
+    if (!webpush || !vapid || !player || !Array.isArray(player.push) || player.push.length === 0) return;
+    const body = JSON.stringify(payload);
+    const keep = [];
+    await Promise.all(player.push.map(async (entry) => {
+      try {
+        let subject = 'mailto:noreply@brimstone-valley.invalid';
+        try { subject = new URL(entry.appUrl).origin; } catch (e) {}
+        await webpush.sendNotification(entry.subscription, body, {
+          TTL: 60 * 60 * 24,
+          urgency: 'normal',
+          topic: String(payload.tag || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined,
+          vapidDetails: { subject, publicKey: vapid.publicKey, privateKey: vapid.privateKey }
+        });
+        keep.push(entry);
+      } catch (e) {
+        const code = e && e.statusCode;
+        if (code === 404 || code === 410) return; // expired subscription
+        log.warn('[Async] Push failed', code || (e && e.message));
+        keep.push(entry);
+      }
+    }));
+    if (keep.length !== player.push.length) {
+      player.push = keep;
+      savePlayers();
+    }
+  };
+
+  // ---------- match rules ----------
+  const turnOf = (m) => {
+    if (!m || m.status !== 'active' || !m.state) return null;
+    const s = m.state;
+    if (s.phase === 'draft') return DRAFT_ACTIONS[s.step || 0]?.player || null;
+    if (s.phase === 'movement' && s.movementPhase) {
+      const mover = s.movementPhase.sequence[s.movementPhase.index];
+      return mover === 'p1' ? 'player1' : mover === 'p2' ? 'player2' : null;
+    }
+    return null;
+  };
+
+  const playerKeyFor = (m, playerId) => {
+    if (m.players.player1 && m.players.player1.id === playerId) return 'player1';
+    if (m.players.player2 && m.players.player2.id === playerId) return 'player2';
+    return null;
+  };
+
+  const startMovementPhase = (state) => {
+    const prio = (state.priorityPlayer === 'player2' || state.priorityPlayer === 'p2') ? 'p2' : 'p1';
+    state.movementPhase = { sequence: prio === 'p1' ? ['p1', 'p2', 'p2', 'p1'] : ['p2', 'p1', 'p1', 'p2'], index: 0 };
+    state.phase = 'movement';
+  };
+
+  const finishMatch = (m, winner, reason) => {
+    m.status = 'finished';
+    m.winner = winner;
+    m.endReason = reason;
+    m.finishedAt = Date.now();
+  };
+
+  // Runs one battle round and starts the next movement phase.
+  const runRound = async (m) => {
+    const state = m.state;
+    const number = (state.roundNumber || 0) + 1;
+    const preState = jsonClone(state);
+    delete preState.lastAction;
+    delete preState.movementPhase;
+    // Round 1 opens with the coin flip; later rounds follow movement.
+    preState.phase = number === 1 ? 'battle' : 'ready';
+
+    const result = await processMove(state, {
+      type: 'startRound',
+      priorityPlayer: state.priorityPlayer || 'player1',
+      speedMultiplier: 1
+    }, null, { returnSteps: true });
+
+    const encoder = createStepEncoder();
+    const steps = (result.steps || []).map((step, i) => encoder.encode(
+      jsonClone(step && typeof step === 'object' ? { ...step, matchId: m.id, asyncRound: number } : step),
+      { full: i === 0 }
+    ));
+
+    const next = jsonClone(result.state);
+    next.roundNumber = number;
+    m.state = next;
+    m.rounds = [...(m.rounds || []), { number, preState, steps }].slice(-KEEP_ROUNDS);
+
+    const endStep = (result.steps || []).find((s) => s && (s.type === 'gameEnd' || (s.type === 'roundComplete' && s.winner)));
+    const p1Alive = isSideAlive(next.p1Main);
+    const p2Alive = isSideAlive(next.p2Main);
+    if (endStep && endStep.winner) {
+      finishMatch(m, endStep.winner, 'battle');
+    } else if (!p1Alive || !p2Alive) {
+      finishMatch(m, p1Alive ? 'player1' : p2Alive ? 'player2' : 'draw', 'battle');
+    } else if (number >= MAX_ROUNDS) {
+      finishMatch(m, 'draw', 'rounds');
+    } else {
+      startMovementPhase(next);
+    }
+  };
+
+  const advanceMovement = (state) => {
+    const mp = state.movementPhase;
+    const nextIndex = mp.index + 1;
+    if (nextIndex >= mp.sequence.length) {
+      state.movementPhase = null;
+      state.phase = 'ready';
+      state.priorityPlayer = (state.priorityPlayer === 'player1' || state.priorityPlayer === 'p1') ? 'player2' : 'player1';
+      return true;
+    }
+    state.movementPhase = { ...mp, index: nextIndex };
+    return false;
+  };
+
+  const findTile = (state, tileId) => {
+    const boards = ['p1Main', 'p2Main', 'p1Reserve', 'p2Reserve'];
+    for (const boardName of boards) {
+      const idx = (state[boardName] || []).findIndex((t) => t && t.id === tileId);
+      if (idx !== -1) return { boardName, index: idx, tile: state[boardName][idx] };
+    }
+    if (typeof tileId !== 'string') return null;
+    const m = tileId.match(/^(player1|player2)-(main|reserve)-(\d+)$/);
+    if (m) {
+      const boardName = `${sideOf(m[1])}${m[2] === 'main' ? 'Main' : 'Reserve'}`;
+      const index = Number(m[3]);
+      if (index >= 0 && index < (state[boardName] || []).length) return { boardName, index, tile: state[boardName][index] };
+    }
+    const parts = tileId.split(':');
+    if (parts.length === 2) {
+      const map = { p1: 'p1Main', p2: 'p2Main', p1reserve: 'p1Reserve', p2reserve: 'p2Reserve' };
+      const boardName = map[parts[0].toLowerCase()];
+      const index = Number(parts[1]);
+      if (boardName && Number.isInteger(index) && index >= 0 && index < (state[boardName] || []).length) {
+        return { boardName, index, tile: state[boardName][index] };
+      }
+    }
+    return null;
+  };
+
+  // Same rules as a live match: swap two of your own tiles, or pass by
+  // "moving" a tile onto itself. Blocked moves (Shackle, too many heroes on
+  // the board) use up the move.
+  const applyMovementMove = (state, side, sourceId, targetId) => {
+    const src = findTile(state, sourceId);
+    const dst = findTile(state, targetId);
+    if (!src || !dst) throw new HttpError(400, 'Unknown tile');
+    if (!src.boardName.startsWith(side) || !dst.boardName.startsWith(side)) throw new HttpError(400, 'You can only move your own heroes');
+
+    const shackled = (t) => t && Array.isArray(t.effects) && t.effects.some((e) => e && e.preventMovement);
+    let blocked = shackled(src.tile) || shackled(dst.tile);
+    if (!blocked && src.boardName.includes('Reserve') && dst.boardName.includes('Main')) {
+      const mainAlive = (state[`${side}Main`] || []).filter(countsTowardMainLimit).length;
+      if (!countsTowardMainLimit(dst.tile) && mainAlive >= 5) blocked = true;
+    }
+    if (!blocked && !(src.boardName === dst.boardName && src.index === dst.index)) {
+      const a = state[src.boardName];
+      const b = state[dst.boardName];
+      const srcTileState = src.tile && src.tile._tileState ? src.tile._tileState : null;
+      const srcMine = src.tile && src.tile._mine ? { ...src.tile._mine } : null;
+      const dstTileState = dst.tile && dst.tile._tileState ? dst.tile._tileState : null;
+      const dstMine = dst.tile && dst.tile._mine ? { ...dst.tile._mine } : null;
+      const tmp = a[src.index];
+      a[src.index] = b[dst.index];
+      b[dst.index] = tmp;
+      if (a[src.index]) { a[src.index]._tileState = srcTileState; a[src.index]._mine = srcMine; }
+      if (b[dst.index]) { b[dst.index]._tileState = dstTileState; b[dst.index]._mine = dstMine; }
+      [a[src.index], b[dst.index]].forEach((t) => { if (t && t.hero) t.hero._movedThisMovementPhase = true; });
+    }
+    return advanceMovement(state);
+  };
+
+  const startBattle = async (m) => {
+    m.state.phase = 'battle';
+    m.state.priorityPlayer = crypto.randomInt(2) === 0 ? 'player1' : 'player2';
+    await runRound(m);
+  };
+
+  const applyDraftAction = (m, playerKey, action) => {
+    const state = m.state;
+    const current = DRAFT_ACTIONS[state.step || 0];
+    if (!current || current.player !== playerKey) throw new HttpError(409, 'Not your turn');
+    const heroName = String(action.heroName || '');
+    const poolHero = (state.availableHeroes || []).find((h) => h && h.name === heroName);
+    if (!poolHero) throw new HttpError(400, 'That hero is not available');
+
+    if (action.type === 'banHero') {
+      if (current.type !== 'ban') throw new HttpError(409, 'It is time to pick, not ban');
+      state.availableHeroes = state.availableHeroes.filter((h) => h.name !== heroName);
+      state.bans = [...(state.bans || []), poolHero];
+      state.step = (state.step || 0) + 1;
+      return;
+    }
+
+    if (current.type !== 'pick') throw new HttpError(409, 'It is time to ban, not pick');
+    const side = sideOf(playerKey);
+    const tileType = action.tileType === 'reserve' ? 'reserve' : 'main';
+    const tileIndex = Number(action.tileIndex);
+    const board = state[`${side}${tileType === 'main' ? 'Main' : 'Reserve'}`];
+    if (!Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= board.length) throw new HttpError(400, 'Bad tile');
+    if (board[tileIndex].hero) throw new HttpError(400, 'That tile is taken');
+    const filled = board.filter((t) => t.hero).length;
+    if (tileType === 'main' && filled >= 5) throw new HttpError(400, 'Your board is full');
+    if (tileType === 'reserve' && filled >= 2) throw new HttpError(400, 'Your reserve is full');
+
+    const hero = JSON.parse(JSON.stringify(poolHero));
+    delete hero._startingRow;
+    if (hero.fixedPositional) {
+      if (tileType === 'reserve') hero._startingRow = 'reserve';
+      else {
+        const row = indexToRow(tileIndex, side);
+        hero._startingRow = row === 0 ? 'front' : row === 1 ? 'middle' : 'back';
+      }
+    }
+    board[tileIndex] = { ...board[tileIndex], hero };
+    state.availableHeroes = state.availableHeroes.filter((h) => h.name !== heroName);
+    state.step = (state.step || 0) + 1;
+  };
+
+  const draftDone = (state) => (state.step || 0) >= DRAFT_ACTIONS.length
+    || (countPicks(state, 'player1') >= 7 && countPicks(state, 'player2') >= 7);
+
+  // ---------- views ----------
+  const summaryFor = (m, playerKey) => {
+    const opp = m.players[otherKey(playerKey)];
+    const last = (m.rounds || [])[m.rounds.length - 1];
+    const seen = (m.seen && m.seen[playerKey]) || 0;
+    return {
+      id: m.id,
+      code: m.code,
+      status: m.status,
+      mySide: playerKey,
+      opponentName: opp ? opp.name : null,
+      yourTurn: turnOf(m) === playerKey,
+      phase: m.state ? m.state.phase : null,
+      roundNumber: m.state ? (m.state.roundNumber || 0) : 0,
+      unseenRound: !!(last && last.number > seen),
+      winner: m.winner || null,
+      endReason: m.endReason || null,
+      updatedAt: m.updatedAt,
+      createdAt: m.createdAt,
+      version: m.version
+    };
+  };
+
+  const viewFor = (m, playerKey) => {
+    const seen = (m.seen && m.seen[playerKey]) || 0;
+    const unseen = (m.rounds || []).filter((r) => r.number > seen);
+    return {
+      ...summaryFor(m, playerKey),
+      players: {
+        player1: m.players.player1 ? m.players.player1.name : null,
+        player2: m.players.player2 ? m.players.player2.name : null
+      },
+      turn: turnOf(m),
+      seenRound: seen,
+      state: m.state,
+      // Only the newest unwatched round is replayed; an older one was
+      // necessarily followed by this player's own moves.
+      round: unseen.length ? unseen[unseen.length - 1] : null
+    };
+  };
+
+  const notifyPlayers = (m, actorKey, pushFor = null) => {
+    for (const key of ['player1', 'player2']) {
+      const p = m.players[key];
+      if (!p) continue;
+      io.to(`asyncp:${p.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
+    }
+    const turnKey = turnOf(m);
+    const targets = new Set();
+    if (pushFor) pushFor.forEach((k) => targets.add(k));
+    else if (turnKey && turnKey !== actorKey) targets.add(turnKey);
+    for (const key of targets) {
+      const p = m.players[key];
+      if (!p) continue;
+      const opp = m.players[otherKey(key)];
+      const oppName = opp ? opp.name : 'Your opponent';
+      let body;
+      if (m.status === 'finished') {
+        body = m.winner === key ? `You defeated ${oppName}!`
+          : m.winner === 'draw' ? `Your duel with ${oppName} ended in a draw.`
+            : m.endReason === 'resign' ? `${oppName} gave up the duel.` : `${oppName} won the duel.`;
+        if (m.endReason === 'resign' && m.winner === key) body = `${oppName} surrendered. You win!`;
+      } else if (m.state.phase === 'draft') {
+        const a = DRAFT_ACTIONS[m.state.step || 0];
+        body = `${oppName} is waiting on your ${a && a.type === 'ban' ? 'ban' : 'pick'}.`;
+      } else if (m.state.phase === 'movement') {
+        const last = (m.rounds || [])[m.rounds.length - 1];
+        const seen = (m.seen && m.seen[key]) || 0;
+        body = last && last.number > seen
+          ? `Round ${last.number} has been fought. Watch it and make your move.`
+          : `${oppName} moved. Your turn.`;
+      } else {
+        body = `Your duel with ${oppName} has an update.`;
+      }
+      const url = p.appUrl ? `${p.appUrl}${p.appUrl.includes('?') ? '&' : '?'}match=${encodeURIComponent(m.id)}` : null;
+      sendPush(p.id, { title: 'Brimstone Valley', body, tag: m.id, url }).catch(() => {});
+    }
+  };
+
+  // ---------- HTTP ----------
+  const router = express.Router();
+  router.use(express.json({ limit: '32kb' }));
+
+  const authPlayer = (req) => {
+    const header = String(req.headers.authorization || '');
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    const [id, secret] = token.split('.');
+    const player = id ? players.get(id) : null;
+    if (!player || !secret || player.secretHash !== hashSecret(secret)) throw new HttpError(401, 'Unknown player');
+    return player;
+  };
+
+  const handler = (fn) => async (req, res) => {
+    try {
+      const out = await fn(req, res);
+      res.json(out ?? { ok: true });
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status === 500) log.error('[Async] Error:', e);
+      res.status(status).json({ ok: false, error: status === 500 ? 'Server error' : e.message });
+    }
+  };
+
+  const getMatchFor = (req, player) => {
+    const m = matches.get(String(req.params.id || ''));
+    if (!m) throw new HttpError(404, 'Match not found');
+    const key = playerKeyFor(m, player.id);
+    if (!key) throw new HttpError(403, 'Not your match');
+    return { m, key };
+  };
+
+  const rememberAppUrl = (player, appUrl) => {
+    if (typeof appUrl !== 'string') return false;
+    try {
+      const u = new URL(appUrl);
+      if (u.protocol !== 'https:' && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') return false;
+      const clean = `${u.origin}${u.pathname}`;
+      if (player.appUrl === clean) return false;
+      player.appUrl = clean;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  router.post('/players', handler((req) => {
+    const name = cleanName(req.body && req.body.name);
+    if (!name) throw new HttpError(400, 'Choose a name');
+    const id = newId(9);
+    const secret = newId(18);
+    const player = { id, secretHash: hashSecret(secret), name, createdAt: Date.now(), push: [] };
+    rememberAppUrl(player, req.body && req.body.appUrl);
+    players.set(id, player);
+    savePlayers();
+    return { ok: true, id, secret, name };
+  }));
+
+  router.get('/me', handler((req) => {
+    const p = authPlayer(req);
+    return { ok: true, id: p.id, name: p.name, pushCount: (p.push || []).length };
+  }));
+
+  router.post('/me', handler((req) => {
+    const p = authPlayer(req);
+    const name = cleanName(req.body && req.body.name);
+    let changed = rememberAppUrl(p, req.body && req.body.appUrl);
+    if (name && name !== p.name) {
+      p.name = name;
+      changed = true;
+      for (const m of matches.values()) {
+        const key = playerKeyFor(m, p.id);
+        if (key) m.players[key].name = name;
+      }
+    }
+    if (changed) savePlayers();
+    return { ok: true, id: p.id, name: p.name };
+  }));
+
+  router.get('/push-key', handler(() => ({ ok: true, publicKey: vapid ? vapid.publicKey : null })));
+
+  router.post('/push', handler((req) => {
+    const p = authPlayer(req);
+    const sub = req.body && req.body.subscription;
+    if (!sub || typeof sub.endpoint !== 'string' || !sub.keys) throw new HttpError(400, 'Bad subscription');
+    rememberAppUrl(p, req.body.appUrl);
+    p.push = (p.push || []).filter((e) => e.subscription.endpoint !== sub.endpoint);
+    p.push.push({ subscription: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, appUrl: p.appUrl || null, at: Date.now() });
+    p.push = p.push.slice(-5);
+    savePlayers();
+    return { ok: true };
+  }));
+
+  router.post('/push/test', handler(async (req) => {
+    const p = authPlayer(req);
+    await sendPush(p.id, { title: 'Brimstone Valley', body: 'Turn alerts are on. You will hear from us when it is your move.', tag: 'test', url: p.appUrl || null });
+    return { ok: true, sent: (p.push || []).length };
+  }));
+
+  router.post('/challenges', handler((req) => {
+    const p = authPlayer(req);
+    const id = newId(9);
+    let code = newCode();
+    while (codes.has(code)) code = newCode();
+    const m = {
+      id,
+      code,
+      createdAt: Date.now(),
+      status: 'open',
+      players: { player1: { id: p.id, name: p.name }, player2: null },
+      state: null,
+      rounds: [],
+      seen: { player1: 0, player2: 0 },
+      winner: null
+    };
+    matches.set(id, m);
+    codes.set(code, id);
+    saveMatch(m);
+    return { ok: true, match: viewFor(m, 'player1') };
+  }));
+
+  router.get('/challenges/:code', handler((req) => {
+    const id = codes.get(String(req.params.code || '').toLowerCase());
+    const m = id ? matches.get(id) : null;
+    if (!m) throw new HttpError(404, 'This challenge link is not valid');
+    return {
+      ok: true,
+      challenger: m.players.player1 ? m.players.player1.name : null,
+      status: m.status,
+      matchId: m.id
+    };
+  }));
+
+  router.post('/challenges/:code/accept', handler((req) => {
+    const p = authPlayer(req);
+    const id = codes.get(String(req.params.code || '').toLowerCase());
+    if (!id) throw new HttpError(404, 'This challenge link is not valid');
+    return withMatchLock(id, () => {
+      const m = matches.get(id);
+      if (!m) throw new HttpError(404, 'This challenge link is not valid');
+      const already = playerKeyFor(m, p.id);
+      if (already === 'player1') throw new HttpError(409, 'This is your own challenge. Send the link to a friend.');
+      if (already === 'player2') return { ok: true, match: viewFor(m, 'player2') };
+      if (m.status !== 'open') throw new HttpError(409, 'Someone already accepted this challenge');
+      m.players.player2 = { id: p.id, name: p.name };
+      m.status = 'active';
+      m.acceptedAt = Date.now();
+      m.state = {
+        phase: 'draft',
+        step: 0,
+        roundNumber: 0,
+        p1Main: makeEmptyMain('player1'),
+        p1Reserve: makeReserve('player1'),
+        p2Main: makeEmptyMain('player2'),
+        p2Reserve: makeReserve('player2'),
+        availableHeroes: jsonClone(sampleHeroes(DRAFT_POOL_SIZE)),
+        bans: [],
+        priorityPlayer: 'player1',
+        gameMode: 'classic'
+      };
+      saveMatch(m);
+      // The challenger hears that the duel is on; the first ban is player 2's.
+      const challenger = m.players.player1;
+      io.to(`asyncp:${challenger.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
+      io.to(`asyncp:${p.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
+      sendPush(challenger.id, {
+        title: 'Brimstone Valley',
+        body: `${p.name} accepted your challenge! The draft has begun.`,
+        tag: m.id,
+        url: challenger && players.get(challenger.id)?.appUrl ? `${players.get(challenger.id).appUrl}?match=${encodeURIComponent(m.id)}` : null
+      }).catch(() => {});
+      return { ok: true, match: viewFor(m, 'player2') };
+    });
+  }));
+
+  router.get('/matches', handler((req) => {
+    const p = authPlayer(req);
+    const list = [];
+    for (const m of matches.values()) {
+      const key = playerKeyFor(m, p.id);
+      if (!key || m.status === 'canceled' || m.hiddenFor?.[key]) continue;
+      list.push(summaryFor(m, key));
+    }
+    list.sort((a, b) => (Number(b.yourTurn) - Number(a.yourTurn)) || (b.updatedAt - a.updatedAt));
+    return { ok: true, matches: list };
+  }));
+
+  router.get('/matches/:id', handler((req) => {
+    const p = authPlayer(req);
+    const { m, key } = getMatchFor(req, p);
+    return { ok: true, match: viewFor(m, key) };
+  }));
+
+  router.post('/matches/:id/action', handler((req) => {
+    const p = authPlayer(req);
+    const { m } = getMatchFor(req, p);
+    return withMatchLock(m.id, async () => {
+      const key = playerKeyFor(m, p.id);
+      if (m.status !== 'active') throw new HttpError(409, m.status === 'open' ? 'Waiting for your opponent to accept' : 'This duel is over');
+      const action = req.body || {};
+      if (turnOf(m) !== key) throw new HttpError(409, 'Not your turn');
+      const state = m.state;
+      if (action.type === 'banHero' || action.type === 'draftHero') {
+        if (state.phase !== 'draft') throw new HttpError(409, 'The draft is over');
+        applyDraftAction(m, key, action);
+        if (draftDone(state)) await startBattle(m);
+      } else if (action.type === 'movementMove') {
+        if (state.phase !== 'movement' || !state.movementPhase) throw new HttpError(409, 'Not the movement phase');
+        const done = applyMovementMove(state, sideOf(key), action.sourceId, action.targetId);
+        if (done) await runRound(m);
+      } else {
+        throw new HttpError(400, 'Unknown action');
+      }
+      saveMatch(m);
+      notifyPlayers(m, key, m.status === 'finished' ? [otherKey(key)] : null);
+      return { ok: true, match: viewFor(m, key) };
+    });
+  }));
+
+  router.post('/matches/:id/seen', handler((req) => {
+    const p = authPlayer(req);
+    const { m, key } = getMatchFor(req, p);
+    const round = Number(req.body && req.body.round);
+    if (!Number.isInteger(round) || round < 0) throw new HttpError(400, 'Bad round');
+    m.seen = m.seen || {};
+    const max = m.state ? (m.state.roundNumber || 0) : 0;
+    const next = Math.min(max, Math.max(m.seen[key] || 0, round));
+    if (next !== m.seen[key]) {
+      m.seen[key] = next;
+      writeJson(path.join(matchesDir, `${m.id}.json`), m);
+    }
+    return { ok: true };
+  }));
+
+  router.post('/matches/:id/resign', handler((req) => {
+    const p = authPlayer(req);
+    const { m } = getMatchFor(req, p);
+    return withMatchLock(m.id, () => {
+      const key = playerKeyFor(m, p.id);
+      if (m.status === 'open') {
+        m.status = 'canceled';
+        codes.delete(m.code);
+        saveMatch(m);
+        return { ok: true, match: viewFor(m, key) };
+      }
+      if (m.status !== 'active') throw new HttpError(409, 'This duel is over');
+      finishMatch(m, otherKey(key), 'resign');
+      saveMatch(m);
+      notifyPlayers(m, key, [otherKey(key)]);
+      return { ok: true, match: viewFor(m, key) };
+    });
+  }));
+
+  router.post('/matches/:id/hide', handler((req) => {
+    const p = authPlayer(req);
+    const { m, key } = getMatchFor(req, p);
+    if (m.status === 'active') throw new HttpError(409, 'Finish or give up the duel first');
+    m.hiddenFor = { ...(m.hiddenFor || {}), [key]: true };
+    saveMatch(m);
+    return { ok: true };
+  }));
+
+  app.use('/async', router);
+
+  // ---------- live updates ----------
+  io.on('connection', (socket) => {
+    socket.on('asyncWatch', (payload) => {
+      try {
+        const [id, secret] = String((payload && payload.token) || '').split('.');
+        const player = id ? players.get(id) : null;
+        if (!player || player.secretHash !== hashSecret(secret)) return;
+        socket.join(`asyncp:${player.id}`);
+      } catch (e) {}
+    });
+  });
+
+  // Drop challenges nobody accepted.
+  const sweep = () => {
+    const now = Date.now();
+    for (const m of matches.values()) {
+      if (m.status === 'open' && now - (m.createdAt || now) > OPEN_CHALLENGE_TTL_MS) {
+        m.status = 'canceled';
+        codes.delete(m.code);
+        saveMatch(m);
+      }
+    }
+  };
+  sweep();
+  setInterval(sweep, 6 * 60 * 60 * 1000).unref();
+
+  return { matches, players, turnOf };
+}
