@@ -153,6 +153,19 @@ export function reduceCombatLog(entries, event) {
       return push(entries, { kind: 'pulse', effect: event.effect, action: event.action, cause, from, items: [{ who: event.who, amount }] });
     }
 
+    case 'castEnergy': {
+      const amount = Number(event.amount || 0);
+      const ci = openCastIndex(entries);
+      if (!event.who || !amount || ci < 0) return entries;
+      return updateCastTarget(entries, ci, event.who, t => ({ ...t, energy: (t.energy || 0) + amount }));
+    }
+
+    case 'castRemoved': {
+      const ci = openCastIndex(entries);
+      if (!event.who || !Array.isArray(event.effects) || !event.effects.length || ci < 0) return entries;
+      return updateCastTarget(entries, ci, event.who, t => ({ ...t, removed: [...(t.removed || []), ...event.effects] }));
+    }
+
     case 'energy': {
       const amount = Number(event.amount || 0);
       if (!event.who || amount === 0) return entries;
@@ -279,7 +292,9 @@ function CastTarget({ t, entry }) {
   const bits = [];
   if (t.dmg > 0) bits.push(<span key="d" style={{ color: C.dmg }}>{` −${t.dmg}`}</span>);
   if (t.heal > 0) bits.push(<span key="h" style={{ color: C.heal }}>{` +${t.heal}`}</span>);
+  if (t.energy) bits.push(<span key="n" style={{ color: C.energy }}>{` ${t.energy > 0 ? '+' : '−'}${Math.abs(t.energy)} energy`}</span>);
   if (t.effects.length) bits.push(<span key="e"> {joinWith(t.effects, n => <Fx name={n} owner={entry?.caster} spell={entry?.spell} />)}</span>);
+  if (t.removed && t.removed.length) bits.push(<span key="r"><span style={{ color: C.muted }}> cleared </span>{joinWith(t.removed, n => <Fx name={n} />)}</span>);
   return <><Who who={t.who} />{bits}</>;
 }
 
@@ -318,7 +333,7 @@ export function aimPhrase(target) {
 // picked its targets (the spell's targeting rule), then the usual shorthand.
 function ExpandedEntry({ entry }) {
   if (entry.kind !== 'cast') return <div className="cl-x"><CombatLogLine entry={entry} /></div>;
-  const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length);
+  const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length));
   return (
     <div className="cl-x">
       <div className="cl-line">
@@ -349,7 +364,7 @@ export function CombatLogLine({ entry, expanded = false }) {
     case 'round':
       return <div className="cl-round">Round {entry.round}</div>;
     case 'cast': {
-      const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length);
+      const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length));
       return (
         <div className="cl-line">
           <Who who={entry.caster} /> <span style={{ color: C.muted }}>used</span> <SpellName entry={entry} />

@@ -938,8 +938,21 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     }));
   }
   const combatRoundRef = useRef(1);
+  // New log lines remember which round and step made them, so a replay of
+  // the round can light up each line again as its step replays.
+  const currentLogAtRef = useRef(null);
   const logCombat = useCallback((event) => {
-    if (event) setCombatLog(prev => reduceCombatLog(prev, event));
+    if (!event) return;
+    const at = currentLogAtRef.current;
+    setCombatLog(prev => {
+      const next = reduceCombatLog(prev, event);
+      if (next !== prev && at && next.length > prev.length) {
+        for (let i = prev.length; i < next.length; i++) {
+          if (next[i] && !next[i].at) next[i] = { ...next[i], at };
+        }
+      }
+      return next;
+    });
   }, []);
 
   // Keep the log scrolled to the newest line unless the player scrolled up to read.
@@ -964,7 +977,17 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   };
   React.useLayoutEffect(() => {
     const el = combatLogRef.current;
-    if (el && combatLogPinnedRef.current) scrollLogToLatest(el);
+    if (!el) return;
+    if (replayingRef.current) {
+      // Keep the replayed line in view.
+      const x = el.querySelector('.cl-x');
+      if (x) {
+        const top = x.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+        if (top < el.scrollTop || top + x.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, top - 8);
+      }
+      return;
+    }
+    if (combatLogPinnedRef.current) scrollLogToLatest(el);
   });
   // The phone log box shrinks when the movement banner appears; stay at the bottom.
   useEffect(() => {
@@ -986,6 +1009,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const lastRoundRef = useRef(null); // { round, steps }
   const [replayRound, setReplayRound] = useState(null); // round number offered
   const [replaying, setReplaying] = useState(false);
+  const [replayAt, setReplayAt] = useState(null); // step being replayed
   const replayingRef = useRef(false);
   const recordRoundStep = useCallback((step) => {
     if (!step || typeof step.seq !== 'number') return;
@@ -1040,6 +1064,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // a cast (e.g. Smolder burning the attacker), reactions owned by a hero.
   const preCastPulsesRef = useRef(null);
   const castOpenRef = useRef(false);
+  // Each cast target's visible effects when the cast began, to tell which
+  // effects the spell removed (Brimberry Leaves, cleanses).
+  const castTargetEffectsRef = useRef([]);
   // Between a cast finishing and the next one starting, anything that happens
   // (counters, reactions, bounties) is shown as a response to that cast.
   const afterCastRef = useRef(false);
@@ -1060,6 +1087,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         return;
       }
       seen.add(action.seq);
+      currentLogAtRef.current = { round: combatRoundRef.current, seq: action.seq };
     }
 
     // Hero tiles from this step's snapshot.
@@ -1110,6 +1138,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       const spellDef = action.spellId ? getSpellById(action.spellId) : null;
       castOpenRef.current = true;
       lastCastTargetsRef.current = results.filter(r => r && r.target).map(r => r.target);
+      castTargetEffectsRef.current = lastCastTargetsRef.current.map(tok => ({
+        tok,
+        names: ((snapTile(tok)?.effects) || []).filter(e => e && e.name && !e._hidden).map(e => e.name),
+      }));
       const post = spellDef?.spec?.post || {};
       const MOVE_NOTES = {
         moveAllBack: 'pushed back', moveRowBack: 'pushed back', swapWithReserve: 'swapped to reserve',
@@ -1141,6 +1173,18 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       });
       preCastPulsesRef.current = null;
     } else if (action.type === 'castApplied') {
+      // Effects the spell took off its targets.
+      castTargetEffectsRef.current.forEach(({ tok, names }) => {
+        if (!names.length) return;
+        const left = ((snapTile(tok)?.effects) || []).filter(e => e && e.name && !e._hidden).map(e => e.name);
+        const removed = [];
+        names.forEach(n => {
+          const i = left.indexOf(n);
+          if (i >= 0) left.splice(i, 1); else removed.push(n);
+        });
+        if (removed.length) logCombat({ type: 'castRemoved', who: tokenWho(tok), effects: removed });
+      });
+      castTargetEffectsRef.current = [];
       castOpenRef.current = false;
       afterCastRef.current = true;
       preCastPulsesRef.current = null;
@@ -1154,6 +1198,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       }
       const from = cause ? null : effectFrom(action.target, action.effectName, action.effectIndex);
       logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount, cause, from, reaction });
+    } else if (action.type === 'effectPulse' && action.target && action.action === 'energy' && castOpenRef.current && (!action.effectName || action.effectName === 'Spell')) {
+      // Energy a spell gives or takes (Brimberry Leaves: +2).
+      logCombat({ type: 'castEnergy', who: tokenWho(action.target), amount: action.amount });
     } else if (action.type === 'energyIncrement' && action.target) {
       logCombat({ type: 'energy', who: tokenWho(action.target), effect: action.effectName || null, amount: action.amount });
     } else if (action.type === 'effectApplied' && action.target && action.effectName) {
@@ -2643,6 +2690,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       for (const step of last.steps) {
         if (!replayingRef.current) break;
         if (step.type === 'roundComplete' || step.type === 'gameEnd') continue;
+        if (typeof step.seq === 'number') setReplayAt(step.seq);
         try { await handleAnimationAction(step, { replay: true }); } catch (e) { /* keep going */ }
       }
     } finally {
@@ -2654,6 +2702,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       // Back to the live boards.
       applyStateSnapshot(latestGameStateRef.current, { boardsOnly: true });
       setReplaying(false);
+      setReplayAt(null);
+      combatLogPinnedRef.current = true;
     }
   };
 
@@ -3286,7 +3336,19 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
   const canOfferReplay = !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
   // While stepping through by hand, the newest event is shown in full.
-  const expandedLogIndex = (playMode !== 'auto' && manualAllowed && !replaying) ? latestEventIndex(combatLog) : -1;
+  // During a replay the log follows along: the line for the step replaying lights up.
+  const replayLogIndex = (() => {
+    if (!replaying || replayAt == null || !lastRoundRef.current) return -1;
+    const round = lastRoundRef.current.round;
+    for (let i = combatLog.length - 1; i >= 0; i--) {
+      const at = combatLog[i] && combatLog[i].at;
+      if (at && at.round === round && at.seq <= replayAt && combatLog[i].kind !== 'round') return i;
+    }
+    return -1;
+  })();
+  const expandedLogIndex = replaying
+    ? replayLogIndex
+    : ((playMode !== 'auto' && manualAllowed) ? latestEventIndex(combatLog) : -1);
   // A tap on a name, spell or effect in the log: find that hero on the boards
   // (dead heroes too) and open its card with the tapped part highlighted.
   const openCardFromLog = ({ who, spell, effect }) => {
