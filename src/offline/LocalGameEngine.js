@@ -34,24 +34,57 @@ import { processMove, makeEmptyMain, makeReserve } from '../../shared/gameLogic.
 import { HEROES } from '../heroes.js';
 import { cloneForWire } from '../../shared/statePatch.js';
 
-// A game against the computer is saved on this device at every calm moment
-// (each draft step, each move, and as soon as a round is computed), so it can
-// be continued after the phone closes the page.
-export const SINGLE_PLAYER_SAVE_KEY = 'bv_single_player_save_v1';
+// Games against the computer are saved on this device at every calm moment
+// (each draft step, each move, and as soon as a round is computed), so they
+// can be continued after the phone closes the page. Several can be open at
+// once; each has its own slot.
+const SAVES_KEY = 'bv_single_player_saves_v2';
+const OLD_SAVE_KEY = 'bv_single_player_save_v1';
 
-export const loadSinglePlayerSave = () => {
+const readSaves = () => {
   try {
-    const raw = localStorage.getItem(SINGLE_PLAYER_SAVE_KEY);
-    const save = raw ? JSON.parse(raw) : null;
-    if (!save || !save.state || !save.meta || !save.meta.aiDifficulty) return null;
-    return save;
+    const raw = localStorage.getItem(SAVES_KEY);
+    const all = raw ? JSON.parse(raw) : {};
+    // One-slot saves from the previous version become a slot here.
+    const old = localStorage.getItem(OLD_SAVE_KEY);
+    if (old) {
+      const save = JSON.parse(old);
+      if (save && save.state && save.meta) {
+        const id = `sp-${save.savedAt || Date.now()}`;
+        all[id] = { ...save, meta: { ...save.meta, saveId: id } };
+        localStorage.setItem(SAVES_KEY, JSON.stringify(all));
+      }
+      localStorage.removeItem(OLD_SAVE_KEY);
+    }
+    return all && typeof all === 'object' ? all : {};
   } catch (e) {
-    return null;
+    return {};
   }
 };
 
-export const clearSinglePlayerSave = () => {
-  try { localStorage.removeItem(SINGLE_PLAYER_SAVE_KEY); } catch (e) {}
+const writeSaves = (all) => {
+  localStorage.setItem(SAVES_KEY, JSON.stringify(all));
+};
+
+export const newSinglePlayerSaveId = () => `sp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+// Newest first.
+export const listSinglePlayerSaves = () => Object.values(readSaves())
+  .filter((s) => s && s.state && s.meta && s.meta.aiDifficulty && s.meta.saveId)
+  .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+
+export const loadSinglePlayerSave = (saveId) => {
+  const save = readSaves()[saveId];
+  return save && save.state && save.meta ? save : null;
+};
+
+export const clearSinglePlayerSave = (saveId) => {
+  if (!saveId) return;
+  try {
+    const all = readSaves();
+    delete all[saveId];
+    writeSaves(all);
+  } catch (e) {}
 };
 
 const sideHasLivingHero = (board) => (board || []).some((t) => t && t.hero && !t._dead && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0));
@@ -151,14 +184,17 @@ class LocalGameEngine {
   }
 
   _save(state) {
-    if (!this.saveMeta || !state) return;
+    if (!this.saveMeta || !this.saveMeta.saveId || !state || this.saveEnded) return;
     try {
-      localStorage.setItem(SINGLE_PLAYER_SAVE_KEY, JSON.stringify({
-        v: 1,
+      const all = readSaves();
+      all[this.saveMeta.saveId] = {
+        v: 2,
+        createdAt: (all[this.saveMeta.saveId] && all[this.saveMeta.saveId].createdAt) || Date.now(),
         savedAt: Date.now(),
         meta: this.saveMeta,
         state: cloneForWire(state)
-      }));
+      };
+      writeSaves(all);
     } catch (e) {
       console.warn('[LocalGameEngine] Could not save the game', e);
     }
@@ -593,7 +629,8 @@ class LocalGameEngine {
         const ended = (result.steps || []).some((s) => s && (s.type === 'gameEnd' || (s.type === 'roundComplete' && s.winner)))
           || !sideHasLivingHero(this.gameState.p1Main) || !sideHasLivingHero(this.gameState.p2Main);
         if (ended) {
-          clearSinglePlayerSave();
+          this.saveEnded = true;
+          clearSinglePlayerSave(this.saveMeta.saveId);
         } else {
           const after = cloneForWire(this.gameState);
           const prio = normalizePrioritySide(after.priorityPlayer || 'player1');

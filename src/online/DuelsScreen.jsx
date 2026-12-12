@@ -5,7 +5,7 @@ import { alertSupport, enableTurnAlerts, syncSubscription } from './pushAlerts.j
 // "Duels": async matches against friends. Challenge someone with a link,
 // see whose turn it is in each duel, and turn on alerts.
 
-const timeAgo = (ts) => {
+export const timeAgo = (ts) => {
   if (!ts) return '';
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
   if (s < 60) return 'just now';
@@ -16,7 +16,7 @@ const timeAgo = (ts) => {
   return `${Math.round(h / 24)}d ago`;
 };
 
-const shareChallenge = async (code, name) => {
+export const shareChallenge = async (code, name) => {
   const url = api.challengeLink(code);
   const text = `${name || 'I'} challenge${name ? 's' : ''} you to a duel in Brimstone Valley! Tap to accept:`;
   if (navigator.share) {
@@ -127,7 +127,7 @@ function AlertsPanel() {
   );
 }
 
-function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer }) {
+function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpenCount = 0 }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -145,7 +145,7 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer }) {
     setError('');
     try {
       if (!me) await onCreatePlayer(nameIfNew);
-      const match = await api.acceptChallenge(code);
+      const match = await api.acceptChallenge(code, localOpenCount);
       onAccepted(match.id);
     } catch (e) {
       setError(e.message);
@@ -203,7 +203,7 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer }) {
   );
 }
 
-function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
+export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
   const opp = m.opponentName || 'your friend';
   let line;
   let tone = 'wait';
@@ -241,7 +241,7 @@ function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
   );
 }
 
-export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMatch, onBack, refreshKey = 0, onYourTurnCount }) {
+export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMatch, onOpenMatches, onBack, refreshKey = 0, onYourTurnCount, localOpenCount = 0 }) {
   const [me, setMe] = useState(() => api.getIdentity());
   const [matches, setMatches] = useState(null);
   const [error, setError] = useState('');
@@ -284,7 +284,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     setBusy(true);
     setError('');
     try {
-      const m = await api.createChallenge();
+      const m = await api.createChallenge(localOpenCount);
       const result = await shareChallenge(m.code, me && me.name);
       setShareState({ code: m.code, result });
       load();
@@ -326,9 +326,10 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     }
   };
 
-  const yourTurn = (matches || []).filter((m) => m.status === 'active' && m.yourTurn);
-  const waiting = (matches || []).filter((m) => (m.status === 'active' && !m.yourTurn) || m.status === 'open');
-  const finished = (matches || []).filter((m) => m.status === 'finished');
+  const pending = (matches || []).filter((m) => m.status === 'open');
+  const activeDuels = (matches || []).filter((m) => m.status === 'active');
+  const openCount = localOpenCount + pending.length + activeDuels.length;
+  const atCap = matches != null && openCount >= api.MAX_OPEN_MATCHES;
 
   return (
     <div className="bv-menu duel-screen">
@@ -339,6 +340,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
           code={inviteCode}
           me={me}
           onCreatePlayer={createPlayer}
+          localOpenCount={localOpenCount}
           onAccepted={(id) => { onInviteDone && onInviteDone(); onOpenMatch(id); }}
           onDismiss={() => onInviteDone && onInviteDone()}
         />
@@ -346,10 +348,10 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
         <NameForm label="What should your opponents call you?" onDone={createPlayer} />
       ) : (
         <>
-          <button className="bv-menu-btn bv-menu-btn--crimson" disabled={busy} onClick={newChallenge}>
+          <button className="bv-menu-btn bv-menu-btn--crimson" disabled={busy || atCap} onClick={newChallenge}>
             <span className="bv-menu-btn-stack">
               <span>{busy ? 'Preparing…' : 'Challenge a Friend'}</span>
-              <span className="bv-menu-btn-note">Send a link by text; play at your own pace</span>
+              <span className="bv-menu-btn-note">{atCap ? `You have ${api.MAX_OPEN_MATCHES} open matches. Finish one first.` : 'Send a link by text; play at your own pace'}</span>
             </span>
           </button>
 
@@ -373,27 +375,19 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
 
           {matches == null && !error ? <div className="duel-note">Loading your duels…</div> : null}
 
-          {yourTurn.length ? (
+          {pending.length ? (
             <div className="duel-group">
-              <div className="duel-group-title">Your turn</div>
-              {yourTurn.map((m) => <DuelRow key={m.id} m={m} onOpen={(x) => onOpenMatch(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} />)}
+              <div className="duel-group-title">Challenges sent</div>
+              {pending.map((m) => <DuelRow key={m.id} m={m} onOpen={(x) => onOpenMatch(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} />)}
             </div>
           ) : null}
-          {waiting.length ? (
-            <div className="duel-group">
-              <div className="duel-group-title">Waiting</div>
-              {waiting.map((m) => <DuelRow key={m.id} m={m} onOpen={(x) => onOpenMatch(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} />)}
-            </div>
-          ) : null}
-          {finished.length ? (
-            <div className="duel-group">
-              <div className="duel-group-title">Finished</div>
-              {finished.map((m) => <DuelRow key={m.id} m={m} onOpen={(x) => onOpenMatch(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} />)}
-            </div>
-          ) : null}
-          {matches && matches.length === 0 && !error ? (
-            <div className="duel-note duel-empty">No duels yet. Challenge a friend to start one.</div>
-          ) : null}
+
+          <button className="bv-menu-btn bv-menu-btn--bronze bv-menu-continue" onClick={onOpenMatches}>
+            <span className="bv-menu-btn-stack">
+              <span>Open Matches</span>
+              <span className="bv-menu-btn-note">{activeDuels.length ? `${activeDuels.length} duel${activeDuels.length === 1 ? '' : 's'} in progress` : 'Your duels and games in progress'}</span>
+            </span>
+          </button>
 
           <AlertsPanel />
 

@@ -8,7 +8,8 @@ import BattlePhase from "./BattlePhase";
 import TestBattle from "./TestBattle";
 import SpellLab from './SpellLab';
 import musicManager from "./MusicManager";
-import { createOfflineSocket, loadSinglePlayerSave } from "./offline/LocalGameEngine";
+import { createOfflineSocket, loadSinglePlayerSave, listSinglePlayerSaves, clearSinglePlayerSave, newSinglePlayerSaveId } from "./offline/LocalGameEngine";
+import OpenMatchesScreen from './online/OpenMatchesScreen.jsx';
 import getAssetPath from "./utils/assetPath";
 import { TowerMode } from "./tower";
 import { StoryMode } from "./story";
@@ -119,6 +120,11 @@ function App() {
   const asyncActiveRef = useRef(false);
   const [duelsRefreshKey, setDuelsRefreshKey] = useState(0);
   const [yourTurnCount, setYourTurnCount] = useState(0);
+  const [duelList, setDuelList] = useState(null);
+  const [duelsError, setDuelsError] = useState('');
+  const [localSaves, setLocalSaves] = useState(() => listSinglePlayerSaves());
+  const [currentSaveId, setCurrentSaveId] = useState(null); // the game vs computer being played
+  const [matchesNotice, setMatchesNotice] = useState('');
   const [duelToast, setDuelToast] = useState(null); // { text, matchId }
   const duelToastTimerRef = useRef(null);
 
@@ -310,6 +316,7 @@ function App() {
       localSocket.close();
       setLocalSocket(null);
     }
+    setCurrentSaveId(null);
     const adapter = new AsyncMatchSocket(matchId, {
       onView: (view) => {
         setLocalSide(view.mySide === 'player2' ? 'p2' : 'p1');
@@ -336,14 +343,25 @@ function App() {
     adapter.refresh();
   };
 
-  const leaveAsyncMatchToDuels = () => {
+  // Step out of the match being played (it stays saved) to Open Matches.
+  const leaveToOpenMatches = () => {
     closeAsyncMatch();
+    if (localSocket) {
+      localSocket.close();
+      setLocalSocket(null);
+    }
     if (onlineSocket) setSocket(onlineSocket);
+    setCurrentSaveId(null);
     setGameState(null);
     setLocalSide(null);
     setMatchPlayers(null);
+    setAiDifficulty(null);
+    setIsSinglePlayer(false);
+    isSinglePlayerRef.current = false;
+    setMatchesNotice('');
+    setLocalSaves(listSinglePlayerSaves());
     setDuelsRefreshKey((k) => k + 1);
-    setCurrentScreen('duels');
+    setCurrentScreen('openMatches');
   };
 
   // The server says a duel changed (opponent moved, accepted, ...).
@@ -421,13 +439,33 @@ function App() {
     if (!asyncApi.getIdentity()) return undefined;
     let live = true;
     asyncApi.listMatches()
-      .then((list) => { if (live) setYourTurnCount(list.filter((m) => m.status === 'active' && m.yourTurn).length); })
-      .catch(() => {});
+      .then((list) => {
+        if (!live) return;
+        setDuelList(list);
+        setDuelsError('');
+        setYourTurnCount(list.filter((m) => m.status === 'active' && m.yourTurn).length);
+      })
+      .catch((e) => {
+        if (live) setDuelsError(e && e.status === 0 ? 'Your duels are safe on the server, but it can\u2019t be reached right now. Try again in a bit.' : (e && e.message) || '');
+      });
     return () => { live = false; };
   }, [duelsRefreshKey, currentScreen]);
   useEffect(() => {
+    setLocalSaves(listSinglePlayerSaves());
+  }, [currentScreen]);
+  useEffect(() => {
     document.title = yourTurnCount > 0 ? `(${yourTurnCount}) Brimstone Valley` : 'Brimstone Valley';
   }, [yourTurnCount]);
+
+  // Everything in progress counts toward the cap: games vs the computer on
+  // this device, duels, and challenges not yet accepted.
+  const openDuelCount = (duelList || []).filter((m) => m.status === 'active' || m.status === 'open').length;
+  const openMatchCount = localSaves.length + openDuelCount;
+  const atMatchCap = openMatchCount >= asyncApi.MAX_OPEN_MATCHES;
+  const showCapNotice = () => {
+    setMatchesNotice(`You have ${asyncApi.MAX_OPEN_MATCHES} open matches. Finish or give up one to start a new game.`);
+    setCurrentScreen('openMatches');
+  };
 
   const resetGameOnServer = () => {
     pendingResetRef.current = true;
@@ -439,6 +477,16 @@ function App() {
   };
 
   const handleSelectMode = (mode) => {
+    if (mode === 'openMatches') {
+      setMatchesNotice('');
+      setDuelsRefreshKey((k) => k + 1);
+      setCurrentScreen('openMatches');
+      return;
+    }
+    if (mode === 'singlePlayer' && atMatchCap) {
+      showCapNotice();
+      return;
+    }
     if (mode === 'duels') {
       setDuelsRefreshKey((k) => k + 1);
       setCurrentScreen('duels');
@@ -568,7 +616,9 @@ function App() {
     if (localSocket) {
       localSocket.close();
     }
-    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty } });
+    const saveId = newSinglePlayerSaveId();
+    setCurrentSaveId(saveId);
+    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty, saveId } });
     setLocalSocket(newLocalSocket);
     setSocket(newLocalSocket);
     
@@ -587,9 +637,13 @@ function App() {
   };
 
   // Continue a game against the computer that was saved on this device.
-  const handleResumeSinglePlayer = () => {
-    const save = loadSinglePlayerSave();
-    if (!save) return;
+  const handleResumeSinglePlayer = (saveId) => {
+    const save = loadSinglePlayerSave(saveId);
+    if (!save) {
+      setLocalSaves(listSinglePlayerSaves());
+      return;
+    }
+    setCurrentSaveId(save.meta.saveId);
     closeAsyncMatch();
     if (localSocket) localSocket.close();
     setIsSinglePlayer(true);
@@ -640,6 +694,7 @@ function App() {
     setMatchPlayers(null);
     setIsSinglePlayer(false);
     isSinglePlayerRef.current = false;
+    setCurrentSaveId(null);
   };
 
   if (spellLabMode) {
@@ -673,15 +728,32 @@ function App() {
       />
       
       <div className="app-content">
-        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} duelTurnCount={yourTurnCount} singlePlayerSave={loadSinglePlayerSave()} onResumeSinglePlayer={handleResumeSinglePlayer} />}
+        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
+        {currentScreen === 'openMatches' && (
+          <OpenMatchesScreen
+            localSaves={localSaves}
+            duels={duelList}
+            duelsError={duelsError}
+            notice={matchesNotice}
+            onOpenLocal={handleResumeSinglePlayer}
+            onAbandonLocal={(id) => { clearSinglePlayerSave(id); setLocalSaves(listSinglePlayerSaves()); }}
+            onOpenDuel={openAsyncMatch}
+            onChanged={() => setDuelsRefreshKey((k) => k + 1)}
+            onNewComputerGame={() => handleSelectMode('singlePlayer')}
+            onChallenge={() => handleSelectMode('duels')}
+            onBack={() => setCurrentScreen('start')}
+          />
+        )}
         {currentScreen === 'duels' && (
           <DuelsScreen
             inviteCode={inviteCode}
             onInviteDone={() => setInviteCode(null)}
             onOpenMatch={openAsyncMatch}
+            onOpenMatches={() => handleSelectMode('openMatches')}
             onBack={() => { setInviteCode(null); setCurrentScreen('start'); }}
             refreshKey={duelsRefreshKey}
             onYourTurnCount={setYourTurnCount}
+            localOpenCount={localSaves.length}
           />
         )}
         {currentScreen === 'difficulty' && (
@@ -699,14 +771,14 @@ function App() {
             <div className="duel-note">Opening your duel…</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || 'draft'} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || currentSaveId || 'draft'} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}
             socket={socket}
-            key={asyncMatchId || 'battle'}
+            key={asyncMatchId || currentSaveId || 'battle'}
             asyncDuel={!!asyncMatchId}
-            onGameEnd={asyncMatchId ? leaveAsyncMatchToDuels : handleBackToMenu}
+            onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
             aiDifficulty={aiDifficulty}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
@@ -714,8 +786,8 @@ function App() {
             matchPlayers={matchPlayers}
           />
         )}
-        {currentScreen === 'draft' && asyncMatchId && (
-          <button className="duel-exit" onClick={leaveAsyncMatchToDuels} title="Your duel waits for you">‹ Duels</button>
+        {currentScreen === 'draft' && (asyncMatchId || currentSaveId) && !(currentSaveId && gameState && gameState.winner) && (
+          <button className="duel-exit" onClick={leaveToOpenMatches} title="This match is saved and waits for you">‹ Matches</button>
         )}
         {duelToast && !(asyncMatchId && duelToast.matchId === asyncMatchId) && (
           <div

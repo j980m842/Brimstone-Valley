@@ -97,9 +97,10 @@ export const adoptIdentityFromToken = (token, name) => {
 
 export const challengeLink = (code) => `${appUrl()}?c=${encodeURIComponent(code)}`;
 
-export const createChallenge = async () => (await call('POST', '/challenges', {})).match;
+export const MAX_OPEN_MATCHES = 5;
+export const createChallenge = async (localOpen = 0) => (await call('POST', '/challenges', { localOpen })).match;
 export const lookupChallenge = (code) => call('GET', `/challenges/${encodeURIComponent(code)}`, undefined, { auth: false });
-export const acceptChallenge = async (code) => (await call('POST', `/challenges/${encodeURIComponent(code)}/accept`, {})).match;
+export const acceptChallenge = async (code, localOpen = 0) => (await call('POST', `/challenges/${encodeURIComponent(code)}/accept`, { localOpen })).match;
 export const listMatches = async () => (await call('GET', '/matches')).matches;
 export const getMatch = async (id) => (await call('GET', `/matches/${encodeURIComponent(id)}`)).match;
 export const sendAction = async (id, action) => (await call('POST', `/matches/${encodeURIComponent(id)}/action`, action)).match;

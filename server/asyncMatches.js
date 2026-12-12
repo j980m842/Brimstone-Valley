@@ -25,6 +25,10 @@ const KEEP_ROUNDS = 2;
 const MAX_ROUNDS = 80;
 const OPEN_CHALLENGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NAME_MAX = 20;
+// Open matches per player (challenges waiting to be accepted count too), so
+// games don't pile up and hang.
+export const MAX_OPEN_MATCHES = 5;
+const capMessage = (n) => `You have ${n} open matches. Finish or give up one before starting another.`;
 
 // Same order as the draft screen: before each pick, the other player bans.
 const PICK_ORDER = [
@@ -446,6 +450,14 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     }
   };
 
+  const openCountFor = (playerId) => {
+    let n = 0;
+    for (const m of matches.values()) {
+      if ((m.status === 'open' || m.status === 'active') && playerKeyFor(m, playerId)) n += 1;
+    }
+    return n;
+  };
+
   // ---------- HTTP ----------
   const router = express.Router();
   router.use(express.json({ limit: '32kb' }));
@@ -547,6 +559,9 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   router.post('/challenges', handler((req) => {
     const p = authPlayer(req);
+    // The app also counts games against the computer saved on the device.
+    const localOpen = Math.max(0, Math.min(MAX_OPEN_MATCHES, Number(req.body && req.body.localOpen) || 0));
+    if (openCountFor(p.id) + localOpen >= MAX_OPEN_MATCHES) throw new HttpError(409, capMessage(MAX_OPEN_MATCHES));
     const id = newId(9);
     let code = newCode();
     while (codes.has(code)) code = newCode();
@@ -590,6 +605,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       if (already === 'player1') throw new HttpError(409, 'This is your own challenge. Send the link to a friend.');
       if (already === 'player2') return { ok: true, match: viewFor(m, 'player2') };
       if (m.status !== 'open') throw new HttpError(409, 'Someone already accepted this challenge');
+      const localOpen = Math.max(0, Math.min(MAX_OPEN_MATCHES, Number(req.body && req.body.localOpen) || 0));
+      if (openCountFor(p.id) + localOpen >= MAX_OPEN_MATCHES) throw new HttpError(409, capMessage(MAX_OPEN_MATCHES));
       m.players.player2 = { id: p.id, name: p.name };
       m.status = 'active';
       m.acceptedAt = Date.now();
