@@ -130,6 +130,8 @@ export const adoptIdentityFromToken = (token, name) => {
   return who;
 };
 
+export const getLeaderboard = () => call('GET', '/leaderboard', undefined, { auth: !!getIdentity() });
+
 export const challengeLink = (code) => `${appUrl()}?c=${encodeURIComponent(code)}`;
 
 export const MAX_OPEN_MATCHES = 5;

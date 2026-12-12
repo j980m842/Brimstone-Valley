@@ -20,6 +20,7 @@ import { makeEmptyMain, makeReserve, processMove, indexToRow } from '../shared/g
 import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { createAccounts } from './accounts.js';
+import { rateMatch, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
 const DRAFT_POOL_SIZE = 30;
 const KEEP_ROUNDS = 2;
@@ -209,6 +210,12 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     m.winner = winner;
     m.endReason = reason;
     m.finishedAt = Date.now();
+    // Duels between two signed-in players move their ratings.
+    try {
+      if (rateMatch(m, { players, matches })) savePlayers();
+    } catch (e) {
+      log.error('[Async] Rating failed:', e);
+    }
   };
 
   // Runs one battle round and starts the next movement phase.
@@ -389,6 +396,9 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       unseenRound: !!(last && last.number > seen),
       winner: m.winner || null,
       endReason: m.endReason || null,
+      ratingChange: m.rating && m.rating[playerKey] ? m.rating[playerKey].change : null,
+      newRating: m.rating && m.rating[playerKey] ? m.rating[playerKey].after : null,
+      unrated: m.status === 'finished' ? (m.unrated || null) : null,
       updatedAt: m.updatedAt,
       createdAt: m.createdAt,
       version: m.version
@@ -434,6 +444,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
           : m.winner === 'draw' ? `Your duel with ${oppName} ended in a draw.`
             : m.endReason === 'resign' ? `${oppName} gave up the duel.` : `${oppName} won the duel.`;
         if (m.endReason === 'resign' && m.winner === key) body = `${oppName} surrendered. You win!`;
+        const r = m.rating && m.rating[key];
+        if (r) body += ` Rating ${r.after} (${r.change >= 0 ? '+' : ''}${r.change}).`;
       } else if (m.state.phase === 'draft') {
         const a = DRAFT_ACTIONS[m.state.step || 0];
         body = `${oppName} is waiting on your ${a && a.type === 'ban' ? 'ban' : 'pick'}.`;
@@ -528,7 +540,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   router.get('/me', handler((req) => {
     const p = authPlayer(req);
-    return { ok: true, id: p.id, name: p.name, username: p.username || null, pushCount: (p.push || []).length };
+    return { ok: true, id: p.id, name: p.name, username: p.username || null, rating: p.username ? ratingOf(p) : null, ratedGames: p.ratedGames || 0, pushCount: (p.push || []).length };
   }));
 
   router.post('/me', handler((req) => {
@@ -545,6 +557,36 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     }
     if (changed) savePlayers();
     return { ok: true, id: p.id, name: p.name };
+  }));
+
+  // Top players, and where the asking player stands.
+  router.get('/leaderboard', handler((req) => {
+    let me = null;
+    if (req.headers.authorization) {
+      try { me = authPlayer(req); } catch (e) { me = null; }
+    }
+    const ranked = leaderboard(players);
+    const row = (p, i) => ({
+      rank: i + 1,
+      name: p.name,
+      rating: ratingOf(p),
+      wins: p.wins || 0,
+      losses: p.losses || 0,
+      draws: p.draws || 0,
+      me: !!(me && me.id === p.id),
+    });
+    const myIndex = me ? ranked.findIndex((p) => p.id === me.id) : -1;
+    return {
+      ok: true,
+      top: ranked.slice(0, 50).map(row),
+      total: ranked.length,
+      me: me ? {
+        signedIn: !!me.username,
+        ranked: myIndex >= 0,
+        ...(myIndex >= 0 ? row(ranked[myIndex], myIndex) : { rating: me.username ? ratingOf(me) : null }),
+      } : null,
+      pairLimit: PAIR_LIMIT_PER_WEEK,
+    };
   }));
 
   router.get('/push-key', handler(() => ({ ok: true, publicKey: vapid ? vapid.publicKey : null })));

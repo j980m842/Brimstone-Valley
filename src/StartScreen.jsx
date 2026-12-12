@@ -427,6 +427,16 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
           </button>
 
           <button
+            className="bv-menu-btn bv-menu-btn--iron"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('leaderboard');
+            }}
+          >
+            Leaderboard
+          </button>
+
+          <button
             className="bv-menu-btn bv-menu-btn--jade"
             onClick={() => {
               musicManager.tryPlay();

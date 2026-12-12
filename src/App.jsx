@@ -23,6 +23,7 @@ import AsyncMatchSocket from './online/AsyncMatchSocket.js';
 import * as asyncApi from './online/asyncApi.js';
 import * as cloudSync from './online/cloudSync.js';
 import AccountModal from './online/AccountModal.jsx';
+import LeaderboardScreen from './online/LeaderboardScreen.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
 // Links into the game: ?c=CODE (a duel challenge), ?match=ID (open a duel,
@@ -560,6 +561,10 @@ function App() {
   };
 
   const handleSelectMode = (mode) => {
+    if (mode === 'leaderboard') {
+      setCurrentScreen('leaderboard');
+      return;
+    }
     if (mode === 'openMatches') {
       setMatchesNotice('');
       setDuelsRefreshKey((k) => k + 1);
@@ -825,6 +830,9 @@ function App() {
           />
         )}
         {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
+        {currentScreen === 'leaderboard' && (
+          <LeaderboardScreen onBack={() => setCurrentScreen('start')} onAccount={() => setAccountOpen(true)} />
+        )}
         {currentScreen === 'openMatches' && (
           <OpenMatchesScreen
             localSaves={localSaves}

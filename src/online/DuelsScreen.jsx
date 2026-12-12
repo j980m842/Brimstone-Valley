@@ -213,7 +213,11 @@ export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
     tone = 'done';
     const won = m.winner === m.mySide;
     line = m.winner === 'draw' ? 'Draw' : won ? (m.endReason === 'resign' ? 'Won (they gave up)' : 'Victory') : (m.endReason === 'resign' ? 'You gave up' : 'Defeat');
-    if (m.unseenRound) line += ' · watch the last round';
+    if (typeof m.ratingChange === 'number') {
+      line = <>{line} · <span className={`duel-row-rating duel-row-rating--${m.ratingChange >= 0 ? 'up' : 'down'}`}>{m.ratingChange >= 0 ? '+' : '−'}{Math.abs(m.ratingChange)} rating</span></>;
+    }
+    if (m.unrated === 'limit') line = <>{line} · not rated (weekly limit)</>;
+    if (m.unseenRound) line = <>{line} · watch the last round</>;
   } else if (m.yourTurn) {
     tone = 'turn';
     if (m.phase === 'draft') line = 'Your turn to draft';
