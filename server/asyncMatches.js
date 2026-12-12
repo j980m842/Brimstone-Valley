@@ -19,6 +19,7 @@ import express from 'express';
 import { makeEmptyMain, makeReserve, processMove, indexToRow } from '../shared/gameLogic.js';
 import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
+import { createAccounts } from './accounts.js';
 
 const DRAFT_POOL_SIZE = 30;
 const KEEP_ROUNDS = 2;
@@ -462,12 +463,21 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   const router = express.Router();
   router.use(express.json({ limit: '32kb' }));
 
+  // A guest device holds the player's own secret; each device signed in to
+  // an account holds a session secret of its own.
+  const playerForToken = (token) => {
+    const [id, secret] = String(token || '').split('.');
+    const player = id ? players.get(id) : null;
+    if (!player || !secret) return null;
+    const h = hashSecret(secret);
+    return (player.secretHash === h || (player.sessions || []).includes(h)) ? player : null;
+  };
+
   const authPlayer = (req) => {
     const header = String(req.headers.authorization || '');
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-    const [id, secret] = token.split('.');
-    const player = id ? players.get(id) : null;
-    if (!player || !secret || player.secretHash !== hashSecret(secret)) throw new HttpError(401, 'Unknown player');
+    const player = playerForToken(token);
+    if (!player) throw new HttpError(401, 'Unknown player');
     return player;
   };
 
@@ -518,7 +528,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   router.get('/me', handler((req) => {
     const p = authPlayer(req);
-    return { ok: true, id: p.id, name: p.name, pushCount: (p.push || []).length };
+    return { ok: true, id: p.id, name: p.name, username: p.username || null, pushCount: (p.push || []).length };
   }));
 
   router.post('/me', handler((req) => {
@@ -728,15 +738,15 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     return { ok: true };
   }));
 
+  createAccounts({ app, dataDir, players, matches, savePlayers, saveMatch, hashSecret, newId, cleanName, authPlayer, playerKeyFor, handler, HttpError, log });
   app.use('/async', router);
 
   // ---------- live updates ----------
   io.on('connection', (socket) => {
     socket.on('asyncWatch', (payload) => {
       try {
-        const [id, secret] = String((payload && payload.token) || '').split('.');
-        const player = id ? players.get(id) : null;
-        if (!player || player.secretHash !== hashSecret(secret)) return;
+        const player = playerForToken(payload && payload.token);
+        if (!player) return;
         socket.join(`asyncp:${player.id}`);
       } catch (e) {}
     });

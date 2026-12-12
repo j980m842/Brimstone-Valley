@@ -956,11 +956,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   if (combatSeenSeqRef.current === null) combatSeenSeqRef.current = new Set(loadSavedCombatSeen(logKey));
   // Heroes already dead when the screen opens were announced before (or
   // fell in an earlier round), so coming back doesn't list them again.
+  // Each hero on the board counts once, even two of the same kind.
+  const deadKey = (side, tile) => `${side}:${tile.hero._instanceId || tile._heroInstanceId || tile.hero.id || tile.hero.name}`;
   const combatDeadRef = useRef(null);
   if (combatDeadRef.current === null) {
     combatDeadRef.current = new Set();
     ['p1', 'p2', 'p3'].forEach(side => (gameState?.[`${side}Main`] || []).forEach(tile => {
-      if (tile && tile.hero && tile._dead) combatDeadRef.current.add(`${side}:${tile.hero.id || tile.hero.name}`);
+      if (tile && tile.hero && tile._dead) combatDeadRef.current.add(deadKey(side, tile));
     }));
   }
   const combatRoundRef = useRef(1);
@@ -1262,7 +1264,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       ['p1', 'p2', 'p3'].forEach(side => {
         (st[`${side}Main`] || []).forEach((tile, i) => {
           if (!tile || !tile.hero) return;
-          const key = `${side}:${tile.hero.id || tile.hero.name}`;
+          const key = deadKey(side, tile);
           if (tile._dead) {
             if (!dead.has(key)) {
               dead.add(key);

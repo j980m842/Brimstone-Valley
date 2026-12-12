@@ -1,6 +1,7 @@
 // Talks to the server's async (play-by-turns) match API.
-// This device's player identity (a random id and secret, no account) is kept
-// in localStorage so duels survive closing the app.
+// This device's player identity (a random id and secret) is kept in
+// localStorage so duels survive closing the app. A guest has just that; a
+// player with an account also has a username and can sign in elsewhere.
 import { SERVER_URL } from '../utils/serverUrl.js';
 
 const IDENTITY_KEY = 'bv_async_identity';
@@ -62,6 +63,40 @@ const call = async (method, path, body, { auth = true } = {}) => {
     throw new AsyncApiError((data && data.error) || `Server error (${res.status})`, res.status);
   }
   return data;
+};
+
+// ---------- accounts ----------
+const fromSession = (data) => ({ id: data.id, secret: data.secret, name: data.name, username: data.username });
+
+// Makes this device's player (or a new one) into an account.
+export const registerAccount = async (username, password) => {
+  const data = await call('POST', '/account/register', { username, password }, { auth: !!getIdentity() });
+  saveIdentity(fromSession(data));
+  return { who: getIdentity(), recoveryCode: data.recoveryCode };
+};
+
+// Signs this device in; its guest duels join the account.
+export const signIn = async (username, password) => {
+  const guestToken = identityToken();
+  const data = await call('POST', '/account/login', { username, password, guestToken }, { auth: false });
+  saveIdentity(fromSession(data));
+  return { who: getIdentity(), merged: data.merged || 0 };
+};
+
+export const resetPassword = async (username, recoveryCode, password) => {
+  const guestToken = identityToken();
+  const data = await call('POST', '/account/reset', { username, recoveryCode, password, guestToken }, { auth: false });
+  saveIdentity(fromSession(data));
+  return { who: getIdentity() };
+};
+
+export const changePassword = (current, password) => call('POST', '/account/password', { current, password });
+
+// This device goes back to being a fresh guest.
+export const signOut = async () => {
+  try { await call('POST', '/account/logout', {}); } catch (e) { /* signed out here either way */ }
+  try { localStorage.removeItem(IDENTITY_KEY); } catch (e) {}
+  try { window.dispatchEvent(new Event(IDENTITY_EVENT)); } catch (e) {}
 };
 
 export const createPlayer = async (name) => {

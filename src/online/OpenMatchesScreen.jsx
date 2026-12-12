@@ -34,7 +34,8 @@ export default function OpenMatchesScreen({
   onChanged,
   onNewComputerGame,
   onChallenge,
-  onBack
+  onBack,
+  onAccount = null
 }) {
   const [error, setError] = useState('');
   const [shareMsg, setShareMsg] = useState('');
@@ -82,6 +83,11 @@ export default function OpenMatchesScreen({
       <div className={`duel-count${atCap ? ' duel-count--full' : ''}`}>
         {openCount} of {api.MAX_OPEN_MATCHES} open
       </div>
+      {onAccount && !(me && me.username) ? (
+        <div className="om-account-hint">
+          Playing as a guest. <button type="button" onClick={onAccount}>Sign in</button> to keep these matches on your other devices.
+        </div>
+      ) : null}
 
       {notice ? <div className="bv-menu-panel duel-panel duel-status">{notice}</div> : null}
       {error ? <div className="bv-menu-panel duel-panel duel-error">{error}</div> : null}

@@ -58,6 +58,8 @@ function updateCastTarget(entries, castIdx, who, change) {
 // The log of a duel or a game vs the computer is kept on this device, so it
 // is still there after leaving the match and coming back. The 12 most
 // recently played matches keep theirs.
+import { markDirty } from './online/cloudSync.js';
+
 const SAVED_LOGS_KEY = 'bv_combat_logs_v1';
 const SAVED_LOGS_MAX = 12;
 const readSavedLogs = () => {
@@ -83,6 +85,7 @@ export function saveCombatLog(key, entries, seen = []) {
     const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
     keys.slice(SAVED_LOGS_MAX).forEach((k) => { delete all[k]; });
     localStorage.setItem(SAVED_LOGS_KEY, JSON.stringify(all));
+    markDirty(key);
   } catch (e) { /* storage full: the log just isn't kept */ }
 }
 

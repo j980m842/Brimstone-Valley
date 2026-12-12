@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import io from 'socket.io-client';
 import StartScreen from "./StartScreen";
 import { getStoredSession } from "./playfabClient";
@@ -21,6 +21,8 @@ import { SERVER_URL } from './utils/serverUrl.js';
 import DuelsScreen from './online/DuelsScreen.jsx';
 import AsyncMatchSocket from './online/AsyncMatchSocket.js';
 import * as asyncApi from './online/asyncApi.js';
+import * as cloudSync from './online/cloudSync.js';
+import AccountModal from './online/AccountModal.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
 // Links into the game: ?c=CODE (a duel challenge), ?match=ID (open a duel,
@@ -384,6 +386,65 @@ function App() {
       clearSinglePlayerSave(saveId);
       setLocalSaves(listSinglePlayerSaves());
     }
+  };
+
+  // ---------- account ----------
+  const [who, setWho] = useState(() => asyncApi.getIdentity());
+  const [accountOpen, setAccountOpen] = useState(false);
+  useEffect(() => {
+    const onId = () => setWho(asyncApi.getIdentity());
+    window.addEventListener(asyncApi.IDENTITY_EVENT, onId);
+    return () => window.removeEventListener(asyncApi.IDENTITY_EVENT, onId);
+  }, []);
+  // Bring this device up to date with the account while on the menus (never
+  // under a match being played).
+  const currentScreenRef = useRef(currentScreen);
+  currentScreenRef.current = currentScreen;
+  const pullAccount = useCallback(() => {
+    if (!cloudSync.isSignedIn()) return;
+    if (!['start', 'openMatches', 'duels'].includes(currentScreenRef.current)) return;
+    cloudSync.pull()
+      .then(() => setLocalSaves(listSinglePlayerSaves()))
+      .catch(() => {});
+  }, []);
+  useEffect(() => { pullAccount(); }, [currentScreen, who && who.username, pullAccount]);
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') pullAccount(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [pullAccount]);
+  // Back on a match after a while away: if it was played on from another
+  // device meanwhile, step out so this one doesn't carry on from an old spot.
+  const matchKeyRef = useRef(null);
+  matchKeyRef.current = asyncMatchId ? `duel:${asyncMatchId}` : (currentSaveId ? `sp:${currentSaveId}` : null);
+  const leaveToOpenMatchesRef = useRef(null);
+  leaveToOpenMatchesRef.current = leaveToOpenMatches;
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const key = matchKeyRef.current;
+      if (!key || !cloudSync.isSignedIn()) return;
+      if (!['draft', 'battle'].includes(currentScreenRef.current)) return;
+      cloudSync.movedOnElsewhere(key).then((moved) => {
+        if (!moved || matchKeyRef.current !== key) return;
+        leaveToOpenMatchesRef.current && leaveToOpenMatchesRef.current();
+        setMatchesNotice('That match was played on from another device. Here it is, up to date.');
+      }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+  const handleSignedIn = () => {
+    setDuelsRefreshKey((k) => k + 1);
+    syncSubscription(false).catch(() => {});
+    pullAccount();
+  };
+  const handleSignedOut = async () => {
+    cloudSync.forgetAccountData();
+    await asyncApi.signOut();
+    setLocalSaves(listSinglePlayerSaves());
+    setDuelList([]);
+    setYourTurnCount(0);
   };
 
   // The server says a duel changed (opponent moved, accepted, ...).
@@ -750,6 +811,19 @@ function App() {
       />
       
       <div className="app-content">
+        {currentScreen === 'start' && (
+          <button className={`acct-pill${who && who.username ? '' : ' acct-pill-guest'}`} onClick={() => setAccountOpen(true)}>
+            {who && who.username ? `👤 ${who.username}` : 'Sign in'}
+          </button>
+        )}
+        {accountOpen && (
+          <AccountModal
+            who={who}
+            onClose={() => setAccountOpen(false)}
+            onSignedIn={handleSignedIn}
+            onSignedOut={handleSignedOut}
+          />
+        )}
         {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
         {currentScreen === 'openMatches' && (
           <OpenMatchesScreen
@@ -764,6 +838,7 @@ function App() {
             onNewComputerGame={() => handleSelectMode('singlePlayer')}
             onChallenge={() => handleSelectMode('duels')}
             onBack={() => setCurrentScreen('start')}
+            onAccount={() => setAccountOpen(true)}
           />
         )}
         {currentScreen === 'duels' && (

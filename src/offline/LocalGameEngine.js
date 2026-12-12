@@ -34,6 +34,7 @@ import { processMove, makeEmptyMain, makeReserve } from '../../shared/gameLogic.
 import { HEROES } from '../heroes.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
+import { markDirty, markDeleted } from '../online/cloudSync.js';
 
 // The round being watched is kept beside the save (its steps stored as
 // patches to stay small), so leaving mid-round resumes at the same step.
@@ -43,6 +44,7 @@ const saveRoundSteps = (saveId, preState, steps) => {
     const encoder = createStepEncoder();
     const encoded = steps.map((s, i) => encoder.encode(cloneForWire(s), { full: i === 0 }));
     localStorage.setItem(ROUND_KEY_PREFIX + saveId, JSON.stringify({ preState: cloneForWire(preState), steps: encoded }));
+    markDirty(`sp:${saveId}`);
   } catch (e) { /* too big for storage: the round just won't resume mid-way */ }
 };
 const loadRoundSteps = (saveId) => {
@@ -56,6 +58,7 @@ const loadRoundSteps = (saveId) => {
 const clearRoundSteps = (saveId) => {
   try { localStorage.removeItem(ROUND_KEY_PREFIX + saveId); } catch (e) { /* ignore */ }
   clearRoundProgress(`sp:${saveId}`);
+  markDirty(`sp:${saveId}`);
 };
 
 // Games against the computer are saved on this device at every calm moment
@@ -110,6 +113,7 @@ export const clearSinglePlayerSave = (saveId) => {
     delete all[saveId];
     writeSaves(all);
   } catch (e) {}
+  markDeleted(`sp:${saveId}`);
 };
 
 const sideHasLivingHero = (board) => (board || []).some((t) => t && t.hero && !t._dead && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0));
@@ -220,6 +224,7 @@ class LocalGameEngine {
         state: cloneForWire(state)
       };
       writeSaves(all);
+      markDirty(`sp:${this.saveMeta.saveId}`);
     } catch (e) {
       console.warn('[LocalGameEngine] Could not save the game', e);
     }

@@ -2,6 +2,8 @@
 // coming back picks up at the same step instead of skipping or replaying it.
 // Kept on this device, one entry per match.
 
+import { markDirty } from './online/cloudSync.js';
+
 const PREFIX = 'bv_round_progress:';
 
 export function loadRoundProgress(key) {
@@ -17,11 +19,13 @@ export function loadRoundProgress(key) {
 export function saveRoundProgress(key, round, index) {
   if (!key) return;
   try { localStorage.setItem(PREFIX + key, JSON.stringify({ round, index, at: Date.now() })); } catch (e) { /* ignore */ }
+  markDirty(key);
 }
 
 export function clearRoundProgress(key) {
   if (!key) return;
   try { localStorage.removeItem(PREFIX + key); } catch (e) { /* ignore */ }
+  markDirty(key);
 }
 
 // The board as it stood after `count` steps of the round had played.

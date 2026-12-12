@@ -2165,3 +2165,98 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .mv-skip-hold.mv-holding::after { width: 100%; transition: width 0.6s linear; }
 /* Room for the Menu button at the right of the bar above the log. */
 .battle-portrait .mv-phone-bar { padding-left: 78px; padding-right: 78px; box-sizing: border-box; }
+
+/* Account */
+.acct-pill {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: 10px;
+  z-index: 1010;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 46vw;
+  padding: 6px 12px;
+  font-family: 'Palatino Linotype', Palatino, Georgia, serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f0d898;
+  background: rgba(20, 14, 9, 0.82);
+  border: 1px solid rgba(200, 164, 90, 0.6);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acct-pill-guest { color: #e6d6bc; font-weight: 600; }
+.acct-overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 10px;
+}
+.acct-modal {
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  padding: clamp(16px, 5vw, 26px);
+  background: linear-gradient(180deg, #2a1e14 0%, #150f0a 100%);
+  border: 2px solid rgba(200, 164, 90, 0.45);
+  border-radius: 10px;
+  color: #eadbc4;
+  font-family: 'Palatino Linotype', Palatino, Georgia, serif;
+}
+.acct-modal form, .acct-modal > div { display: flex; flex-direction: column; gap: 10px; }
+.acct-title { margin: 0; font-family: 'Cinzel', 'Palatino Linotype', Georgia, serif; color: #f0d898; font-size: 1.5rem; letter-spacing: 0.06em; text-align: center; }
+.acct-lead { margin: 0; font-size: 0.95rem; line-height: 1.35; color: #e6d6bc; }
+.acct-small, .acct-hint { margin: 0; font-size: 0.8rem; color: #a8977f; line-height: 1.3; }
+.acct-hint { margin-top: -6px; }
+.acct-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #cdbb9e; }
+.acct-field input {
+  font-size: 16px; /* no zoom on iPhone */
+  padding: 10px 12px;
+  color: #f6ead4;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(200, 164, 90, 0.45);
+  border-radius: 8px;
+}
+.acct-field input:focus { outline: 2px solid rgba(240, 216, 152, 0.6); outline-offset: 1px; }
+.acct-error { color: #ff9a8a; font-size: 0.9rem; }
+.acct-note { color: #9be0a8; font-size: 0.9rem; }
+.acct-primary, .acct-secondary, .acct-danger, .acct-close {
+  padding: 11px 16px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.acct-primary { color: #fff3de; background: linear-gradient(180deg, #c9782f 0%, #7a3d14 100%); border: 1px solid rgba(240, 190, 120, 0.7); }
+.acct-primary:disabled { opacity: 0.6; }
+.acct-secondary, .acct-close { color: #eadbc4; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(200, 164, 90, 0.4); }
+.acct-danger { color: #fde7d8; background: linear-gradient(180deg, #8e1d1d 0%, #4a0b0b 100%); border: 1px solid rgba(230, 120, 100, 0.7); }
+.acct-close { margin-top: 4px; }
+.acct-links { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.acct-links button { background: none; border: none; padding: 4px 0; color: #f0c878; font-family: inherit; font-size: 0.9rem; text-decoration: underline; cursor: pointer; }
+.acct-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #fff3de;
+  padding: 14px;
+  border: 1px dashed rgba(240, 216, 152, 0.7);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  user-select: all;
+}
+.acct-confirm { display: flex; flex-direction: column; gap: 8px; font-size: 0.95rem; }
+.om-account-hint {
+  margin: 6px 0 10px;
+  font-size: 0.85rem;
+  color: #cdbb9e;
+  text-align: center;
+}
+.om-account-hint button { background: none; border: none; color: #f0c878; text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
