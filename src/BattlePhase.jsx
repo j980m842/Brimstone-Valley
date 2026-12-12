@@ -31,6 +31,7 @@ const lastPulseSeenRef = { current: {} };
 import { stripBackgroundFromImageData, BG_TRANSPARENCY_TOLERANCE } from './animations/utils';
 import { SPELL_CONFIG } from './spellConfigs';
 import { getSpellById } from './spells.js';
+import { HEROES } from './heroes.js';
 import { useMovement } from './movement';
 import { getEffectByName } from './effects.js';
 import useAnimations from './animations/useAnimations';
@@ -1023,6 +1024,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // a cast (e.g. Smolder burning the attacker), reactions owned by a hero.
   const preCastPulsesRef = useRef(null);
   const castOpenRef = useRef(false);
+  // Between a cast finishing and the next one starting, anything that happens
+  // (counters, reactions, bounties) is shown as a response to that cast.
+  const afterCastRef = useRef(false);
+  // Effects given by a counter (e.g. Smolder) list the burned hero as their
+  // source, so remember who really gave them.
+  const givenByRef = useRef(new Map());
   const lastCastTargetsRef = useRef([]);
   const appendCombatEntriesForAction = useCallback((action) => {
     if (!action || !(showCombatLog || usePortrait)) return;
@@ -1031,6 +1038,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       const seen = combatSeenSeqRef.current;
       if (action.seq === 1 && !(seen.size === 1 && seen.has(1))) {
         seen.clear();
+        afterCastRef.current = false;
         logCombat({ type: 'round', round: combatRoundRef.current });
       } else if (seen.has(action.seq)) {
         return;
@@ -1052,8 +1060,29 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
     if (action.type === 'preCast') {
       preCastPulsesRef.current = [];
+      afterCastRef.current = false;
       return;
     }
+    if (action.type === 'roundComplete') afterCastRef.current = false;
+    const reaction = afterCastRef.current && !castOpenRef.current;
+    // Who put an effect on a hero: the effect remembers its caster.
+    const effectFrom = (targetToken, effectName, effectIndex) => {
+      const tile = snapTile(targetToken);
+      const list = (tile && tile.effects) || [];
+      const ef = (typeof effectIndex === 'number' && list[effectIndex] && list[effectIndex].name === effectName)
+        ? list[effectIndex]
+        : list.find(e => e && e.name === effectName);
+      if (!ef) return null;
+      const name = ef.appliedBy?.tile?.hero?.name
+        || (ef.appliedByHeroId ? (HEROES.find(h => h.id === ef.appliedByHeroId)?.name || null) : null);
+      if (!name) return null;
+      const side = String(ef.appliedByBoardName || ef.appliedBy?.boardName || '').slice(0, 2) || null;
+      const holder = tokenWho(targetToken);
+      if (name === holder.name && (!side || side === holder.side)) {
+        return givenByRef.current.get(`${holder.side}:${holder.name}:${effectName}`) || null;
+      }
+      return { name, side: side || holder.side };
+    };
     // A spell's own cost (e.g. health paid by the caster) arrives before the cast.
     if (action.type === 'effectPulse' && action.effectName === 'Spell' && !castOpenRef.current && Array.isArray(preCastPulsesRef.current)) {
       preCastPulsesRef.current.push(action);
@@ -1097,6 +1126,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       preCastPulsesRef.current = null;
     } else if (action.type === 'castApplied') {
       castOpenRef.current = false;
+      afterCastRef.current = true;
       preCastPulsesRef.current = null;
       logCombat({ type: 'castDone' });
     } else if (action.type === 'effectPulse' && action.target && (action.action === 'damage' || action.action === 'heal')) {
@@ -1106,7 +1136,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       } else if (action.source && (action.source.boardName !== action.target.boardName || action.source.index !== action.target.index)) {
         cause = { who: tokenWho(action.source), name: action.effectName };
       }
-      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount, cause });
+      const from = cause ? null : effectFrom(action.target, action.effectName, action.effectIndex);
+      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount, cause, from, reaction });
     } else if (action.type === 'energyIncrement' && action.target) {
       logCombat({ type: 'energy', who: tokenWho(action.target), effect: action.effectName || null, amount: action.amount });
     } else if (action.type === 'effectApplied' && action.target && action.effectName) {
@@ -1126,7 +1157,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           if (p) cause = { who: tokenWho(action.target), name: p.name };
         }
       }
-      logCombat({ type: 'applied', who: tokenWho(action.target), effect: action.effectName, cause });
+      if (cause) {
+        const w = tokenWho(action.target);
+        givenByRef.current.set(`${w.side}:${w.name}:${action.effectName}`, cause.who);
+      }
+      logCombat({ type: 'applied', who: tokenWho(action.target), effect: action.effectName, cause, reaction });
     } else if (action.type === 'onRoundStartTriggered') {
       logCombat({ type: 'trigger', who: action.source ? tokenWho(action.source) : null, effect: action.effectName });
     }

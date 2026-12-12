@@ -57,6 +57,18 @@ function updateCastTarget(entries, castIdx, who, change) {
 // event: a step already resolved to names, see toCombatEvent in BattlePhase.
 export function reduceCombatLog(entries, event) {
   if (!event) return entries;
+  // Counters and reactions hang under the cast that caused them.
+  if (event.reaction && (event.type === 'pulse' || event.type === 'applied')) {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i];
+      if (e.kind === 'round') break;
+      if (e.kind === 'cast') {
+        const next = entries.slice();
+        next[i] = { ...e, reactions: reduceCombatLog(e.reactions || [], { ...event, reaction: false }) };
+        return next;
+      }
+    }
+  }
   const last = entries[entries.length - 1];
   switch (event.type) {
     case 'round':
@@ -96,10 +108,13 @@ export function reduceCombatLog(entries, event) {
         ));
       }
       const cause = event.cause || null;
-      if (last && last.kind === 'pulse' && last.effect === event.effect && last.action === event.action && ((!last.cause && !cause) || (last.cause && cause && sameWho(last.cause.who, cause.who)))) {
+      const from = event.from || null;
+      const sameCause = (!last?.cause && !cause) || (last?.cause && cause && sameWho(last.cause.who, cause.who));
+      const sameFrom = (!last?.from && !from) || (last?.from && from && sameWho(last.from, from));
+      if (last && last.kind === 'pulse' && last.effect === event.effect && last.action === event.action && sameCause && sameFrom) {
         return replaceLast(entries, { ...last, items: [...last.items, { who: event.who, amount }] });
       }
-      return push(entries, { kind: 'pulse', effect: event.effect, action: event.action, cause, items: [{ who: event.who, amount }] });
+      return push(entries, { kind: 'pulse', effect: event.effect, action: event.action, cause, from, items: [{ who: event.who, amount }] });
     }
 
     case 'energy': {
@@ -200,6 +215,16 @@ function Cause({ cause }) {
   if (!cause || !cause.who) return null;
   return <><Who who={cause.who} /><span style={{ color: C.muted }}>'s</span> <Tap open={{ who: cause.who, effect: cause.name }} style={{ color: effectColor(cause.name) }}>{cause.name}</Tap></>;
 }
+function Reactions({ entry }) {
+  if (!entry.reactions || !entry.reactions.length) return null;
+  return (
+    <div className="cl-reacts">
+      {entry.reactions.map((r, i) => (
+        <div key={i} className="cl-react"><span className="cl-react-mark">↳</span><CombatLogLine entry={r} /></div>
+      ))}
+    </div>
+  );
+}
 function SpellName({ entry, strong }) {
   const label = strong ? <strong>{entry.spell}</strong> : entry.spell;
   return <Tap open={{ who: entry.caster, spell: entry.spell }}>{label}</Tap>;
@@ -266,6 +291,7 @@ function ExpandedEntry({ entry }) {
         {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : (entry.note ? null : <span style={{ color: C.muted }}>: no effect</span>)}
         {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
       </div>
+      <Reactions entry={entry} />
     </div>
   );
 }
@@ -294,13 +320,14 @@ export function CombatLogLine({ entry, expanded = false }) {
           {entry.aim ? <span className="cl-aim cl-aim-quiet">{` ${entry.aim}`}</span> : null}
           {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : null}
           {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
+          <Reactions entry={entry} />
         </div>
       );
     }
     case 'pulse':
       return (
         <div className="cl-line">
-          {entry.cause ? <Cause cause={entry.cause} /> : <Fx name={entry.effect} owner={entry.items[0]?.who} />}:{' '}
+          {entry.cause ? <Cause cause={entry.cause} /> : entry.from ? <Cause cause={{ who: entry.from, name: entry.effect }} /> : <Fx name={entry.effect} owner={entry.items[0]?.who} />}:{' '}
           {joinWith(entry.items, it => (
             <><Who who={it.who} /><span style={{ color: entry.action === 'heal' ? C.heal : C.dmg }}>{entry.action === 'heal' ? ` +${it.amount}` : ` −${it.amount}`}</span></>
           ))}

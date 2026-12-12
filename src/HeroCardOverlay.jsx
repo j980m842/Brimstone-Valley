@@ -149,7 +149,11 @@ export function HeroCardOverlay({ tile, onClose, highlight = null }) {
   const augments = Array.isArray(hero._towerAugments) ? hero._towerAugments : [];
   const effects = (tile.effects || []).map(effectInfo).filter(Boolean);
   const image = hero.image ? getAssetPath(hero.image) : null;
-  const hlSpell = highlight && highlight.spell ? normHl(highlight.spell) : null;
+  const givingSpell = highlight && highlight.effect && !highlight.spell
+    ? ['front', 'middle', 'back'].map(k => hero.spells && hero.spells[k] ? spellText(hero.spells[k]) : null)
+        .find(t => t && normHl(t.desc).includes(normHl(highlight.effect)))
+    : null;
+  const hlSpell = highlight && highlight.spell ? normHl(highlight.spell) : (givingSpell ? normHl(givingSpell.name) : null);
   const hlEffect = highlight && highlight.effect ? normHl(highlight.effect) : null;
   const effectShown = hlEffect && (effects.some(e => normHl(e.name) === hlEffect) || passives.some(p => normHl(p.name) === hlEffect));
   // An effect this hero gave out (or no longer has) is explained in its own box.
