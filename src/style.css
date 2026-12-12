@@ -2049,3 +2049,70 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .duel-new > .bv-menu-btn--ember { --tint-hi: #8e2c14; --tint-lo: #3d0f07; }
 .duel-new > .bv-menu-btn--crimson { --tint-hi: #7a1420; --tint-lo: #2e060b; }
 .bv-menu-btn:disabled { filter: grayscale(0.6) brightness(0.75); cursor: default; }
+
+/* Phone boards: names up the left edge, both boards the same size with
+   columns straight across from each other. */
+.bv-side-name {
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 18px;
+  margin: 0 !important;
+  overflow: hidden;
+}
+.bv-side-name > span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+.bv-side-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 100%;
+  font-family: 'Palatino Linotype', Palatino, Georgia, serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  filter: brightness(1.35);
+}
+.bv-side-name-count { font-size: 0.7rem; font-weight: 400; color: #bdbdbd; }
+.battle-portrait .bp-portrait-side > .bv-side-name { align-self: stretch; }
+
+.battle-portrait {
+  /* Width: name strip + 3x3 board + reserve column. Height: two boards,
+     the middle strip, the instruction line and at least 4 log lines. */
+  --tile-size: min(calc((100vw - 64px) / 4), calc((100vh - 236px) / 6));
+  --tile-size: min(calc((100vw - 64px) / 4), calc((100dvh - 236px) / 6));
+}
+.draft-portrait .db-portrait-side { --tile-size: min(calc(94px * var(--ui-scale)), calc((100vw - 64px) / 4.4)); }
+.draft-portrait .db-portrait-row > div:last-child { align-self: flex-start; }
+.db-portrait-middle {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+.bv-board-exit {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 7;
+  padding: 3px 9px;
+  font-family: 'Palatino Linotype', Palatino, Georgia, serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f0d898;
+  background: rgba(20, 14, 9, 0.82);
+  border: 1px solid rgba(200, 164, 90, 0.6);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.battle-portrait .bp-portrait-middle { align-self: stretch; }

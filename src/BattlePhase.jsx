@@ -683,7 +683,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   );
 }
 
-function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isEliminated = false, isActive = false, eventsMap = {}, effectPrecastMap = {}, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, order = null, onShowCard = null }){
+function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isEliminated = false, isActive = false, eventsMap = {}, effectPrecastMap = {}, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, order = null, onShowCard = null, hideLabel = false }){
   const playerClass = player === 'p2' ? 'db-player2' : 'db-player1';
   return (
     <div
@@ -697,12 +697,11 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
         // No green "active side" frame: whose turn it is shows in the instruction spot.
       }}
     >
-      <div
-        className={`db-player-label ${playerClass}`}
-        style={undefined}
-      >
-        {label}{isReserve ? ' (Reserve)' : ''}
-      </div>
+      {!hideLabel && (
+        <div className={`db-player-label ${playerClass}`}>
+          {label}{isReserve ? ' (Reserve)' : ''}
+        </div>
+      )}
       {isReserve ? (
         <div className="db-reserve-column">
           {(tiles || []).slice(0,2).map((t, i) => {
@@ -736,7 +735,7 @@ import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackS
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null }){
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
   // Playback: play mode (full / smart manual, auto) and speed from the settings.
@@ -3244,8 +3243,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     const boards = mid.parentElement;
     const measure = () => {
       const sides = boards.querySelectorAll(':scope > .bp-portrait-side');
-      const reserve = sides[sides.length - 1] && sides[sides.length - 1].children[1];
-      const topReserve = sides.length > 1 && sides[0].children[1];
+      const lastChild = (el) => el && el.children[el.children.length - 1];
+      const reserve = lastChild(sides[sides.length - 1]);
+      const topReserve = sides.length > 1 && lastChild(sides[0]);
       if (!reserve) return;
       const r = reserve.getBoundingClientRect();
       const m = mid.getBoundingClientRect();
@@ -3316,16 +3316,22 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       onEffectHover: handleEffectHover, onEffectOut: handleEffectOut, onTileWheel: handleTileWheel,
       onShowCard: openHeroCard,
     };
+    // Names run up the left edge of each board (saves two rows of height);
+    // both boards are the same size so columns face each other directly.
     const renderSide = (side) => (
       <div className="bp-portrait-side">
-        <BoardGrid label={sides[side].label} tiles={sides[side].tiles} player={side} order={order} isEliminated={sides[side].eliminated} isActive={activeHighlightSide === side} {...common} />
-        <BoardGrid label="" tiles={sides[side].reserve} player={side} isReserve={true} isEliminated={sides[side].eliminated} isActive={activeHighlightSide === side} {...common} />
+        <div className={`bv-side-name db-player-label ${side === 'p2' ? 'db-player2' : 'db-player1'}`}>
+          <span className="bv-side-name-text">{sides[side].label}</span>
+        </div>
+        <BoardGrid label={sides[side].label} hideLabel tiles={sides[side].tiles} player={side} order={order} isEliminated={sides[side].eliminated} isActive={activeHighlightSide === side} {...common} />
+        <BoardGrid label="" hideLabel tiles={sides[side].reserve} player={side} isReserve={true} isEliminated={sides[side].eliminated} isActive={activeHighlightSide === side} {...common} />
       </div>
     );
     return (
       <div className="bp-portrait-boards">
         {renderSide(top)}
         <div className="bp-portrait-middle" ref={portraitMiddleRef}>
+          {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>

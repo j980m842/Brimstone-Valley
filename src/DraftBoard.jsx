@@ -543,7 +543,7 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null }) {
+export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null }) {
   // Use gameState from server, with defaults if not set
   const gameMode = gameState?.gameMode || 'classic';
   const p1Main = gameState?.p1Main || makeEmptyMain('player1');
@@ -831,7 +831,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       borderRadius: 'var(--tile-border-radius, 6px)',
       transition: 'background 0.3s ease'
     }}>
-      <div style={{ fontSize: 'var(--font-md, 0.9rem)', fontWeight: 700, color: 'var(--team-label)' }}>Reserve</div>
+      {!opts.hideLabel && <div style={{ fontSize: 'var(--font-md, 0.9rem)', fontWeight: 700, color: 'var(--team-label)' }}>Reserve</div>}
       {reserveTiles.map((tile, index) => {
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
@@ -956,19 +956,22 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       player1: { main: p1Main, reserve: p1Reserve, label: matchPlayers?.p1 || 'Player 1', color: bottomId === 'player1' ? '#8299a8' : '#ad7e72' },
       player2: { main: p2Main, reserve: p2Reserve, label: matchPlayers?.p2 || 'Player 2', color: bottomId === 'player2' ? '#8299a8' : '#ad7e72' },
     };
-    const renderPortraitSide = (playerId, tileSize) => {
+    // Both boards the same size, so each column sits straight across from
+    // the opposing one. Names run up the left edge to save height.
+    const renderPortraitSide = (playerId) => {
       const side = sides[playerId];
       const isPick = isPickFor(playerId);
       const mainCount = side.main.filter(t => t.hero).length;
       const reserveCount = side.reserve.filter(t => t.hero).length;
       return (
-        <div className="db-portrait-side" style={{ '--tile-size': tileSize }}>
-          <div className="db-portrait-label" style={{ color: side.color }}>
-            {side.label} <span className="db-portrait-count">{mainCount + reserveCount}/7</span>
-          </div>
+        <div className="db-portrait-side">
           <div className="db-portrait-row">
+            <div className={`bv-side-name db-player-label ${playerId === 'player2' ? 'db-player2' : 'db-player1'}`}>
+              <span className="bv-side-name-text">{side.label}</span>
+              <span className="bv-side-name-count">{mainCount + reserveCount}/7</span>
+            </div>
             {renderMainGrid(side.main, side.label, playerId, isPick, mainCount, { order, showEffects: false, hideLabel: true })}
-            {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { showEffects: false })}
+            {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { showEffects: false, hideLabel: true })}
           </div>
         </div>
       );
@@ -980,8 +983,13 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     return (
       <DndProvider backend={HTML5Backend}>
         <div className="draft-board-root draft-portrait">
-          {renderPortraitSide(topId, 'calc(80px * var(--ui-scale))')}
-          {renderPortraitSide(bottomId, 'calc(100px * var(--ui-scale))')}
+          {renderPortraitSide(topId)}
+          {onExitMatch ? (
+            <div className="db-portrait-middle">
+              <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button>
+            </div>
+          ) : null}
+          {renderPortraitSide(bottomId)}
 
           {!finished && renderInstructions()}
 

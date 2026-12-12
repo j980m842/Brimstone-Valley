@@ -92,7 +92,7 @@ function App() {
   const spellLabMode = params.has('spellLab');
   const testMode = params.has("testBattle");
 
-  usePhoneLayoutRoot();
+  const isPhoneLayout = usePhoneLayoutRoot();
   const [currentScreen, setCurrentScreen] = useState(() => ((launchParams.challenge || launchParams.match) ? 'duels' : 'start'));
   const [aiDifficulty, setAiDifficulty] = useState(null);
   const [socket, setSocket] = useState(null);
@@ -771,13 +771,14 @@ function App() {
             <div className="duel-note">Opening your duel…</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || currentSaveId || 'draft'} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || currentSaveId || 'draft'} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}
             socket={socket}
             key={asyncMatchId || currentSaveId || 'battle'}
             asyncDuel={!!asyncMatchId}
+            onExitMatch={isPhoneLayout && (asyncMatchId || (currentSaveId && !(gameState && gameState.winner))) ? leaveToOpenMatches : null}
             onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
             aiDifficulty={aiDifficulty}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
@@ -786,7 +787,7 @@ function App() {
             matchPlayers={matchPlayers}
           />
         )}
-        {currentScreen === 'draft' && (asyncMatchId || currentSaveId) && !(currentSaveId && gameState && gameState.winner) && (
+        {currentScreen === 'draft' && !isPhoneLayout && (asyncMatchId || currentSaveId) && !(currentSaveId && gameState && gameState.winner) && (
           <button className="duel-exit" onClick={leaveToOpenMatches} title="This match is saved and waits for you">‹ Matches</button>
         )}
         {duelToast && !(asyncMatchId && duelToast.matchId === asyncMatchId) && (
