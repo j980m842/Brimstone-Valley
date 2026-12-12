@@ -1627,7 +1627,6 @@ html.phone-portrait img { -webkit-user-drag: none; }
 @keyframes bvStepNudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(-6px); } 90% { transform: translateX(0); } }
 
 /* Expanded combat log event (manual playback) */
-.cl-x { padding: 2px 0 4px; }
 .cl-x-desc { color: #d8c9b4; font-style: italic; padding-left: 10px; }
 .cl-x-row { padding-left: 10px; }
 .cl-x-desc { font-size: 12.5px; line-height: 16px; padding-top: 2px; }
@@ -1656,3 +1655,26 @@ html.phone-portrait img { -webkit-user-drag: none; }
 }
 .hc-monster-note { font-size: 12px; color: #b9c9a8; margin-top: 2px; }
 .cl-aim { color: #d8c9b4; font-style: italic; }
+
+/* The action playing now: set apart from the history above it */
+.cl-x {
+  margin: 6px 0 2px;
+  padding: 5px 9px 6px 10px;
+  border-radius: 6px;
+  border-left: 3px solid #d9a441;
+  background: linear-gradient(90deg, rgba(217, 164, 65, 0.16), rgba(255, 255, 255, 0.04));
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  font-size: 15px;
+  line-height: 21px;
+  animation: clNowIn 260ms ease-out;
+}
+.cl-x .cl-line { color: #f4ead8; }
+@keyframes clNowIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+/* Earlier events step back while one is being shown */
+.cl-scroll:has(.cl-x) > .cl-line,
+.cl-scroll:has(.cl-x) > .cl-round,
+.cl-full-scroll:has(.cl-x) > .cl-line { opacity: 0.55; }
+.cl-full-scroll .cl-x { font-size: 17px; line-height: 24px; }

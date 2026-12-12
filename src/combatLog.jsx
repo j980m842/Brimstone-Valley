@@ -228,7 +228,7 @@ export function aimPhrase(target) {
 // The event just played, while stepping by hand: who cast what, why it
 // picked its targets (the spell's targeting rule), then the usual shorthand.
 function ExpandedEntry({ entry }) {
-  if (entry.kind !== 'cast') return <CombatLogLine entry={entry} />;
+  if (entry.kind !== 'cast') return <div className="cl-x"><CombatLogLine entry={entry} /></div>;
   const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length);
   return (
     <div className="cl-x">
