@@ -433,7 +433,10 @@ function HeroCompendiumOverlay({ heroes, onClose }) {
   );
 }
 
-export default function OptionsModal({ onClose }) {
+// inGame: opened from the battle menu. Hides settings that only matter on
+// the main menu and adds Forfeit when onForfeit is given.
+export default function OptionsModal({ onClose, inGame = false, onForfeit = null, forfeitLabel = 'Forfeit match' }) {
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
   const [musicType, setMusicType] = useState(musicManager.getMusicType());
   const [volume, setVolume] = useState(musicManager.getVolume());
   const [sfxVolume, setSfxVolume] = useState(sfxManager.getVolume());
@@ -691,7 +694,7 @@ export default function OptionsModal({ onClose }) {
         </div>
 
         {/* UI Scale */}
-        <div style={sectionStyle}>
+        <div style={inGame ? { display: 'none' } : sectionStyle}>
           <label style={labelStyle}>🖥️ UI Scale</label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {UI_SCALE_OPTIONS.map(option => (
@@ -755,7 +758,7 @@ export default function OptionsModal({ onClose }) {
             {playMode === 'full' && 'Swipe left (or tap the prompt) to advance every event, including round-start effects and energy.'}
             {playMode === 'smart' && 'Round-start effects and energy play by themselves; then swipe left (or tap the prompt) for each action.'}
             {playMode === 'auto' && 'The round plays straight through.'}
-            {' '}Online matches always play automatically for now.
+            {' '}Live online matches always play automatically.
           </div>
           <div style={{ ...sliderContainerStyle, marginTop: '14px' }}>
             <span style={speakerIconStyle}>⏱</span>
@@ -786,6 +789,21 @@ export default function OptionsModal({ onClose }) {
             Show or hide the status-impact combat log under the hero readout.
           </div>
         </div>
+
+        {inGame && onForfeit ? (
+          <div style={sectionStyle}>
+            <label style={labelStyle}>🏳️ Forfeit</label>
+            {confirmForfeit ? (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ color: '#f3c8a8', fontSize: '0.9rem', flexBasis: '100%', marginBottom: '4px' }}>Give up this match? Your opponent wins.</span>
+                <button className="bv-forfeit-btn" onClick={() => { setConfirmForfeit(false); onForfeit(); }}>Yes, forfeit</button>
+                <button style={toggleButtonStyle(false)} onClick={() => setConfirmForfeit(false)}>Keep playing</button>
+              </div>
+            ) : (
+              <button className="bv-forfeit-btn" onClick={() => setConfirmForfeit(true)}>{forfeitLabel}</button>
+            )}
+          </div>
+        ) : null}
 
         {/* Close Button */}
         <button

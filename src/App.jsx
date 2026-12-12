@@ -364,6 +364,28 @@ function App() {
     setCurrentScreen('openMatches');
   };
 
+  // Give up the match being played: a duel is resigned on the server, a game
+  // vs the computer is deleted, a live match is left (the server tells the
+  // other player).
+  const forfeitMatch = async () => {
+    if (asyncMatchId) {
+      try {
+        await asyncApi.resignMatch(asyncMatchId);
+      } catch (e) {
+        window.alert(`Couldn't forfeit: ${e.message || e}`);
+        return;
+      }
+      leaveToOpenMatches();
+      return;
+    }
+    const saveId = currentSaveId;
+    handleBackToMenu();
+    if (saveId) {
+      clearSinglePlayerSave(saveId);
+      setLocalSaves(listSinglePlayerSaves());
+    }
+  };
+
   // The server says a duel changed (opponent moved, accepted, ...).
   const handleAsyncUpdateRef = useRef(null);
   handleAsyncUpdateRef.current = (payload) => {
@@ -781,6 +803,7 @@ function App() {
             logKey={asyncMatchId ? `duel:${asyncMatchId}` : (currentSaveId ? `sp:${currentSaveId}` : null)}
             onExitMatch={isPhoneLayout && (asyncMatchId || (currentSaveId && !(gameState && gameState.winner))) ? leaveToOpenMatches : null}
             onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
+            onForfeit={gameState && gameState.winner ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}

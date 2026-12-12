@@ -1,5 +1,34 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { isPhonePortraitViewport } from './phoneLayout.js';
+
+// The "Your move" bar: hold it to skip this move.
+const SKIP_HOLD_MS = 600;
+function MoveSkipHold({ onSkip, children }) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef(null);
+  const cancel = () => { clearTimeout(timer.current); timer.current = null; setHolding(false); };
+  const start = (e) => {
+    if (e.button != null && e.button !== 0) return;
+    cancel();
+    setHolding(true);
+    timer.current = setTimeout(() => { timer.current = null; setHolding(false); onSkip(); }, SKIP_HOLD_MS);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <div
+      className={`bv-instruction-area mv-phone-bar mv-skip-hold${holding ? ' mv-holding' : ''}`}
+      onPointerDown={start}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onContextMenu={(e) => e.preventDefault()}
+      role="button"
+      aria-label="Hold to skip this move"
+    >
+      {children}
+    </div>
+  );
+}
 
 // movement.jsx
 // Exports a hook `useMovement` that encapsulates the movement phase logic,
@@ -301,6 +330,19 @@ export function useMovement({
     const moverLabel = (playerNames && playerNames[moverCode]) || (moverCode === 'p1' ? 'Player 1' : (moverCode === 'p2' ? 'Player 2' : 'Player 3'));
     if (true) { // same plain instruction text on phone and desktop
       const mine = aiDifficulty ? moverCode === 'p1' : (!localSide || moverCode === localSide);
+      if (mine && onServerMove) {
+        // Skipping is a move onto the same tile.
+        const board = moverCode === 'p1' ? p1Board : (moverCode === 'p2' ? p2Board : p3Board);
+        const tileId = (board && board[0] && board[0].id) || `${moverCode}:0`;
+        return (
+          <MoveSkipHold onSkip={() => onServerMove(tileId, tileId)}>
+            <div className="bv-instruction">Your move</div>
+            <div className="bv-instruction-sub">
+              {isPhonePortraitViewport() ? 'Tap a hero, then a tile' : 'Drag a hero onto a tile'}<br />Hold here to skip · {movementPhase.index + 1} of {movementPhase.sequence.length}
+            </div>
+          </MoveSkipHold>
+        );
+      }
       return (
         <div className="bv-instruction-area mv-phone-bar">
           <div className="bv-instruction">{mine ? 'Your move' : `${moverLabel} is moving…`}</div>
@@ -323,7 +365,7 @@ export function useMovement({
         </div>
       </div>
     );
-  }, [movementPhase, aiDifficulty, localSide, playerNames, waitingNote]);
+  }, [movementPhase, aiDifficulty, localSide, playerNames, waitingNote, onServerMove, p1Board, p2Board, p3Board]);
 
   return {
     movementPhase,

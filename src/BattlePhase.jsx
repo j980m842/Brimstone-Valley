@@ -731,11 +731,13 @@ import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
+import OptionsModal from './OptionsModal.jsx';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null }){
+  const [menuOpen, setMenuOpen] = useState(false);
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
   // Playback: play mode (full / smart manual, auto) and speed from the settings.
@@ -3573,6 +3575,17 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         </div>
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
 
+      <div className="bp-menu-anchor">
+        <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu">☰ Menu</button>
+      </div>
+      {menuOpen && (
+        <OptionsModal
+          inGame
+          onClose={() => { setMenuOpen(false); try { const v = localStorage.getItem('showBattleCombatLog'); setShowCombatLog(v == null ? true : v === 'true'); } catch (e) { /* ignore */ } }}
+          onForfeit={onForfeit && !gameOver ? () => { setMenuOpen(false); onForfeit(); } : null}
+          forfeitLabel={asyncDuel ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')}
+        />
+      )}
       {(usePortrait || showCombatLog) && (
         <div
           className={usePortrait ? 'bp-portrait-log' : 'bp-portrait-log bp-desktop-log'}
