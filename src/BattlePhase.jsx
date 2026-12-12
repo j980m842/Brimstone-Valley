@@ -583,10 +583,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
             />
           ) : null}
 
-          {/* Monster badge: green 'M' in bottom-right when hero.monster === true */}
-          {tile.hero && tile.hero.monster ? (
-            <div style={{ position: 'absolute', right: 6, bottom: 6, width: 28, height: 28, borderRadius: 4, background: '#2ecc40', color: '#ffffff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.4)' }}>M</div>
-          ) : null}
+          {/* Monster type is shown only on the expanded hero card. */}
 
           <div className="db-tile-name" style={{ zIndex: 2 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

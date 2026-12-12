@@ -154,7 +154,11 @@ export function HeroCardOverlay({ tile, onClose }) {
       <div className="hc-card" style={image ? { backgroundImage: `url("${image}")` } : undefined}>
         <div className="hc-shade" />
         <div className="hc-content">
-          <div className="hc-name">{hero.name}</div>
+          <div className="hc-name">
+            {hero.name}
+            {hero.monster ? <span className="hc-monster" title="Monster: not limited to 15 Health">Monster</span> : null}
+          </div>
+          {hero.monster ? <div className="hc-monster-note">Monster: can grow past the 15 Health cap other heroes have.</div> : null}
           <div className="hc-stats">
             <Stat label="Health" value={hp} color={STAT_COLORS.health} />
             <Stat label="Armor" value={armor} color={STAT_COLORS.armor} />
