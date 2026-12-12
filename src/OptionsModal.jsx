@@ -492,21 +492,23 @@ export default function OptionsModal({ onClose }) {
   };
 
   const modalStyle = {
-    background: 'linear-gradient(135deg, #2d1b3d 0%, #1e1e2e 100%)',
-    borderRadius: '16px',
+    background: 'linear-gradient(180deg, #2a1e14 0%, #150f0a 100%)',
+    borderRadius: '10px',
     padding: 'clamp(16px, 5vw, 30px)',
     boxSizing: 'border-box',
     width: 'min(500px, calc(100vw - 20px))',
     maxHeight: 'calc(100dvh - 20px)',
     overflowY: 'auto',
     boxShadow: '0 10px 40px rgba(0, 0, 0, 0.5)',
-    border: '2px solid rgba(102, 126, 234, 0.3)',
+    border: '2px solid rgba(200, 164, 90, 0.45)',
   };
 
   const titleStyle = {
     fontSize: '2rem',
-    fontWeight: '800',
-    color: '#fff',
+    fontWeight: '700',
+    fontFamily: "'Cinzel', 'Trajan Pro', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif",
+    letterSpacing: '0.08em',
+    color: '#f0d898',
     marginBottom: '25px',
     textAlign: 'center',
     textShadow: '0 2px 4px rgba(0,0,0,0.3)',
@@ -519,7 +521,7 @@ export default function OptionsModal({ onClose }) {
   const labelStyle = {
     fontSize: '1.1rem',
     fontWeight: '600',
-    color: '#fff',
+    color: '#ead9b8',
     marginBottom: '12px',
     display: 'block',
   };
@@ -539,10 +541,10 @@ export default function OptionsModal({ onClose }) {
     cursor: 'pointer',
     transition: 'all 0.2s ease',
     background: isActive
-      ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+      ? 'linear-gradient(180deg, #9a4a22 0%, #5e2410 100%)'
       : 'rgba(255, 255, 255, 0.1)',
-    color: isActive ? '#fff' : '#aaa',
-    boxShadow: isActive ? '0 4px 15px rgba(102, 126, 234, 0.4)' : 'none',
+    color: isActive ? '#fbe9c4' : '#b8a88e',
+    boxShadow: isActive ? '0 4px 15px rgba(217, 140, 60, 0.35)' : 'none',
   });
 
   const sliderContainerStyle = {
@@ -556,7 +558,7 @@ export default function OptionsModal({ onClose }) {
     height: '8px',
     WebkitAppearance: 'none',
     appearance: 'none',
-    background: `linear-gradient(to right, #667eea 0%, #667eea ${value * 100}%, rgba(255,255,255,0.2) ${value * 100}%, rgba(255,255,255,0.2) 100%)`,
+    background: `linear-gradient(to right, #c8a45a 0%, #c8a45a ${value * 100}%, rgba(255,255,255,0.2) ${value * 100}%, rgba(255,255,255,0.2) 100%)`,
     borderRadius: '4px',
     outline: 'none',
     cursor: 'pointer',
@@ -578,11 +580,11 @@ export default function OptionsModal({ onClose }) {
     border: 'none',
     borderRadius: '10px',
     cursor: 'pointer',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: 'linear-gradient(180deg, #9a4a22 0%, #5e2410 100%)',
     color: '#fff',
     marginTop: '10px',
     transition: 'all 0.2s ease',
-    boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)',
+    boxShadow: '0 4px 15px rgba(200, 164, 90, 0.45)',
   };
 
   const speakerIconStyle = {
@@ -596,9 +598,9 @@ export default function OptionsModal({ onClose }) {
     fontWeight: '700',
     borderRadius: '10px',
     cursor: 'pointer',
-    border: '1px solid rgba(255,255,255,0.15)',
-    background: 'rgba(255,255,255,0.08)',
-    color: '#fff',
+    border: '1px solid rgba(200, 164, 90, 0.35)',
+    background: 'rgba(60, 42, 26, 0.55)',
+    color: '#ead9b8',
   };
 
   return (
@@ -704,10 +706,10 @@ export default function OptionsModal({ onClose }) {
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                   background: uiScale === option.value
-                    ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                    ? 'linear-gradient(180deg, #9a4a22 0%, #5e2410 100%)'
                     : 'rgba(255, 255, 255, 0.1)',
                   color: uiScale === option.value ? '#fff' : '#aaa',
-                  boxShadow: uiScale === option.value ? '0 4px 15px rgba(102, 126, 234, 0.4)' : 'none',
+                  boxShadow: uiScale === option.value ? '0 4px 15px rgba(217, 140, 60, 0.35)' : 'none',
                   minWidth: '60px',
                 }}
                 onClick={() => handleScaleChange(option.value)}
@@ -791,11 +793,11 @@ export default function OptionsModal({ onClose }) {
           onClick={onClose}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'scale(1.02)';
-            e.currentTarget.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.5)';
+            e.currentTarget.style.boxShadow = '0 6px 20px rgba(217, 140, 60, 0.45)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.transform = 'scale(1)';
-            e.currentTarget.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+            e.currentTarget.style.boxShadow = '0 4px 15px rgba(200, 164, 90, 0.45)';
           }}
         >
           Close
@@ -812,7 +814,7 @@ export default function OptionsModal({ onClose }) {
           width: 20px;
           height: 20px;
           border-radius: 50%;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          background: linear-gradient(180deg, #9a4a22 0%, #5e2410 100%);
           cursor: pointer;
           box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
           border: 2px solid #fff;
@@ -821,7 +823,7 @@ export default function OptionsModal({ onClose }) {
           width: 20px;
           height: 20px;
           border-radius: 50%;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          background: linear-gradient(180deg, #9a4a22 0%, #5e2410 100%);
           cursor: pointer;
           box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
           border: 2px solid #fff;

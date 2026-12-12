@@ -176,11 +176,6 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
     justifyContent: 'center',
   };
 
-  const activeButtonStyle = {
-    ...buttonStyle,
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    color: '#fff',
-  };
 
   const disabledButtonStyle = {
     ...buttonStyle,
@@ -247,6 +242,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
 
   return (
     <div
+      className="bv-menu"
       style={{
         position: 'fixed',
         top: 0,
@@ -263,30 +259,22 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
         zIndex: 1000,
       }}
     >
-      <h1
-        style={{
-          fontSize: '3.5rem',
-          fontWeight: '900',
-          color: '#fff',
-          marginBottom: '30px',
-          textShadow: '0 4px 8px rgba(0,0,0,0.5)',
-          letterSpacing: '2px',
-        }}
-      >
-        BRIMSTONE VALLEY
+      <h1 className="bv-menu-title">
+        <span className="bv-menu-title-top">Brimstone</span>
+        <span className="bv-menu-title-bottom">Valley</span>
       </h1>
 
       {showOnlineMenu && (
-      <div style={{ width: '100%', maxWidth: 520, background: 'rgba(0,0,0,0.25)', padding: 16, borderRadius: 12, marginBottom: 10 }}>
+      <div className="bv-menu-panel" style={{ width: '100%', maxWidth: 520, marginBottom: 10 }}>
         <div style={{ fontWeight: 700, marginBottom: 8 }}>PlayFab Login</div>
         {/* Show logged-in user prominently */}
         {session && session.username && (
           <div style={{ 
             padding: '12px 16px', 
             marginBottom: 12, 
-            background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%)',
-            borderRadius: 8,
-            border: '1px solid rgba(102, 126, 234, 0.5)',
+            background: 'linear-gradient(180deg, rgba(200, 164, 90, 0.16) 0%, rgba(90, 60, 25, 0.18) 100%)',
+            borderRadius: 6,
+            border: '1px solid rgba(200, 164, 90, 0.45)',
             display: 'flex',
             alignItems: 'center',
             gap: 12
@@ -306,25 +294,25 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
                 placeholder="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(0,0,0,0.3)', color: '#fff' }}
+                className="bv-menu-input"
               />
               <input
                 type="password"
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(0,0,0,0.3)', color: '#fff' }}
+                className="bv-menu-input"
               />
               <input
                 placeholder="Username (required for new accounts)"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(0,0,0,0.3)', color: '#fff' }}
+                className="bv-menu-input"
               />
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
               <button
-                style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+                className="bv-menu-btn bv-menu-btn-small"
                 onClick={async () => {
                   try {
                     
@@ -349,7 +337,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
                 Log In
               </button>
               <button
-                style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+                className="bv-menu-btn bv-menu-btn-small"
                 onClick={async () => {
                   try {
                     
@@ -383,7 +371,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
         {session && (
           <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
             <button
-              style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+              className="bv-menu-btn bv-menu-btn-small"
               onClick={() => {
                 clearSession();
                 setSession(null);
@@ -408,109 +396,61 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
       {!showOnlineMenu && !showLocalMenu && (
         <>
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--ember"
             onClick={() => {
               musicManager.tryPlay();
               onSelectMode('singlePlayer');
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Single Player vs. Computer
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--jade"
             onClick={() => {
               musicManager.tryPlay();
               onSelectMode('story');
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Relic Hunt (Story)
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--arcane"
             onClick={() => {
               musicManager.tryPlay();
               onSelectMode('tower');
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Tower of Shattered Champions
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--bronze"
             onClick={() => {
               musicManager.tryPlay();
               setShowLocalMenu(true);
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Local Play
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--tide"
             onClick={() => {
               musicManager.tryPlay();
               setShowOnlineMenu(true);
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Multiplayer Online
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--iron"
             onClick={() => {
               // Try to start music on user interaction (helps with autoplay restrictions)
               musicManager.tryPlay();
               setShowOptions(true);
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Options
@@ -521,52 +461,28 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
       {showLocalMenu && (
         <>
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--bronze"
             onClick={() => {
               musicManager.tryPlay();
               onSelectMode('multiplayerLocal');
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Multiplayer Local
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--bronze"
             onClick={() => {
               musicManager.tryPlay();
               onSelectMode('ffa3Local');
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
             }}
           >
             Local 1v1v1 (3 Players)
           </button>
 
           <button
-            style={activeButtonStyle}
+            className="bv-menu-btn bv-menu-btn--iron"
             onClick={() => setShowLocalMenu(false)}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.4)';
-            }}
           >
             Back
           </button>
@@ -574,7 +490,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
       )}
 
       {showOnlineMenu && session && (
-      <div style={{ width: '100%', maxWidth: 520, background: 'rgba(0,0,0,0.2)', padding: 16, borderRadius: 12, marginTop: 10 }}>
+      <div className="bv-menu-panel" style={{ width: '100%', maxWidth: 520, marginTop: 10 }}>
         <div style={{ fontWeight: 700, marginBottom: 8 }}>Online Matchmaking</div>
         <div style={{ fontSize: 12, marginBottom: 6, color: '#fff', fontWeight: 600 }}>
           Server auth: {hasMatchingServerAuth ? 'OK' : (playFabUser ? 'Refreshing' : 'Pending')}
@@ -596,9 +512,9 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
             gap: 16, 
             marginBottom: 12, 
             padding: '10px 14px',
-            background: 'rgba(102, 126, 234, 0.2)',
-            borderRadius: 8,
-            border: '1px solid rgba(102, 126, 234, 0.3)'
+            background: 'rgba(20, 14, 9, 0.6)',
+            borderRadius: 6,
+            border: '1px solid rgba(200, 164, 90, 0.35)'
           }}>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 22, fontWeight: 700, color: '#4ade80' }}>{playerStats.Wins || 0}</div>
@@ -650,7 +566,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
-            style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+            className="bv-menu-btn bv-menu-btn-small"
             disabled={!session || !socket}
             onClick={() => {
               requestMatch({}, 'Searching for match...');
@@ -659,7 +575,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
             Find a 1v1 match
           </button>
           <button
-            style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+            className="bv-menu-btn bv-menu-btn-small"
             disabled={!session || !socket}
             onClick={() => {
               requestMatch({ gameMode: 'ffa3' }, 'Searching for 1v1v1 match...');
@@ -668,7 +584,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
             Find a 1v1v1 match
           </button>
           <button
-            style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+            className="bv-menu-btn bv-menu-btn-small"
             disabled={!session || !socket}
             onClick={() => {
               requestMatch({ gameMode: 'league4' }, 'Searching for 4-player league...');
@@ -677,14 +593,14 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
             Find 4P League match
           </button>
           <button
-            style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+            className="bv-menu-btn bv-menu-btn-small"
             disabled={!socket}
             onClick={() => socket.emit('cancelMatch')}
           >
             Cancel
           </button>
           <button
-            style={{ ...buttonStyle, height: 46, width: 'auto', fontSize: '0.9rem' }}
+            className="bv-menu-btn bv-menu-btn-small"
             disabled={!session || !socket}
             onClick={() => onSelectMode('bettingOnline')}
           >
@@ -697,26 +613,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
       {showOnlineMenu && (
         <button
           onClick={() => setShowOnlineMenu(false)}
-          style={{
-            marginTop: '20px',
-            padding: '12px 30px',
-            fontSize: '1rem',
-            fontWeight: '600',
-            border: '2px solid #fff',
-            borderRadius: '8px',
-            background: 'transparent',
-            color: '#fff',
-            cursor: 'pointer',
-            transition: 'all 0.3s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = '#fff';
-            e.currentTarget.style.color = '#1e1e2e';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = '#fff';
-          }}
+          className="bv-menu-back"
         >
           ← Back to Main Menu
         </button>
