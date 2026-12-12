@@ -728,24 +728,25 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
-import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext } from './combatLog.jsx';
+import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, loadSavedCombatLog, saveCombatLog } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null }){
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
   // Playback: play mode (full / smart manual, auto) and speed from the settings.
-  // Manual stepping needs this client to pace the steps, so online matches
-  // against another person always play automatically for now.
+  // Manual stepping needs this client to pace the steps, so live online
+  // matches against another person always play automatically. Duels replay
+  // each round separately for each player, so they can step by hand.
   const [playMode, setPlayModeState] = useState(getPlayMode);
   const playModeRef = useRef(playMode);
   const playSpeedRef = useRef(getPlaySpeed());
   PLAY_SPEED_NOW = playSpeedRef.current;
-  const manualAllowed = !localSide || !!aiDifficulty;
+  const manualAllowed = !localSide || !!aiDifficulty || !!asyncDuel;
   const manualAllowedRef = useRef(manualAllowed);
   manualAllowedRef.current = manualAllowed;
   const swipeResolveRef = useRef(null);
@@ -844,7 +845,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const lastAnimMsRef = useRef(1200);
   const animationEndTimeRef = useRef(0);
   const [log, setLog] = useState([]);
-  const [combatLog, setCombatLog] = useState([]);
+  const [combatLog, setCombatLog] = useState(() => loadSavedCombatLog(logKey));
+  // Saved with the match so leaving and coming back keeps it.
+  useEffect(() => {
+    if (!logKey) return undefined;
+    const t = setTimeout(() => saveCombatLog(logKey, combatLog), 250);
+    return () => clearTimeout(t);
+  }, [logKey, combatLog]);
   const [showCombatLog, setShowCombatLog] = useState(() => {
     const saved = localStorage.getItem('showBattleCombatLog');
     return saved == null ? true : saved === 'true';

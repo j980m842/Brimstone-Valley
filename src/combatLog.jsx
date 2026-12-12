@@ -55,6 +55,30 @@ function updateCastTarget(entries, castIdx, who, change) {
 }
 
 // event: a step already resolved to names, see toCombatEvent in BattlePhase.
+// The log of a duel or a game vs the computer is kept on this device, so it
+// is still there after leaving the match and coming back. The 12 most
+// recently played matches keep theirs.
+const SAVED_LOGS_KEY = 'bv_combat_logs_v1';
+const SAVED_LOGS_MAX = 12;
+const readSavedLogs = () => {
+  try { return JSON.parse(localStorage.getItem(SAVED_LOGS_KEY)) || {}; } catch (e) { return {}; }
+};
+export function loadSavedCombatLog(key) {
+  if (!key) return [];
+  const entry = readSavedLogs()[key];
+  return entry && Array.isArray(entry.entries) ? entry.entries : [];
+}
+export function saveCombatLog(key, entries) {
+  if (!key) return;
+  try {
+    const all = readSavedLogs();
+    all[key] = { at: Date.now(), entries };
+    const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
+    keys.slice(SAVED_LOGS_MAX).forEach((k) => { delete all[k]; });
+    localStorage.setItem(SAVED_LOGS_KEY, JSON.stringify(all));
+  } catch (e) { /* storage full: the log just isn't kept */ }
+}
+
 export function reduceCombatLog(entries, event) {
   if (!event) return entries;
   // Counters and reactions hang under the cast that caused them.
@@ -71,9 +95,14 @@ export function reduceCombatLog(entries, event) {
   }
   const last = entries[entries.length - 1];
   switch (event.type) {
-    case 'round':
+    case 'round': {
       if (last && last.kind === 'round' && last.round === event.round) return entries;
+      // The same round playing again (left partway through watching it and
+      // came back): its earlier lines are replaced, not repeated.
+      const again = entries.findIndex(e => e.kind === 'round' && e.round === event.round);
+      if (again >= 0) entries = entries.slice(0, again);
       return push(entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e)), { kind: 'round', round: event.round });
+    }
 
     case 'cast': {
       const closed = entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e));

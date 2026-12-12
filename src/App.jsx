@@ -778,6 +778,7 @@ function App() {
             socket={socket}
             key={asyncMatchId || currentSaveId || 'battle'}
             asyncDuel={!!asyncMatchId}
+            logKey={asyncMatchId ? `duel:${asyncMatchId}` : (currentSaveId ? `sp:${currentSaveId}` : null)}
             onExitMatch={isPhoneLayout && (asyncMatchId || (currentSaveId && !(gameState && gameState.winner))) ? leaveToOpenMatches : null}
             onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
             aiDifficulty={aiDifficulty}
