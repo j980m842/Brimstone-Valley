@@ -3,7 +3,7 @@ import { stripBackgroundFromImageData, BG_TRANSPARENCY_TOLERANCE } from './utils
 import getAssetPath from '../utils/assetPath';
 
 // Slash animation: sprite-sheet driven, small melee swipe animation.
-export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, duration = 400, onDone, size = 64, sprite = '/images/spells/Slash_2x2_4frames.png', frames = 4, cols: propCols = 2, rows: propRows = 2, mirror, flipY = false, rotateDeg = 0, aimDeg = null }) {
+export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, duration = 400, onDone, size = 64, sprite = '/images/spells/Slash_2x2_4frames.png', frames = 4, cols: propCols = 2, rows: propRows = 2, mirror, flipY = false, rotateDeg = 0, aimDeg = null, upright = false }) {
   const resolvedSprite = getAssetPath(sprite);
   const [currentPos, setCurrentPos] = useState(from);
   const [visible, setVisible] = useState(true);
@@ -136,7 +136,8 @@ export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, dura
     ? aimDeg
     : (Math.hypot(dx, dy) > 2 ? Math.atan2(dy, dx) * 180 / Math.PI : null);
   const aimFlip = aim != null && Math.cos(aim * Math.PI / 180) < -0.01;
-  const turn = aim == null ? Number(rotateDeg || 0) : (aimFlip ? aim - 180 : aim);
+  // Upright art (figures, creatures, standing objects) is never turned, only mirrored.
+  const turn = (aim == null || upright) ? Number(rotateDeg || 0) : (aimFlip ? aim - 180 : aim);
   // horizontal flip decision: prefer explicit `mirror` prop, otherwise infer from direction
   const flipX = (typeof mirror !== 'undefined') ? Boolean(mirror) : (aim != null ? aimFlip : (dx < 0));
   const useFlipY = Boolean(flipY);

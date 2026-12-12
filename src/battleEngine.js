@@ -266,6 +266,11 @@ function applyHealthDelta(tile, delta) {
   maybeTriggerCrumblePassive(tile, cur, tile.currentHealth, null);
 }
 
+// Shackle: "Prevents the affected Hero from being moved between Rounds or by any spells."
+function isMovementLocked(tile) {
+  return !!(tile && Array.isArray(tile.effects) && tile.effects.some(e => e && e.preventMovement));
+}
+
 function clampEnergy(tile) {
   if (!tile) return;
   tile.currentEnergy = Math.max(0, Number(tile.currentEnergy || 0));
@@ -1061,7 +1066,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             : ((rx.ownerBoardName || '').startsWith('p2') ? 'p2' : 'p3');
           const ownerArr = ownerSide === 'p1' ? cP1 : (ownerSide === 'p2' ? cP2 : cP3);
           (ownerArr || []).forEach((allyTile, ai) => {
-            if (!allyTile) return;
+            if (!allyTile || !allyTile.hero || allyTile._dead) return;
             if (ai === rx.ownerIndex) return;
             try {
               if (typeof onStep === 'function') {
@@ -1137,7 +1142,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             : ((rx.ownerBoardName || '').startsWith('p2') ? 'p2' : 'p3');
           const ownerArr = ownerSide === 'p1' ? cP1 : (ownerSide === 'p2' ? cP2 : cP3);
           (ownerArr || []).forEach((allyTile, ai) => {
-            if (!allyTile) return;
+            if (!allyTile || !allyTile.hero || allyTile._dead) return;
             if (ai === rx.ownerIndex) return;
             applyHealthDelta(allyTile, Number(rx.value || 0));
             addLog && addLog(`  > ${rx.effectName} applied heal ${rx.value} to ${(ownerSide === 'p1' ? 'p1Board' : (ownerSide === 'p2' ? 'p2Board' : 'p3Board'))}[${ai}]`);
@@ -1639,7 +1644,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
                 const healVal = Number(od.value || 0);
                 const targetArr = boardForSide(ownerSide);
                 (targetArr || []).forEach((allyTile, ai) => {
-                  if (!allyTile) return;
+                  if (!allyTile || !allyTile.hero || allyTile._dead) return;
                   if (ai === ownerIdx) return;
                   pendingOnDeathApplies.push({ type: 'heal', value: healVal, boardName: ownerBoard.name, index: ai, effectName: effect.name });
                   pendingOnDeathVisuals.push({ type: 'pre', target: { boardName: ownerBoard.name, index: ai }, effectName: effect.name, amount: healVal, ownerBoardName: ownerBoard.name, ownerIndex: ownerIdx });
@@ -1654,7 +1659,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
                   const targetArr = boardForSide(side);
                   const targetBoardName = side === 'p1' ? 'p1Board' : (side === 'p2' ? 'p2Board' : 'p3Board');
                   (targetArr || []).forEach((enemyTile, ei) => {
-                    if (!enemyTile || enemyTile._dead) return;
+                    if (!enemyTile || !enemyTile.hero || enemyTile._dead) return;
                     try { recomputeModifiers(enemyTile); } catch (e) {}
                     const speedVal = Number(enemyTile.currentSpeed != null ? enemyTile.currentSpeed : (enemyTile.hero && enemyTile.hero.speed) || 0);
                     if (speedVal <= Number(od.maxSpeed || 0)) {
@@ -3924,7 +3929,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       // Optional post-processing: swap caster with first living reserve hero (top to bottom)
       try {
         const swapSpec = (per && per.post && per.post.swapWithReserve) || (runtimePayload && runtimePayload.post && runtimePayload.post.swapWithReserve);
-        if (!swapWithReserveApplied && swapSpec && src && src.tile && src.tile.hero && tref && tref.boardName === src.boardName && Number(tref.index) === Number(src.index)) {
+        if (!swapWithReserveApplied && swapSpec && src && src.tile && src.tile.hero && !isMovementLocked(src.tile) && tref && tref.boardName === src.boardName && Number(tref.index) === Number(src.index)) {
           const sideKey = String(src.boardName || '').startsWith('p1') ? 'p1' : (String(src.boardName || '').startsWith('p2') ? 'p2' : 'p3');
           const mainBoard = sideKey === 'p1' ? cP1 : (sideKey === 'p2' ? cP2 : cP3);
           const reserveBoard = sideKey === 'p1' ? cR1 : (sideKey === 'p2' ? cR2 : cR3);
@@ -4139,7 +4144,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               // Now move the original hero
               const fromSlot = boardArr[fromIdx];
               const finalToSlot = boardArr[toIdx];
-              if (fromSlot && fromSlot.hero && (!finalToSlot || !finalToSlot.hero || finalToSlot._dead)) {
+              if (fromSlot && fromSlot.hero && !isMovementLocked(fromSlot) && (!finalToSlot || !finalToSlot.hero || finalToSlot._dead)) {
                 // Ensure destination slot exists (defensive - boards should always have 9 slot objects)
                 if (!boardArr[toIdx]) {
                   console.error('[moveRowBack] Destination slot is null - cannot move hero', { boardName, toIdx, boardArrLength: boardArr?.length });
@@ -4284,7 +4289,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const boardKey = boardName === 'p1' ? 'p1Board' : (boardName === 'p2' ? 'p2Board' : 'p3Board');
           const fromIdx = Number(tref.index);
           const fromSlot = boardArr[fromIdx];
-          if (fromSlot && fromSlot.hero && !fromSlot._dead) {
+          if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
             const col = indexToColumn(fromIdx, boardName);
             const indices = columnIndicesForBoard(col, boardName); // front->middle->back
             let toIdx = fromIdx;
@@ -4417,7 +4422,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const fromIdx = Number(tref.index);
           const fromSlot = boardArr[fromIdx];
 
-          if (fromSlot && fromSlot.hero && !fromSlot._dead) {
+          if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
             const casterIndex = Number(src.index);
             const casterX = indexToVisualGlobalX(casterIndex, casterBoardName);
             const casterY = indexToVisualRow(casterIndex);
@@ -4555,7 +4560,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const boardKey = boardName === 'p1' ? 'p1Board' : (boardName === 'p2' ? 'p2Board' : 'p3Board');
           const fromIdx = Number(tref.index);
           const fromSlot = boardArr[fromIdx];
-          if (fromSlot && fromSlot.hero && !fromSlot._dead) {
+          if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
             const reverseOrder = boardName === 'p2'
               ? [2, 5, 8, 1, 4, 7, 0, 3, 6]
               : (boardName === 'p3' ? [8, 7, 6, 5, 4, 3, 2, 1, 0] : [6, 3, 0, 7, 4, 1, 8, 5, 2]);
@@ -4690,7 +4695,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           if (redirectedSingleTarget) {
             const fromIdx = Number(tref.index);
             const fromSlot = boardArr[fromIdx];
-            if (fromSlot && fromSlot.hero && !fromSlot._dead) {
+            if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
               const col = indexToColumn(fromIdx, boardName);
               const indices = columnIndicesForBoard(col, boardName);
               let toIdx = fromIdx;
@@ -4744,10 +4749,12 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           } else {
             for (let col = 0; col < 3; col++) {
               const indices = columnIndicesForBoard(col, boardName); // front->middle->back
-              const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead);
+              const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && !isMovementLocked(boardArr[i]));
+              // Shackled heroes keep their tile; the others pack around them.
+              const movableTiles = indices.filter(i => !(boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && isMovementLocked(boardArr[i])));
               const n = heroIndices.length;
               if (n === 0) continue;
-              const dest = indices.slice(indices.length - n);
+              const dest = movableTiles.slice(movableTiles.length - n);
               const columnMoved = heroIndices.some((idx, pos) => idx !== dest[pos]);
               // capture entries
               const entries = heroIndices.map(i => {
@@ -4851,13 +4858,15 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
 
           for (let visualCol = 0; visualCol < 3; visualCol++) {
             const indices = [visualCol, visualCol + 3, visualCol + 6]; // visual top -> bottom
-            const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead);
+            const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && !isMovementLocked(boardArr[i]));
+            // Shackled heroes keep their tile; the others pack around them.
+            const movableTiles = indices.filter(i => !(boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && isMovementLocked(boardArr[i])));
             const n = heroIndices.length;
             if (n === 0) continue;
 
             const dest = direction > 0
-              ? indices.slice(indices.length - n)
-              : indices.slice(0, n);
+              ? movableTiles.slice(movableTiles.length - n)
+              : movableTiles.slice(0, n);
 
             const columnMoved = heroIndices.some((idx, pos) => idx !== dest[pos]);
 
@@ -5344,7 +5353,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 const healVal = Number(od.value || 0);
                 const targetArr = ownerIsP1 ? cP1 : cP2;
                 (targetArr || []).forEach((allyTile, ai) => {
-                  if (!allyTile) return;
+                  if (!allyTile || !allyTile.hero || allyTile._dead) return;
                   if (ai === ownerIdx) return;
                   pendingOnDeathApplies.push({ type: 'heal', value: Number(healVal || 0), boardName: ownerBoard.name, index: ai, effectName: effect.name });
                   pendingOnDeathVisuals.push({ type: 'pre', target: { boardName: ownerBoard.name, index: ai }, effectName: effect.name, amount: healVal, ownerBoardName: ownerBoard.name, ownerIndex: ownerIdx });
@@ -5354,7 +5363,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 const targetArr = ownerIsP1 ? cP2 : cP1;
                 pendingOnDeathVisuals.push({ type: 'pre', target: { boardName: ownerBoard.name, index: ownerIdx }, effectName: effect.name, amount: Number(od.value || 0), ownerBoardName: ownerBoard.name, ownerIndex: ownerIdx });
                 (targetArr || []).forEach((enemyTile, ei) => {
-                  if (!enemyTile || enemyTile._dead) return;
+                  if (!enemyTile || !enemyTile.hero || enemyTile._dead) return;
                   try { recomputeModifiers(enemyTile); } catch (e) {}
                   const speedVal = Number(enemyTile.currentSpeed != null ? enemyTile.currentSpeed : (enemyTile.hero && enemyTile.hero.speed) || 0);
                   if (speedVal <= Number(od.maxSpeed || 0)) {
@@ -5784,7 +5793,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               : ((rx.ownerBoardName || '').startsWith('p2') ? 'p2' : 'p3');
             const ownerArr = ownerSide === 'p1' ? cP1 : (ownerSide === 'p2' ? cP2 : cP3);
             (ownerArr || []).forEach((allyTile, ai) => {
-              if (!allyTile) return;
+              if (!allyTile || !allyTile.hero || allyTile._dead) return;
               if (ai === rx.ownerIndex) return;
               try {
                 if (typeof onStep === 'function') {
@@ -5861,7 +5870,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               : ((rx.ownerBoardName || '').startsWith('p2') ? 'p2' : 'p3');
             const ownerArr = ownerSide === 'p1' ? cP1 : (ownerSide === 'p2' ? cP2 : cP3);
             (ownerArr || []).forEach((allyTile, ai) => {
-              if (!allyTile) return;
+              if (!allyTile || !allyTile.hero || allyTile._dead) return;
               if (ai === rx.ownerIndex) return;
               applyHealthDelta(allyTile, Number(rx.value || 0));
               addLog && addLog(`  > ${rx.effectName} applied heal ${rx.value} to ${(ownerSide === 'p1' ? 'p1Board' : (ownerSide === 'p2' ? 'p2Board' : 'p3Board'))}[${ai}]`);
@@ -5999,7 +6008,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   const healVal = Number(od.value || 0);
                   const targetArr = boardForSide(ownerSide);
                   (targetArr || []).forEach((allyTile, ai) => {
-                    if (!allyTile) return;
+                    if (!allyTile || !allyTile.hero || allyTile._dead) return;
                     if (ai === ownerIdx) return;
                     pendingOnDeathApplies.push({ type: 'heal', value: Number(healVal || 0), boardName: ownerBoard.name, index: ai, effectName: effect.name });
                     pendingOnDeathVisuals.push({ type: 'pre', target: { boardName: ownerBoard.name, index: ai }, effectName: effect.name, amount: healVal, ownerBoardName: ownerBoard.name, ownerIndex: ownerIdx });
@@ -6014,7 +6023,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                     const targetArr = boardForSide(side);
                     const targetBoardName = side === 'p1' ? 'p1Board' : (side === 'p2' ? 'p2Board' : 'p3Board');
                     (targetArr || []).forEach((enemyTile, ei) => {
-                      if (!enemyTile || enemyTile._dead) return;
+                      if (!enemyTile || !enemyTile.hero || enemyTile._dead) return;
                       try { recomputeModifiers(enemyTile); } catch (e) {}
                       const speedVal = Number(enemyTile.currentSpeed != null ? enemyTile.currentSpeed : (enemyTile.hero && enemyTile.hero.speed) || 0);
                       if (speedVal <= Number(od.maxSpeed || 0)) {
