@@ -560,6 +560,20 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const p3Reserve = gameState?.p3Reserve || makeReserve('player3');
   const availableHeroes = (gameState?.availableHeroes || sampleHeroes(HEROES, gameMode === 'ffa3' ? 26 : 30)).filter(isDraftableHero);
   const bans = gameState?.bans || [];
+  // A new ban is announced for a few seconds in the instruction spot.
+  const [banNotice, setBanNotice] = useState(null);
+  const seenBansRef = useRef(bans.length);
+  useEffect(() => {
+    if (bans.length > seenBansRef.current) {
+      const hero = bans[bans.length - 1];
+      setBanNotice(`${hero?.name || 'A hero'} was banned`);
+      const t = setTimeout(() => setBanNotice(null), 3000);
+      seenBansRef.current = bans.length;
+      return () => clearTimeout(t);
+    }
+    seenBansRef.current = bans.length;
+    return undefined;
+  }, [bans.length]);
   const step = gameState?.step || 0;
   const inBattle = gameState?.inBattle || false;
   const localPlayerId = localSide === 'p1' ? 'player1' : (localSide === 'p2' ? 'player2' : (localSide === 'p3' ? 'player3' : (aiDifficulty ? 'player1' : null)));
@@ -925,6 +939,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             <div className="bv-instruction">Ban {selectedHero.name}?</div>
             <div className="bv-instruction-sub">Tap here to confirm</div>
           </button>
+        ) : banNotice ? (
+          <div className="bv-instruction-sub bv-instruction-notice">{banNotice}</div>
         ) : (
           <div className="bv-instruction-sub">Hold any hero to see its card</div>
         )}
@@ -964,28 +980,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       );
     };
 
-    const actor = currentAction ? sides[currentAction.player] : null;
-    const actorIsLocal = !!(currentAction && (!localPlayerId || currentAction.player === localPlayerId));
-    let status;
-    if (finished) status = 'Draft complete';
-    else if (!currentAction) status = 'Waiting…';
-    else if (actorIsLocal && localPlayerId) status = currentAction.type === 'ban' ? 'Your ban' : 'Your pick';
-    else if (actorIsLocal) status = `${actor?.label || currentAction.player}: ${currentAction.type}`;
-    else status = `${actor?.label || 'Opponent'} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
-
     // Five pool cards per row across the screen width.
     const poolScale = Math.max(0.6, Math.min(1.2, ((window.innerWidth - 40) / 5) / 78));
 
     return (
       <DndProvider backend={HTML5Backend}>
         <div className="draft-board-root draft-portrait">
-          <div className={`db-portrait-status ${actorIsLocal && !finished ? 'db-portrait-status-mine' : ''}`}>
-            <span>{status}</span>
-            {bans.length > 0 && (
-              <span className="db-portrait-bans">Banned: {bans.map(h => h.name).join(', ')}</span>
-            )}
-          </div>
-
           {renderPortraitSide(topId, 'calc(80px * var(--ui-scale))')}
           {renderPortraitSide(bottomId, 'calc(100px * var(--ui-scale))')}
 
