@@ -728,7 +728,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
-import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, loadSavedCombatLog, saveCombatLog } from './combatLog.jsx';
+import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 
@@ -847,11 +847,17 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [log, setLog] = useState([]);
   const [combatLog, setCombatLog] = useState(() => loadSavedCombatLog(logKey));
   // Saved with the match so leaving and coming back keeps it.
+  const combatLogNowRef = useRef(combatLog);
+  combatLogNowRef.current = combatLog;
+  const saveLogNow = useCallback(() => {
+    if (logKey) saveCombatLog(logKey, combatLogNowRef.current, [...combatSeenSeqRef.current]);
+  }, [logKey]);
   useEffect(() => {
     if (!logKey) return undefined;
-    const t = setTimeout(() => saveCombatLog(logKey, combatLog), 250);
+    const t = setTimeout(saveLogNow, 250);
     return () => clearTimeout(t);
-  }, [logKey, combatLog]);
+  }, [logKey, combatLog, saveLogNow]);
+  useEffect(() => () => saveLogNow(), [saveLogNow]);
   const [showCombatLog, setShowCombatLog] = useState(() => {
     const saved = localStorage.getItem('showBattleCombatLog');
     return saved == null ? true : saved === 'true';
@@ -920,8 +926,17 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   }, [resolveTileFromToken, formatTokenLabel]);
 
   // Steps are numbered from 1 in every round, so seen steps are tracked per round.
-  const combatSeenSeqRef = useRef(new Set());
-  const combatDeadRef = useRef(new Set());
+  const combatSeenSeqRef = useRef(null);
+  if (combatSeenSeqRef.current === null) combatSeenSeqRef.current = new Set(loadSavedCombatSeen(logKey));
+  // Heroes already dead when the screen opens were announced before (or
+  // fell in an earlier round), so coming back doesn't list them again.
+  const combatDeadRef = useRef(null);
+  if (combatDeadRef.current === null) {
+    combatDeadRef.current = new Set();
+    ['p1', 'p2', 'p3'].forEach(side => (gameState?.[`${side}Main`] || []).forEach(tile => {
+      if (tile && tile.hero && tile._dead) combatDeadRef.current.add(`${side}:${tile.hero.id || tile.hero.name}`);
+    }));
+  }
   const combatRoundRef = useRef(1);
   const logCombat = useCallback((event) => {
     if (event) setCombatLog(prev => reduceCombatLog(prev, event));

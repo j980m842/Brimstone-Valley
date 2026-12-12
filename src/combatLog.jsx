@@ -68,11 +68,18 @@ export function loadSavedCombatLog(key) {
   const entry = readSavedLogs()[key];
   return entry && Array.isArray(entry.entries) ? entry.entries : [];
 }
-export function saveCombatLog(key, entries) {
+// Step numbers of the current round already logged, so a step shown again
+// after coming back isn't logged twice.
+export function loadSavedCombatSeen(key) {
+  if (!key) return [];
+  const entry = readSavedLogs()[key];
+  return entry && Array.isArray(entry.seen) ? entry.seen : [];
+}
+export function saveCombatLog(key, entries, seen = []) {
   if (!key) return;
   try {
     const all = readSavedLogs();
-    all[key] = { at: Date.now(), entries };
+    all[key] = { at: Date.now(), entries, seen };
     const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
     keys.slice(SAVED_LOGS_MAX).forEach((k) => { delete all[k]; });
     localStorage.setItem(SAVED_LOGS_KEY, JSON.stringify(all));

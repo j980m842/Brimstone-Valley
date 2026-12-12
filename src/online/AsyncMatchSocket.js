@@ -5,6 +5,8 @@
 // the server over HTTP, and a round the server has already fought is played
 // back from its stored steps whenever this player hasn't watched it yet.
 import * as api from './asyncApi.js';
+import { createStepDecoder } from '../../shared/statePatch.js';
+import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
 
 const FIRST_ROUND_START_MS = 2600; // after the coin-flip sign settles
 const ROUND_START_MS = 900;
@@ -13,6 +15,8 @@ const DRAFT_DONE_PAUSE_MS = 2200;
 export default class AsyncMatchSocket {
   constructor(matchId, { onView = null, onError = null } = {}) {
     this.matchId = matchId;
+    this.progressKey = `duel:${matchId}`;
+    this.resumeIndex = 0;
     this.onView = onView;
     this.onError = onError;
     this.listeners = new Map();
@@ -95,12 +99,20 @@ export default class AsyncMatchSocket {
     this._showState(view.state);
   }
 
-  _queueRound(round, prevView) {
+  _queueRound(storedRound, prevView) {
+    // Rebuild every step's full board here, so playback can start at any step.
+    const decoder = createStepDecoder();
+    const round = { ...storedRound, steps: storedRound.steps.map((s) => decoder.decode(s).step) };
     this.pendingRound = round;
-    const fromDraft = round.number === 1 && (!this.shownState || this.shownState.phase === 'draft');
+    // Left partway through watching this round: carry on from that step.
+    const progress = loadRoundProgress(this.progressKey);
+    const resumeAt = progress && progress.round === round.number && progress.index > 0 && progress.index < round.steps.length
+      ? progress.index : 0;
+    this.resumeIndex = resumeAt;
+    const fromDraft = !resumeAt && round.number === 1 && (!this.shownState || this.shownState.phase === 'draft');
     const show = () => {
       if (this.closed) return;
-      this._showState(round.preState);
+      this._showState(stateAfterSteps(round.preState, round.steps, resumeAt));
       clearTimeout(this.startTimer);
       // The battle screen asks to start the round itself when it holds
       // priority; otherwise start it after a short pause.
@@ -121,7 +133,8 @@ export default class AsyncMatchSocket {
     const round = this.pendingRound;
     if (!round || this.playback || this.closed) return;
     this.pendingRound = null;
-    this.playback = { round, index: 0, awaitingAck: false };
+    this.playback = { round, index: this.resumeIndex || 0, awaitingAck: false };
+    this.resumeIndex = 0;
     this._sendNextStep();
   }
 
@@ -130,6 +143,7 @@ export default class AsyncMatchSocket {
     if (!pb || this.closed) return;
     if (pb.index >= pb.round.steps.length) {
       this.playback = null;
+      clearRoundProgress(this.progressKey);
       api.markSeen(this.matchId, pb.round.number).catch(() => {});
       if (this.view) {
         this.view = { ...this.view, seenRound: Math.max(this.view.seenRound || 0, pb.round.number) };
@@ -148,6 +162,7 @@ export default class AsyncMatchSocket {
     if (!pb || !pb.awaitingAck) return;
     pb.awaitingAck = false;
     pb.index += 1;
+    saveRoundProgress(this.progressKey, pb.round.number, pb.index);
     setTimeout(() => this._sendNextStep(), 30);
   }
 

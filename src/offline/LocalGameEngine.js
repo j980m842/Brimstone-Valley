@@ -32,7 +32,31 @@
 
 import { processMove, makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { HEROES } from '../heroes.js';
-import { cloneForWire } from '../../shared/statePatch.js';
+import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
+import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
+
+// The round being watched is kept beside the save (its steps stored as
+// patches to stay small), so leaving mid-round resumes at the same step.
+const ROUND_KEY_PREFIX = 'bv_sp_round:';
+const saveRoundSteps = (saveId, preState, steps) => {
+  try {
+    const encoder = createStepEncoder();
+    const encoded = steps.map((s, i) => encoder.encode(cloneForWire(s), { full: i === 0 }));
+    localStorage.setItem(ROUND_KEY_PREFIX + saveId, JSON.stringify({ preState: cloneForWire(preState), steps: encoded }));
+  } catch (e) { /* too big for storage: the round just won't resume mid-way */ }
+};
+const loadRoundSteps = (saveId) => {
+  try {
+    const r = JSON.parse(localStorage.getItem(ROUND_KEY_PREFIX + saveId));
+    if (!r || !Array.isArray(r.steps)) return null;
+    const decoder = createStepDecoder();
+    return { preState: r.preState, steps: r.steps.map((s) => decoder.decode(s).step) };
+  } catch (e) { return null; }
+};
+const clearRoundSteps = (saveId) => {
+  try { localStorage.removeItem(ROUND_KEY_PREFIX + saveId); } catch (e) { /* ignore */ }
+  clearRoundProgress(`sp:${saveId}`);
+};
 
 // Games against the computer are saved on this device at every calm moment
 // (each draft step, each move, and as soon as a round is computed), so they
@@ -80,6 +104,7 @@ export const loadSinglePlayerSave = (saveId) => {
 
 export const clearSinglePlayerSave = (saveId) => {
   if (!saveId) return;
+  clearRoundSteps(saveId);
   try {
     const all = readSaves();
     delete all[saveId];
@@ -200,7 +225,8 @@ class LocalGameEngine {
     }
   }
 
-  // Continue a saved game: show its state as it was.
+  // Continue a saved game: show its state as it was. If a round was being
+  // watched, show the board at the step reached and play on from there.
   resume(state) {
     this.gameState = JSON.parse(JSON.stringify(state));
     this.gameMode = this.gameState.gameMode || 'classic';
@@ -208,7 +234,34 @@ class LocalGameEngine {
     this.stepIndex = 0;
     this.awaitingAck = false;
     this.pendingMovementStart = false;
+    const saveId = this.saveMeta && this.saveMeta.saveId;
+    const round = saveId ? loadRoundSteps(saveId) : null;
+    if (round && round.steps.length) {
+      const progress = loadRoundProgress(`sp:${saveId}`);
+      const at = progress ? Math.max(0, Math.min(progress.index, round.steps.length)) : 0;
+      if (at < round.steps.length) {
+        this.stepQueue = round.steps;
+        this.stepIndex = at;
+        this.pendingMovementStart = true;
+        this.resumingRound = true;
+        // The saved state is the next movement phase; show the round as it
+        // stood, then play the rest. The screen asks to start the round
+        // itself; otherwise it starts after a moment.
+        this._emit('gameState', { ...stateAfterSteps(round.preState, round.steps, at) });
+        clearTimeout(this.resumeTimer);
+        this.resumeTimer = setTimeout(() => this._startResumedRound(), 1200);
+        return;
+      }
+      clearRoundSteps(saveId);
+    }
     this._emit('gameState', { ...this.gameState });
+  }
+
+  _startResumedRound() {
+    clearTimeout(this.resumeTimer);
+    if (!this.resumingRound) return;
+    this.resumingRound = false;
+    this._sendNextStep();
   }
 
   // Emit event to listeners
@@ -363,6 +416,7 @@ class LocalGameEngine {
       // All steps complete
       this.stepQueue = [];
       this.stepIndex = 0;
+      if (this.saveMeta && this.saveMeta.saveId) clearRoundSteps(this.saveMeta.saveId);
       
       
       // Start movement phase if it was pending (just like the server does)
@@ -383,6 +437,9 @@ class LocalGameEngine {
     if (!this.awaitingAck) return;
     this.awaitingAck = false;
     this.stepIndex++;
+    if (this.saveMeta && this.saveMeta.saveId && this.pendingMovementStart) {
+      saveRoundProgress(`sp:${this.saveMeta.saveId}`, 0, this.stepIndex);
+    }
     // Small delay before next step for smoother animations
     setTimeout(() => this._sendNextStep(), 50);
   }
@@ -609,7 +666,15 @@ class LocalGameEngine {
       return;
     }
 
+    // A round left partway is already worked out: just play the rest.
+    if (action && action.type === 'startRound' && this.resumingRound) {
+      this._startResumedRound();
+      return;
+    }
+    if (action && action.type === 'startRound' && this.stepQueue && this.stepIndex < this.stepQueue.length) return;
+
     try {
+      const preRound = action && action.type === 'startRound' ? cloneForWire(this.gameState) : null;
       // Process the move using shared game logic
       const result = await processMove(this.gameState, action, null, { returnSteps: true });
       
@@ -637,6 +702,10 @@ class LocalGameEngine {
           after.movementPhase = { sequence: prio === 'p1' ? ['p1', 'p2', 'p2', 'p1'] : ['p2', 'p1', 'p1', 'p2'], index: 0 };
           after.phase = 'movement';
           this._save(after);
+          if (preRound && result.steps && result.steps.length) {
+            saveRoundSteps(this.saveMeta.saveId, preRound, result.steps);
+            saveRoundProgress(`sp:${this.saveMeta.saveId}`, 0, 0);
+          }
         }
       }
 
@@ -665,6 +734,7 @@ class LocalGameEngine {
 
   // Close connection (no-op for local)
   close() {
+    clearTimeout(this.resumeTimer);
     console.log('[LocalGameEngine] Connection closed');
     this.connected = false;
   }
