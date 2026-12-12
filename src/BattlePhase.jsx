@@ -618,7 +618,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
                 if (foundKey) cfg = SPELL_CONFIG[foundKey];
               }
               if (!cfg) cfg = { file: getAssetPath(`/images/spells/${spellId}.png`), frames: 1, frameWidth: 96, frameHeight: 96, cols: 1, rows: 1, maxDisplaySize: 96 };
-              return <SpellSprite key={key} spellId={spellId} cfg={cfg} frameMs={600} />;
+              return <SpellSprite key={key} spellId={spellId} cfg={cfg} frameMs={600 / PLAY_SPEED_NOW} />;
             }
             if (ev.kind === 'damage') {
               const pos = (typeof ev.effectIndex === 'number') ? computePos(ev.effectIndex) : computePos(ei % 4);
@@ -711,10 +711,98 @@ import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
 import { reduceCombatLog, CombatLogLine } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
+import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
+
+// Current battle play speed, read by sprite animations rendered outside BattlePhase.
+let PLAY_SPEED_NOW = 1;
 
 export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null }){
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
+  // Playback: play mode (full / smart manual, auto) and speed from the settings.
+  // Manual stepping needs this client to pace the steps, so online matches
+  // against another person always play automatically for now.
+  const [playMode, setPlayModeState] = useState(getPlayMode);
+  const playModeRef = useRef(playMode);
+  const playSpeedRef = useRef(getPlaySpeed());
+  PLAY_SPEED_NOW = playSpeedRef.current;
+  const manualAllowed = !localSide || !!aiDifficulty;
+  const manualAllowedRef = useRef(manualAllowed);
+  manualAllowedRef.current = manualAllowed;
+  const swipeResolveRef = useRef(null);
+  const [awaitingSwipe, setAwaitingSwipe] = useState(false);
+  const advanceStep = useCallback(() => {
+    const resolve = swipeResolveRef.current;
+    swipeResolveRef.current = null;
+    setAwaitingSwipe(false);
+    if (resolve) resolve();
+  }, []);
+  useEffect(() => onPlaybackSettingsChange(({ mode, speed }) => {
+    playModeRef.current = mode;
+    setPlayModeState(mode);
+    playSpeedRef.current = speed;
+    PLAY_SPEED_NOW = speed;
+    if (mode === 'auto') advanceStep();
+  }), [advanceStep]);
+  useEffect(() => () => { if (swipeResolveRef.current) swipeResolveRef.current(); }, []);
+  // Swipe left anywhere (or drag left with the mouse, or press → / space) for the next action.
+  useEffect(() => {
+    if (!awaitingSwipe) return undefined;
+    let start = null;
+    const down = (x, y) => { start = { x, y }; };
+    const up = (x, y) => {
+      if (!start) return;
+      const dx = x - start.x; const dy = y - start.y;
+      start = null;
+      if (dx < -45 && Math.abs(dx) > Math.abs(dy) * 1.3) advanceStep();
+    };
+    const ts = (e) => { const t = e.changedTouches[0]; down(t.clientX, t.clientY); };
+    const te = (e) => { const t = e.changedTouches[0]; up(t.clientX, t.clientY); };
+    const md = (e) => down(e.clientX, e.clientY);
+    const mu = (e) => up(e.clientX, e.clientY);
+    const kd = (e) => { if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advanceStep(); } };
+    window.addEventListener('touchstart', ts, { passive: true });
+    window.addEventListener('touchend', te, { passive: true });
+    window.addEventListener('mousedown', md);
+    window.addEventListener('mouseup', mu);
+    window.addEventListener('keydown', kd);
+    return () => {
+      window.removeEventListener('touchstart', ts);
+      window.removeEventListener('touchend', te);
+      window.removeEventListener('mousedown', md);
+      window.removeEventListener('mouseup', mu);
+      window.removeEventListener('keydown', kd);
+    };
+  }, [awaitingSwipe, advanceStep]);
+  // Where the round's steps split into separate actions/events.
+  const stepPauseRef = useRef({ prevType: null, castsStarted: false, pausesThisRound: 0, inPreCast: false });
+  const shouldPauseBefore = (action) => {
+    const st = stepPauseRef.current;
+    const type = action?.type;
+    if (action?.seq === 1) { st.prevType = null; st.castsStarted = false; st.pausesThisRound = 0; st.inPreCast = false; }
+    const prev = st.prevType;
+    st.prevType = type;
+    // A cast is one action from its preCast through the cast itself.
+    let isCast = false;
+    if (type === 'preCast') { isCast = !st.inPreCast; st.inPreCast = true; }
+    else if (type === 'cast') { isCast = !st.inPreCast; st.inPreCast = false; }
+    if (isCast) st.castsStarted = true;
+    const mode = playModeRef.current;
+    if (mode === 'auto' || !manualAllowedRef.current) return false;
+    let boundary = isCast || type === 'roundComplete';
+    if (mode === 'full' && !st.castsStarted) {
+      if (type === 'effectPulse') boundary = true;
+      if (type === 'energyIncrement' && prev !== 'energyIncrement') boundary = true;
+    }
+    if (!boundary) return false;
+    // The round's first event starts on its own; every later one waits for a swipe.
+    st.pausesThisRound += 1;
+    return st.pausesThisRound > 1;
+  };
+  const waitForSwipe = () => new Promise((resolve) => {
+    swipeResolveRef.current = resolve;
+    setAwaitingSwipe(true);
+  });
   const gameMode = gameState?.gameMode || 'classic';
   const isPhone = usePhonePortrait();
   const usePortrait = isPhone && gameMode !== 'ffa3';
@@ -1288,7 +1376,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const catchupSpeedRef = useRef(1);
   const queueLastProgressAtRef = useRef(Date.now());
 
-  const sleep = ms => new Promise(res => setTimeout(res, ms));
+  // Every wait in the battle animation runs at the chosen play speed.
+  const sleep = ms => new Promise(res => setTimeout(res, Number(ms || 0) / playSpeedRef.current));
   const scaleClientDelay = (ms, minMs = 0) => {
     const baseSpeed = Math.max(1, Number(normalizedBattleSpeed || 1));
     const catchup = Math.max(1, Number(catchupSpeedRef.current || 1));
@@ -2260,6 +2349,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       while (eventQueueRef.current.length > 0) {
         const action = eventQueueRef.current.shift();
         queueLastProgressAtRef.current = Date.now();
+        if (shouldPauseBefore(action)) {
+          await waitForSwipe();
+          queueLastProgressAtRef.current = Date.now();
+        }
 
         const emittedAt = Number(action?.timeline?.emittedAt || 0);
         const expectedMs = Math.max(0, Number(action?.timeline?.expectedMs || 0));
@@ -2314,7 +2407,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           const scaledEstimateMs = Math.floor(((castAnimationMs * uniqueTargetCount) + secondaryAnimationMs + diceRevealMs + 600) / speed);
           return Math.max(timeoutMs, Math.min(12000, scaledEstimateMs + 500));
         };
-        const actionTimeoutMs = getActionTimeoutMs(action);
+        const actionTimeoutMs = getActionTimeoutMs(action) / Math.min(1, playSpeedRef.current);
         try {
           await Promise.race([
             (async () => {
@@ -2409,8 +2502,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     const watchdog = setInterval(() => {
       const queueLen = Number(eventQueueRef.current?.length || 0);
       if (!processingQueueRef.current || queueLen <= 0) return;
+      if (swipeResolveRef.current) return; // waiting for the player, not stalled
       const stalledMs = Date.now() - Number(queueLastProgressAtRef.current || 0);
-      if (stalledMs < 8000) return;
+      if (stalledMs < 8000 / Math.min(1, playSpeedRef.current)) return;
       console.warn('[BattlePhase] Queue stall watchdog triggered; restarting queue', { stalledMs, queueLen });
       processingQueueRef.current = false;
       isStepProcessingRef.current = false;
@@ -3196,7 +3290,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       )}
 
       {/* Movement Phase UI (or the replay notice while a round replays) */}
-      {replaying ? (
+      {awaitingSwipe && !replaying ? (
+        <div className="bv-instruction-area mv-phone-bar">
+          <button className="bv-instruction-btn bv-step-prompt" onClick={advanceStep}>
+            <div className="bv-instruction">{usePortrait ? 'Swipe ← for the next action' : 'Next action →'}</div>
+            <div className="bv-instruction-sub">{usePortrait ? 'or tap here' : 'Click here, drag left, or press →'}</div>
+          </button>
+        </div>
+      ) : replaying ? (
         <div className="bv-instruction-area mv-phone-bar">
           <button className="bv-instruction-btn" onClick={stopReplay}>
             <div className="bv-instruction">Replaying round {lastRoundRef.current?.round}</div>

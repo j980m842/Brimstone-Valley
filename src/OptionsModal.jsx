@@ -5,6 +5,7 @@ import { HEROES } from './heroes';
 import { getSpellById } from './spells';
 import { getEffectByName } from './effects';
 import getAssetPath from './utils/assetPath';
+import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED } from './playbackSettings.js';
 
 // UI Scale options
 const UI_SCALE_OPTIONS = [
@@ -442,6 +443,8 @@ export default function OptionsModal({ onClose }) {
     const saved = localStorage.getItem('showBattleCombatLog');
     return saved == null ? true : saved === 'true';
   });
+  const [playMode, setPlayModeState] = useState(getPlayMode());
+  const [playSpeed, setPlaySpeedState] = useState(getPlaySpeed());
   const allHeroes = useMemo(() => [...HEROES].sort((left, right) => left.name.localeCompare(right.name)), []);
 
   // Update music manager when settings change
@@ -491,9 +494,11 @@ export default function OptionsModal({ onClose }) {
   const modalStyle = {
     background: 'linear-gradient(135deg, #2d1b3d 0%, #1e1e2e 100%)',
     borderRadius: '16px',
-    padding: '30px',
-    minWidth: '400px',
-    maxWidth: '500px',
+    padding: 'clamp(16px, 5vw, 30px)',
+    boxSizing: 'border-box',
+    width: 'min(500px, calc(100vw - 20px))',
+    maxHeight: 'calc(100dvh - 20px)',
+    overflowY: 'auto',
     boxShadow: '0 10px 40px rgba(0, 0, 0, 0.5)',
     border: '2px solid rgba(102, 126, 234, 0.3)',
   };
@@ -724,6 +729,46 @@ export default function OptionsModal({ onClose }) {
           <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>
             Increase scale for high-resolution (4K) displays
           </div>
+        </div>
+
+        {/* Battle playback */}
+        <div style={sectionStyle}>
+          <label style={labelStyle}>⚔️ Battle Playback</label>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {[
+              { value: 'full', label: 'Full Manual' },
+              { value: 'smart', label: 'Smart Manual' },
+              { value: 'auto', label: 'Auto' },
+            ].map(option => (
+              <button
+                key={option.value}
+                style={toggleButtonStyle(playMode === option.value)}
+                onClick={() => { setPlayModeState(option.value); savePlayMode(option.value); }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>
+            {playMode === 'full' && 'Swipe left (or tap the prompt) to advance every event, including round-start effects and energy.'}
+            {playMode === 'smart' && 'Round-start effects and energy play by themselves; then swipe left (or tap the prompt) for each action.'}
+            {playMode === 'auto' && 'The round plays straight through.'}
+            {' '}Online matches always play automatically for now.
+          </div>
+          <div style={{ ...sliderContainerStyle, marginTop: '14px' }}>
+            <span style={speakerIconStyle}>⏱</span>
+            <input
+              type="range"
+              min={MIN_PLAY_SPEED}
+              max={MAX_PLAY_SPEED}
+              step="0.25"
+              value={playSpeed}
+              onChange={(e) => { const v = parseFloat(e.target.value); setPlaySpeedState(v); savePlaySpeed(v); }}
+              style={getSliderStyle((playSpeed - MIN_PLAY_SPEED) / (MAX_PLAY_SPEED - MIN_PLAY_SPEED))}
+            />
+            <span style={volumeValueStyle}>{playSpeed}x</span>
+          </div>
+          <div style={{ marginTop: '4px', fontSize: '0.8rem', color: '#888' }}>Play speed, 0.25x to 5x.</div>
         </div>
 
         {/* Battle Combat Log */}

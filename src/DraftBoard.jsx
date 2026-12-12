@@ -953,8 +953,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     const topId = bottomId === 'player1' ? 'player2' : 'player1';
     const order = portraitTileOrder(bottomId === 'player2');
     const sides = {
-      player1: { main: p1Main, reserve: p1Reserve, label: matchPlayers?.p1 || 'Player 1', color: bottomId === 'player1' ? '#7fa6d6' : '#d1857e' },
-      player2: { main: p2Main, reserve: p2Reserve, label: matchPlayers?.p2 || 'Player 2', color: bottomId === 'player2' ? '#7fa6d6' : '#d1857e' },
+      player1: { main: p1Main, reserve: p1Reserve, label: matchPlayers?.p1 || 'Player 1', color: bottomId === 'player1' ? '#8299a8' : '#ad7e72' },
+      player2: { main: p2Main, reserve: p2Reserve, label: matchPlayers?.p2 || 'Player 2', color: bottomId === 'player2' ? '#8299a8' : '#ad7e72' },
     };
     const renderPortraitSide = (playerId, tileSize) => {
       const side = sides[playerId];

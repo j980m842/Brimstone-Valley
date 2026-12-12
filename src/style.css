@@ -1595,25 +1595,33 @@ html.phone-portrait img { -webkit-user-drag: none; }
 
 .bv-instruction-notice { color: #e08a6a; }
 
-/* Team colors: your side deep muted blue, the other side deep muted red.
+/* Team colors: charcoal boards and tiles for both sides; only the tile
+   outlines carry the side, in faded old-paint tones (your side blue, the
+   other side red).
    Battle boards are matched to the local side (bp-my-*); draft boards say
    db-team-mine / db-team-theirs directly. */
 .db-team-mine,
 .bp-my-p1 .db-side-p1,
 .bp-my-p2 .db-side-p2,
 .bp-my-p3 .db-side-p3 {
-  --board-bg: #17243a;
-  --tile-bg: #1e2f49;
-  --tile-border: #2d4363;
-  --team-label: #7fa6d6;
+  --board-bg: #1b1b1c;
+  --tile-bg: #262627;
+  --tile-border: #44596a;
+  --tile-edge: #56707f;
+  --team-label: #8299a8;
 }
 .db-team-theirs,
 .bp-my-p1 .db-side-p2, .bp-my-p1 .db-side-p3,
 .bp-my-p2 .db-side-p1, .bp-my-p2 .db-side-p3,
 .bp-my-p3 .db-side-p1, .bp-my-p3 .db-side-p2 {
-  --board-bg: #331a1c;
-  --tile-bg: #432325;
-  --tile-border: #613236;
-  --team-label: #d1857e;
+  --board-bg: #1b1b1c;
+  --tile-bg: #262627;
+  --tile-border: #6b4038;
+  --tile-edge: #855247;
+  --team-label: #ad7e72;
 }
 .battle-phase [class*="db-side-"] > .db-player-label { color: var(--team-label); }
+.db-tile-occupied { border-color: var(--tile-edge, #90a4ae); }
+.bv-step-prompt .bv-instruction { color: #ffffff; }
+.bv-step-prompt { animation: bvStepNudge 1.6s ease-in-out infinite; }
+@keyframes bvStepNudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(-6px); } 90% { transform: translateX(0); } }
