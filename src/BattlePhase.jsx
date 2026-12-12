@@ -732,6 +732,7 @@ import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapCont
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 import OptionsModal from './OptionsModal.jsx';
+import { UPRIGHT_ART } from './animations/uprightArt.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
@@ -893,6 +894,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [eventsMap, setEventsMap] = useState({});
   const eventsClearTimeoutsRef = useRef({});
   const pendingSecondaryRef = useRef(null);
+  // Moves that happen after a spell's preCast but before its cast step (Spook, Charge,
+  // Chain Whip, Helping Hand). The cast step still names the target's old tile.
+  const preCastMovesRef = useRef([]);
   const lastProcessedSeqRef = useRef(0);
   const recentEmoteRef = useRef({});
   const suppressedDamagePulseRef = useRef({});
@@ -1655,6 +1659,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
     if (!lastAction || !lastAction.type) return;
 
+    if (lastAction.type === 'preCast' || lastAction.type === 'precast' || lastAction.type === 'roundComplete') {
+      preCastMovesRef.current = [];
+    } else if (lastAction.type !== 'cast' && lastAction.from && lastAction.to
+      && typeof lastAction.from.index === 'number' && typeof lastAction.to.index === 'number') {
+      preCastMovesRef.current.push({ from: lastAction.from, to: lastAction.to });
+    }
+
     if (typeof lastAction.seq === 'number' && !isReplay) {
       lastProcessedSeqRef.current = lastAction.seq;
     }
@@ -1974,6 +1985,22 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           : [];
         const primaryTargetTokens = (explicitPrimaryTargets.length > 0 ? explicitPrimaryTargets : inferredPrimaryTargets);
         const firstTarget = (primaryTargetTokens.length > 0 ? primaryTargetTokens[0] : null);
+        // Where a single target actually stands now: follow main-board moves made between
+        // preCast and this cast step, so the animation lands on the hero, not its old tile.
+        const preCastMoves = (preCastMovesRef.current || []).filter(m => {
+          const fb = String((m.from && (m.from.board || m.from.boardName)) || '');
+          const tb = String((m.to && (m.to.board || m.to.boardName)) || '');
+          return fb && tb && !/reserve/i.test(fb) && !/reserve/i.test(tb) && boardNameToSide(fb) === boardNameToSide(tb);
+        });
+        preCastMovesRef.current = [];
+        const keyAfterMoves = (tgt) => {
+          const tside = boardNameToSide(tgt.boardName);
+          let idx = Number(tgt.index);
+          for (const m of preCastMoves) {
+            if (boardNameToSide(String(m.from.board || m.from.boardName)) === tside && Number(m.from.index) === idx) idx = Number(m.to.index);
+          }
+          return `${tside}:${idx}`;
+        };
         const descSide = (targetDescriptors[0] && targetDescriptors[0].side) ? targetDescriptors[0].side : 'enemy';
         const inferredSide = descSide === 'ally' ? casterSide : (gameMode === 'ffa3' ? null : (casterSide === 'p1' ? 'p2' : 'p1'));
         const targetSide = firstTarget ? boardNameToSide(firstTarget.boardName) : inferredSide;
@@ -1993,7 +2020,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           frames: config.frames,
           cols: config.cols,
           rows: config.rows,
-          size: Math.round((config.maxDisplaySize || 96) * uiScale * resolvedScale)
+          size: Math.round((config.maxDisplaySize || 96) * uiScale * resolvedScale),
+          upright: UPRIGHT_ART.has(animName)
         } : {};
         const castBaseCenter = alignToCasterSpriteCenter
           ? (getTileVisualSpriteCenter(casterKey, casterTile) || tokenCenterMap[casterKey])
@@ -2071,18 +2099,18 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             }
           } else if (spellId === 'multishot' && casterCenter && primaryTargetTokens.length > 0) {
             for (const tgt of primaryTargetTokens) {
-              const tside = boardNameToSide(tgt.boardName);
-              const tkey = `${tside}:${tgt.index}`;
+              const tkey = keyAfterMoves(tgt);
               const tcenter = tokenCenterMap[tkey];
               if (!tcenter) continue;
               play({ name: animName, from: casterCenter, to: tcenter, duration: castAnimationDuration, props });
               await sleep(castAnimationDuration);
             }
           } else if (placement === 'inplace' && !isRowSpell && !isColumnSpell && !isBoardSpell) {
-            // Play in-place animation at each target (heal spells use this)
-            for (const tgt of primaryTargetTokens) {
-              const tside = boardNameToSide(tgt.boardName);
-              const tkey = `${tside}:${tgt.index}`;
+            // Play in-place animation at each target (heal spells use this).
+            // Consume Corpse removes its target and heals the caster: show the heal on the caster.
+            const healsCasterInstead = !!(spellDef.spec && spellDef.spec.post && spellDef.spec.post.healCasterIfRemoved);
+            const inplaceKeys = healsCasterInstead ? [casterKey] : primaryTargetTokens.map(keyAfterMoves);
+            for (const tkey of inplaceKeys) {
               const tcenter = tokenCenterMap[tkey];
               if (!tcenter) continue;
               play({ name: animName, from: tcenter, to: tcenter, duration: castAnimationDuration, props });
@@ -2265,8 +2293,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               }
 
               for (const tgt of uniquePrimaryTargets) {
-                const tside = boardNameToSide(tgt.boardName);
-                const tkey = `${tside}:${tgt.index}`;
+                const tkey = keyAfterMoves(tgt);
                 const tcenter = tokenCenterMap[tkey];
                 if (casterCenter && tcenter) {
                   play({ name: animName, from: casterCenter, to: tcenter, duration: castAnimationDuration, props });
@@ -2274,7 +2301,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 }
               }
             } else {
-              const targetKey = `${targetSide}:${firstTarget.index}`;
+              const targetKey = keyAfterMoves(firstTarget);
               const targetCenter = tokenCenterMap[targetKey];
               if (casterCenter && targetCenter) {
                 play({ name: animName, from: casterCenter, to: targetCenter, duration: castAnimationDuration, props });
