@@ -31,6 +31,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { createClient } from 'redis';
 import cors from 'cors';
+import compression from 'compression';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -41,6 +42,7 @@ import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
 import { createBettingModeManager } from './bettingMode.js';
 import { createAsyncMatches } from './asyncMatches.js';
+import { createMonthlyBudget } from './monthlyBudget.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -265,6 +267,9 @@ app.use(cors({
   }
 }));
 
+// Smaller replies: match states compress roughly tenfold.
+app.use(compression());
+
 const server = http.createServer(app);
 const io = new SocketIOServer(server, {
   cors: {
@@ -288,6 +293,15 @@ const io = new SocketIOServer(server, {
     clientNoContextTakeover: true
   }
 }); // WebSockets for real-time
+
+// Monthly spending guard: stops serving players for the rest of the month
+// once the limit is reached (see monthlyBudget.js). Registered before routes.
+const monthlyBudget = createMonthlyBudget({
+  server,
+  app,
+  io,
+  dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
+});
 
 let redisAdapterReady = false;
 
@@ -314,7 +328,8 @@ app.get('/health', (request, response) => {
     ok: true,
     instanceId: SERVER_INSTANCE_ID,
     redisAdapterReady,
-    matchOwnership: MATCH_OWNERSHIP_MODEL
+    matchOwnership: MATCH_OWNERSHIP_MODEL,
+    budget: monthlyBudget.status()
   });
 });
 

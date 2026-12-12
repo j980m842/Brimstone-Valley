@@ -1,4 +1,4 @@
-app = "brimstonevalley"
+app = "brimstone-valley-duels"
 primary_region = "iad"
 
 [build]

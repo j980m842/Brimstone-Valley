@@ -102,7 +102,12 @@ export const createChallenge = async (localOpen = 0) => (await call('POST', '/ch
 export const lookupChallenge = (code) => call('GET', `/challenges/${encodeURIComponent(code)}`, undefined, { auth: false });
 export const acceptChallenge = async (code, localOpen = 0) => (await call('POST', `/challenges/${encodeURIComponent(code)}/accept`, { localOpen })).match;
 export const listMatches = async () => (await call('GET', '/matches')).matches;
-export const getMatch = async (id) => (await call('GET', `/matches/${encodeURIComponent(id)}`)).match;
+// With since ("version:seenRound" of the view you have), returns null when
+// nothing changed.
+export const getMatch = async (id, since = null) => {
+  const res = await call('GET', `/matches/${encodeURIComponent(id)}${since ? `?since=${encodeURIComponent(since)}` : ''}`);
+  return res.unchanged ? null : res.match;
+};
 export const sendAction = async (id, action) => (await call('POST', `/matches/${encodeURIComponent(id)}/action`, action)).match;
 export const markSeen = (id, round) => call('POST', `/matches/${encodeURIComponent(id)}/seen`, { round });
 export const resignMatch = async (id) => (await call('POST', `/matches/${encodeURIComponent(id)}/resign`, {})).match;

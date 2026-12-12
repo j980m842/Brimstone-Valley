@@ -29,7 +29,7 @@ export default class AsyncMatchSocket {
       const v = this.view;
       if (!v || v.status === 'finished' || v.yourTurn || this.playback || this.pendingRound) return;
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      this.refresh();
+      this.refresh(true);
     }, 20000);
   }
 
@@ -64,10 +64,13 @@ export default class AsyncMatchSocket {
   }
 
   // Fetch the latest version of the match from the server.
-  async refresh() {
+  async refresh(onlyIfChanged = false) {
     if (this.closed) return;
     try {
-      const view = await api.getMatch(this.matchId);
+      const v = this.view;
+      const since = onlyIfChanged && v && v.version != null ? `${v.version}:${v.seenRound || 0}` : null;
+      const view = await api.getMatch(this.matchId, since);
+      if (!view) return; // nothing new
       this.applyView(view);
     } catch (e) {
       this._fail(e);

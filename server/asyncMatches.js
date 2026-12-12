@@ -653,6 +653,9 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   router.get('/matches/:id', handler((req) => {
     const p = authPlayer(req);
     const { m, key } = getMatchFor(req, p);
+    // A check that finds nothing new gets a tiny reply instead of the board.
+    const since = String(req.query.since || '');
+    if (since && since === `${m.version}:${(m.seen && m.seen[key]) || 0}`) return { ok: true, unchanged: true };
     return { ok: true, match: viewFor(m, key) };
   }));
 
