@@ -94,8 +94,15 @@ function Stat({ label, value, color }) {
 
 // tile: a board tile ({ hero, currentHealth, ... , effects }) or a draft hero
 // wrapped as { hero }. Runtime values win over the hero's base values.
-export function HeroCardOverlay({ tile, onClose }) {
+// highlight: { spell, effect } names to light up, e.g. from a combat log tap.
+const normHl = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export function HeroCardOverlay({ tile, onClose, highlight = null }) {
   const downOnOverlay = useRef(false);
+  const contentRef = useRef(null);
+  useEffect(() => {
+    const el = contentRef.current && contentRef.current.querySelector('.hc-hl');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }, [highlight]);
   const handleClose = useCallback(() => { if (onClose) onClose(); }, [onClose]);
 
   useEffect(() => {
@@ -142,6 +149,12 @@ export function HeroCardOverlay({ tile, onClose }) {
   const augments = Array.isArray(hero._towerAugments) ? hero._towerAugments : [];
   const effects = (tile.effects || []).map(effectInfo).filter(Boolean);
   const image = hero.image ? getAssetPath(hero.image) : null;
+  const hlSpell = highlight && highlight.spell ? normHl(highlight.spell) : null;
+  const hlEffect = highlight && highlight.effect ? normHl(highlight.effect) : null;
+  const effectShown = hlEffect && (effects.some(e => normHl(e.name) === hlEffect) || passives.some(p => normHl(p.name) === hlEffect));
+  // An effect this hero gave out (or no longer has) is explained in its own box.
+  const extraEffect = hlEffect && !effectShown ? effectInfo(highlight.effect) : null;
+  const hl = (on) => (on ? ' hc-hl' : '');
 
   const content = (
     <div
@@ -153,7 +166,7 @@ export function HeroCardOverlay({ tile, onClose }) {
     >
       <div className="hc-card" style={image ? { backgroundImage: `url("${image}")` } : undefined}>
         <div className="hc-shade" />
-        <div className="hc-content">
+        <div className="hc-content" ref={contentRef}>
           <div className="hc-name">
             {hero.name}
             {hero.monster ? <span className="hc-monster" title="Monster: not limited to 15 Health">Monster</span> : null}
@@ -173,7 +186,7 @@ export function HeroCardOverlay({ tile, onClose }) {
               if (!ref) return null;
               const t = spellText(ref);
               return (
-                <div key={slot} className="hc-spell">
+                <div key={slot} className={`hc-spell${hl(hlSpell && normHl(t.name) === hlSpell)}`}>
                   <div className="hc-spell-head">
                     <span className="hc-row-tag" style={{ color: STAT_COLORS[slot] }}>{slot.charAt(0).toUpperCase() + slot.slice(1)}</span>
                     <span className="hc-spell-name">{t.name}</span>
@@ -183,6 +196,9 @@ export function HeroCardOverlay({ tile, onClose }) {
                     </span>
                   </div>
                   {t.desc ? <div className="hc-desc">{t.desc}</div> : null}
+                  {extraEffect && hlSpell && normHl(t.name) === hlSpell ? (
+                    <div className="hc-desc hc-hl-effect"><strong style={{ color: effectColor(extraEffect.name) }}>{extraEffect.name}</strong>{extraEffect.desc ? <>: {extraEffect.desc}</> : null}</div>
+                  ) : null}
                 </div>
               );
             })}
@@ -192,7 +208,7 @@ export function HeroCardOverlay({ tile, onClose }) {
             <div className="hc-section">
               <div className="hc-section-title">Passive</div>
               {passives.map((p, i) => (
-                <div key={i} className="hc-desc"><strong>{p.name}:</strong> {p.desc}</div>
+                <div key={i} className={`hc-desc${hl(hlEffect && normHl(p.name) === hlEffect)}`}><strong>{p.name}:</strong> {p.desc}</div>
               ))}
             </div>
           )}
@@ -210,7 +226,7 @@ export function HeroCardOverlay({ tile, onClose }) {
             <div className="hc-section">
               <div className="hc-section-title">Effects on this hero</div>
               {effects.map((ef, i) => (
-                <div key={i} className="hc-desc">
+                <div key={i} className={`hc-desc${hl(hlEffect && normHl(ef.name) === hlEffect)}`}>
                   <strong style={{ color: effectColor(ef.name) }}>{ef.name}</strong>
                   {ef.duration ? <span className="hc-muted"> ({ef.duration} {ef.duration === 1 ? 'round' : 'rounds'} left)</span> : null}
                   {ef.desc ? <>: {ef.desc}</> : null}
@@ -218,6 +234,13 @@ export function HeroCardOverlay({ tile, onClose }) {
               ))}
             </div>
           )}
+
+          {extraEffect && !(hlSpell && ['front', 'middle', 'back'].some(k => hero.spells && hero.spells[k] && normHl(spellText(hero.spells[k]).name) === hlSpell)) ? (
+            <div className="hc-section">
+              <div className="hc-section-title">Effect</div>
+              <div className="hc-desc hc-hl"><strong style={{ color: effectColor(extraEffect.name) }}>{extraEffect.name}</strong>{extraEffect.desc ? <>: {extraEffect.desc}</> : null}</div>
+            </div>
+          ) : null}
 
           <div className="hc-hint">Tap anywhere to close</div>
         </div>

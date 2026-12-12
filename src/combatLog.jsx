@@ -170,13 +170,33 @@ function effectDescription(name) {
 export function effectColor(name) {
   return EFFECT_COLORS[EFFECT_KIND_BY_NAME[normName(name)]] || C.effect;
 }
-function Fx({ name }) {
-  return <span style={{ color: effectColor(name) }}>{name}</span>;
+// Tapping a hero, spell or effect in the log opens the hero card it belongs
+// to, with that part highlighted. The battle screen provides the handler.
+export const LogTapContext = React.createContext(null);
+function Tap({ open, className, style, children }) {
+  const onTap = React.useContext(LogTapContext);
+  if (!onTap || !open || !open.who) return <span className={className} style={style}>{children}</span>;
+  return (
+    <span
+      className={`cl-tap${className ? ' ' + className : ''}`}
+      style={style}
+      role="button"
+      onClick={(e) => { e.stopPropagation(); onTap(open); }}
+    >{children}</span>
+  );
+}
+// owner: whose card the effect is explained on; spell: the spell that applied it.
+function Fx({ name, owner, spell }) {
+  return <Tap open={{ who: owner, spell, effect: name }} style={{ color: effectColor(name) }}>{name}</Tap>;
 }
 
 function Who({ who }) {
   if (!who) return <span>Someone</span>;
-  return <span style={{ color: SIDE_COLORS[who.side] || '#e0e0e0', fontWeight: 600 }}>{who.name}</span>;
+  return <Tap open={{ who }} style={{ color: SIDE_COLORS[who.side] || '#e0e0e0', fontWeight: 600 }}>{who.name}</Tap>;
+}
+function SpellName({ entry, strong }) {
+  const label = strong ? <strong>{entry.spell}</strong> : entry.spell;
+  return <Tap open={{ who: entry.caster, spell: entry.spell }}>{label}</Tap>;
 }
 
 function joinWith(items, render, sep = ', ') {
@@ -188,11 +208,11 @@ function joinWith(items, render, sep = ', ') {
   return out;
 }
 
-function CastTarget({ t }) {
+function CastTarget({ t, entry }) {
   const bits = [];
   if (t.dmg > 0) bits.push(<span key="d" style={{ color: C.dmg }}>{` −${t.dmg}`}</span>);
   if (t.heal > 0) bits.push(<span key="h" style={{ color: C.heal }}>{` +${t.heal}`}</span>);
-  if (t.effects.length) bits.push(<span key="e"> {joinWith(t.effects, n => <Fx name={n} />)}</span>);
+  if (t.effects.length) bits.push(<span key="e"> {joinWith(t.effects, n => <Fx name={n} owner={entry?.caster} spell={entry?.spell} />)}</span>);
   return <><Who who={t.who} />{bits}</>;
 }
 
@@ -203,8 +223,8 @@ const AIM = {
   highestEnergy: 'highest Energy', lowestEnergy: 'lowest Energy', mostBuffs: 'most buffs', mostDebuffs: 'most debuffs',
   leastEffects: 'fewest effects', mostEffectName: 'most stacks', mostPoisonEffects: 'most Poison',
   leastVoidShields: 'fewest Void Shields', highestSpeedLeastEffects: 'highest Speed', leastSpeedAndArmor: 'lowest Speed + Armor',
-  nearest: 'nearest', furthest: 'furthest', projectile: 'first in line', projectilePlus1: 'first in line',
-  reverseBook: 'last in reading order', nearestWithEffect: 'nearest Minion', nearestDeadAlly: 'nearest fallen',
+  nearest: 'nearest', furthest: 'furthest', projectile: 'first {side} in line', projectilePlus1: 'first {side} in line',
+  reverseBook: 'last {side} in reading order', nearestWithEffect: 'nearest Minion', nearestDeadAlly: 'nearest fallen',
   nearestDeadEnemy: 'nearest fallen', adjacentToSelf: 'adjacent',
 };
 const AIM_AREA = {
@@ -218,6 +238,7 @@ export function aimPhrase(target) {
   const side = target.side === 'ally' ? 'ally' : 'enemy';
   if (target.type === 'self') return 'on itself';
   if (AIM_AREA[target.type]) return `at the ${side} ${AIM_AREA[target.type]}`;
+  if (AIM[target.type] && AIM[target.type].includes('{side}')) return `at the ${AIM[target.type].replace('{side}', side)}`;
   if (AIM[target.type]) {
     const placeWord = /^(nearest|furthest|first|last|adjacent)/.test(AIM[target.type]);
     return placeWord ? `at the ${AIM[target.type]} ${side}` : `at the ${side} with ${AIM[target.type]}`;
@@ -233,9 +254,9 @@ function ExpandedEntry({ entry }) {
   return (
     <div className="cl-x">
       <div className="cl-line">
-        <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <strong>{entry.spell}</strong>
+        <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <SpellName entry={entry} strong />
         {entry.aim ? <span className="cl-aim">{` ${entry.aim}`}</span> : null}
-        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} />)}</> : <span style={{ color: C.muted }}>: no effect</span>}
+        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : <span style={{ color: C.muted }}>: no effect</span>}
       </div>
     </div>
   );
@@ -261,15 +282,15 @@ export function CombatLogLine({ entry, expanded = false }) {
       const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length);
       return (
         <div className="cl-line">
-          <Who who={entry.caster} /> <span style={{ color: C.muted }}>used</span> {entry.spell}
-          {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} />)}</> : null}
+          <Who who={entry.caster} /> <span style={{ color: C.muted }}>used</span> <SpellName entry={entry} />
+          {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : null}
         </div>
       );
     }
     case 'pulse':
       return (
         <div className="cl-line">
-          <Fx name={entry.effect} />:{' '}
+          <Fx name={entry.effect} owner={entry.items[0]?.who} />:{' '}
           {joinWith(entry.items, it => (
             <><Who who={it.who} /><span style={{ color: entry.action === 'heal' ? C.heal : C.dmg }}>{entry.action === 'heal' ? ` +${it.amount}` : ` −${it.amount}`}</span></>
           ))}
@@ -281,7 +302,7 @@ export function CombatLogLine({ entry, expanded = false }) {
       }
       return (
         <div className="cl-line">
-          <Fx name={entry.effect} />:{' '}
+          <Fx name={entry.effect} owner={entry.items[0]?.who} />:{' '}
           {joinWith(entry.items, it => (
             <><Who who={it.who} /><span style={{ color: C.energy }}>{` ${it.amount > 0 ? '+' : '−'}${Math.abs(it.amount)} energy`}</span></>
           ))}
@@ -291,13 +312,13 @@ export function CombatLogLine({ entry, expanded = false }) {
       return (
         <div className="cl-line">
           {joinWith(entry.whos, w => <Who who={w} />)} <span style={{ color: C.muted }}>gained</span>{' '}
-          <Fx name={entry.effect} />
+          <Fx name={entry.effect} owner={entry.whos[0]} />
         </div>
       );
     case 'trigger':
       return (
         <div className="cl-line">
-          <Who who={entry.who} />: <Fx name={entry.effect || 'effect'} /> <span style={{ color: C.muted }}>triggered</span>
+          <Who who={entry.who} />: <Fx name={entry.effect || 'effect'} owner={entry.who} /> <span style={{ color: C.muted }}>triggered</span>
         </div>
       );
     case 'defeated':

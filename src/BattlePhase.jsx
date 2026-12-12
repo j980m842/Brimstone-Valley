@@ -733,7 +733,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
-import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase } from './combatLog.jsx';
+import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 
@@ -3174,8 +3174,25 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const canOfferReplay = !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
   // While stepping through by hand, the newest event is shown in full.
   const expandedLogIndex = (playMode !== 'auto' && manualAllowed && !replaying) ? latestEventIndex(combatLog) : -1;
+  // A tap on a name, spell or effect in the log: find that hero on the boards
+  // (dead heroes too) and open its card with the tapped part highlighted.
+  const openCardFromLog = ({ who, spell, effect }) => {
+    if (!who || !who.name) return;
+    const side = who.side || 'p1';
+    const sets = [
+      [{ p1: p1Board, p2: p2Board, p3: p3Board }[side], false],
+      [{ p1: p1ReserveBoard, p2: p2ReserveBoard, p3: p3ReserveBoard }[side], true],
+    ];
+    for (const [board, isReserve] of sets) {
+      const index = (board || []).findIndex(t => t && t.hero && t.hero.name === who.name);
+      if (index >= 0) {
+        setCardTile({ tile: board[index], player: side, index, isReserve, highlight: (spell || effect) ? { spell, effect } : null });
+        return;
+      }
+    }
+  };
   const renderLogLines = () => (
-    <>
+    <LogTapContext.Provider value={replaying ? null : openCardFromLog}>
       {combatLog.length === 0 ? (
         <div className="cl-line cl-quiet">The battle log appears here. Tap or hold a hero to see its card.</div>
       ) : (
@@ -3189,7 +3206,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           ▶ Replay round {replayRound}?
         </button>
       )}
-    </>
+    </LogTapContext.Provider>
   );
 
   // Phone held upright: opponent's board on top, yours at the bottom, front
@@ -3483,7 +3500,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           : { p1: p1Board, p2: p2Board, p3: p3Board };
         const live = (boards[cardTile.player] || [])[cardTile.index];
         const tile = live && live.hero && live.hero.name === cardTile.tile.hero.name ? live : cardTile.tile;
-        return <HeroCardOverlay tile={tile} onClose={() => setCardTile(null)} />;
+        return <HeroCardOverlay tile={tile} highlight={cardTile.highlight || null} onClose={() => setCardTile(null)} />;
       })()}
     </div>
   );
