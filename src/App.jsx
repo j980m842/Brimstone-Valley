@@ -876,7 +876,7 @@ function App() {
             <div className="duel-note">Opening your duel…</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || currentSaveId || 'draft'} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || currentSaveId || 'draft'} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}

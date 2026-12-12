@@ -9,6 +9,7 @@ import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
 import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
+import OptionsModal from './OptionsModal.jsx';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -543,7 +544,8 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null }) {
+export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match' }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   // Use gameState from server, with defaults if not set
   const gameMode = gameState?.gameMode || 'classic';
   const p1Main = gameState?.p1Main || makeEmptyMain('player1');
@@ -944,6 +946,20 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const battleIntro = finished ? (
     <div className="bv-battle-intro"><div className="bv-battle-intro-text">Let the battle begin!</div></div>
   ) : null;
+  // Menu (options + forfeit), on the right just above the hero pool, same as in battle.
+  const menuButton = (
+    <div className="bp-menu-anchor">
+      <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu">☰ Menu</button>
+    </div>
+  );
+  const menuModal = menuOpen ? (
+    <OptionsModal
+      inGame
+      onClose={() => setMenuOpen(false)}
+      onForfeit={onForfeit && !finished ? () => { setMenuOpen(false); onForfeit(); } : null}
+      forfeitLabel={forfeitLabel}
+    />
+  ) : null;
   const heroCardOverlay = showDetails && focusHero ? (
     <HeroCardOverlay tile={{ hero: focusHero }} onClose={() => setShowDetails(false)} />
   ) : null;
@@ -993,12 +1009,14 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
           {!finished && renderInstructions()}
 
+          {menuButton}
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
             {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} noDrag />)}
             {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 6 }}>No heroes left</div>}
           </div>
 
           {heroCardOverlay}
+          {menuModal}
           {battleIntro}
         </div>
       </DndProvider>
@@ -1055,6 +1073,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
               maxWidth: boardsWidth > 0 ? boardsWidth : '100%',
               marginTop: 'var(--gap-small, 4px)'
             }}>
+              {menuButton}
               <div 
                 className="db-hero-pool" 
                 style={{ 
@@ -1104,6 +1123,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           </div>
         </div>
         {heroCardOverlay}
+        {menuModal}
         {battleIntro}
       </div>
     </DndProvider>
