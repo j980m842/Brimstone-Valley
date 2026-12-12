@@ -6,6 +6,7 @@ import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath.js';
 import { setSelectedHeroes, saveTowerRun } from './towerState.js';
 import { indexToTowerPosition } from '../targeting.js';
+import HeroStatOverlay from '../HeroStatOverlay.jsx';
 
 const styles = {
   container: {
@@ -510,16 +511,16 @@ export default function TowerTeamSelect({ runState, onBack, onConfirm }) {
                   {isWaitingToPlace && (
                     <div style={{...styles.selectionNumber, background: '#10b981'}}>📍</div>
                   )}
-                  <img
-                    src={getAssetPath(hero.image)}
-                    alt={hero.name}
-                    style={styles.heroImage}
-                    onError={(e) => { e.target.src = getAssetPath('/images/heroes/default.jpg'); }}
-                  />
-                  <div style={styles.heroName}>{hero.name}</div>
-                  <div style={styles.heroStats}>
-                    ❤️{hero.health} 🛡️{hero.armor} ⚡{hero.speed}
+                  <div style={{ position: 'relative', display: 'inline-block', lineHeight: 0 }}>
+                    <img
+                      src={getAssetPath(hero.image)}
+                      alt={hero.name}
+                      style={styles.heroImage}
+                      onError={(e) => { e.target.src = getAssetPath('/images/heroes/default.jpg'); }}
+                    />
+                    <HeroStatOverlay hero={hero} size={10} />
                   </div>
+                  <div style={styles.heroName}>{hero.name}</div>
                 </div>
               );
             })}

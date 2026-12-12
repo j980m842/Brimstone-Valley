@@ -125,16 +125,17 @@ function MiniTile({ tile }) {
             />
           ) : null}
 
-          {/* Mini stats - compact 2x2 grid */}
+          {/* Mini stats - same layout as every hero card: health, armor,
+              speed, energy in one row across the top. Do not rearrange. */}
           <div className="db-mini-stats" style={{
             zIndex: 2,
             position: 'absolute',
             top: `calc(2px * var(--ui-scale) * ${miniScale})`,
             left: `calc(3px * var(--ui-scale) * ${miniScale})`,
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gridTemplateRows: '1fr 1fr',
-            gap: `calc(1px * var(--ui-scale) * ${miniScale})`,
+            right: `calc(3px * var(--ui-scale) * ${miniScale})`,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
             fontSize: `calc(1.1rem * var(--ui-scale) * ${miniScale})`,
             lineHeight: 1,
             color: '#ffffff',
@@ -158,20 +159,22 @@ function MiniTile({ tile }) {
             </div>
           </div>
 
-          {/* Mini spell counters - compact column on right */}
+          {/* Mini spell counters - front, middle, back going down the left
+              side under the stats, like every hero card. Do not rearrange. */}
           <div className="db-mini-spells" style={{
             zIndex: 2,
             position: 'absolute',
-            top: `calc(2px * var(--ui-scale) * ${miniScale})`,
-            right: `calc(2px * var(--ui-scale) * ${miniScale})`,
+            top: `calc(1.1rem * var(--ui-scale) * ${miniScale} + 5px * var(--ui-scale) * ${miniScale})`,
+            bottom: `calc(16px * var(--ui-scale) * ${miniScale})`,
+            left: `calc(3px * var(--ui-scale) * ${miniScale})`,
             display: 'flex',
             flexDirection: 'column',
-            gap: `calc(1px * var(--ui-scale) * ${miniScale})`,
+            justifyContent: 'space-around',
             fontSize: `calc(1.1rem * var(--ui-scale) * ${miniScale})`,
             lineHeight: 1,
             color: '#ffffff',
             textShadow: '0 1px 0 rgba(0,0,0,0.95), 0 3px 6px rgba(0,0,0,0.65)',
-            alignItems: 'center',
+            alignItems: 'flex-start',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: `calc(1px * var(--ui-scale) * ${miniScale})` }}>
               <div style={{ transform: `scale(${miniScale})`, transformOrigin: 'center' }}><SwordIcon /></div>

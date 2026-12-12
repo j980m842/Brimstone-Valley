@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import BattlePhase from './BattlePhase';
 import getAssetPath from './utils/assetPath';
+import HeroStatOverlay from './HeroStatOverlay.jsx';
 
 function countdownText(deadlineTs, nowMs = Date.now()) {
   if (!deadlineTs) return '00:00';
@@ -36,17 +37,15 @@ function HeroTile({ tile, selected = false, onSelect = null }) {
         transition: 'box-shadow 0.15s, border-color 0.15s'
       }}
     >
-      <div style={{ height: portraitHeight, background: 'rgba(0,0,0,0.35)' }}>
+      <div style={{ height: portraitHeight, background: 'rgba(0,0,0,0.35)', position: 'relative' }}>
         <img
           src={heroImage}
           alt={tile.hero.name}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
+        <HeroStatOverlay hero={tile.hero} size={11} />
       </div>
       <div style={{ padding: '4px 6px', fontSize: 11, color: '#fff', fontWeight: 700 }}>{tile.hero.name}</div>
-      <div style={{ padding: '0 6px 6px', fontSize: 10, color: '#cfd3ff' }}>
-        HP {tile.hero.health} | AR {tile.hero.armor} | SP {tile.hero.speed}
-      </div>
     </div>
   );
 }

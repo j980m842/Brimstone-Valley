@@ -1439,7 +1439,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .db-spell-item:nth-child(1) { color: #8c5cff; -webkit-text-fill-color: #8c5cff; }
 .db-spell-item:nth-child(2) { color: #a98bff; -webkit-text-fill-color: #a98bff; }
 .db-spell-item:nth-child(3) { color: #d9ccff; -webkit-text-fill-color: #d9ccff; }
-.db-mini-stats { font-weight: 800; column-gap: 0.4em !important; }
+.db-mini-stats { font-weight: 800; }
 .db-mini-stats > div:nth-child(1) { color: #ff69b4; }
 .db-mini-stats > div:nth-child(2) { color: #cfd8dc; }
 .db-mini-stats > div:nth-child(3) { color: #64b5f6; }
