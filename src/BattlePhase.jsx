@@ -231,6 +231,8 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
   const scale = mode === 'spin' ? 1.4 : mode === 'pulse' ? 1.22 : 1;
   const turnTime = mode === 'spin' ? `${SIGN_SPIN_MS}ms cubic-bezier(0.12, 0.75, 0.18, 1)` : '0.55s cubic-bezier(0.3, 1.4, 0.5, 1)';
   const h = Math.round(size * 0.42);
+  // Keep the painted word readable: flip it when the sign points leftward.
+  const flipText = Math.cos((angle % 360) * Math.PI / 180) < -0.01;
   return (
     <div className="bp-sign-slot" style={{ width: Math.round(size * 0.72), height: h }}>
       <svg
@@ -245,6 +247,14 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
         aria-label="Priority"
       >
         <defs>
+          {/* Rough brush edges for the painted lettering */}
+          <filter id="bpSignPaint" x="-10%" y="-30%" width="120%" height="160%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="d" />
+            <feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="3" result="wear" />
+            <feColorMatrix in="wear" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.1 1.45" result="wearMask" />
+            <feComposite in="d" in2="wearMask" operator="in" />
+          </filter>
           <linearGradient id="bpSignWood" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#a8723f" />
             <stop offset="0.45" stopColor="#87562c" />
@@ -260,12 +270,29 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
         <path d="M12 19 Q40 16.5 70 18 T104 21" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.55" />
         <path d="M10 27 Q35 29 62 26.5 T110 26" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.5" />
         <path d="M14 34 Q42 32 72 34.5 T98 35" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.45" />
-        <ellipse cx="44" cy="22.5" rx="5" ry="2.2" fill="none" stroke="#4a2b12" strokeWidth="1" opacity="0.5" />
+        {/* hand-painted lettering */}
+        <text
+          x="58" y="25"
+          transform={flipText ? 'rotate(180 58 25)' : undefined}
+          textAnchor="middle"
+          dominantBaseline="central"
+          textLength="70"
+          lengthAdjust="spacingAndGlyphs"
+          fontFamily="'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
+          fontWeight="800"
+          fontSize="17"
+          fill="#efe4cc"
+          stroke="#2a180a"
+          strokeWidth="0.6"
+          paintOrder="stroke"
+          filter="url(#bpSignPaint)"
+          style={{ letterSpacing: '0.5px' }}
+        >PRIORITY</text>
         {/* iron nails */}
-        <circle cx="16" cy="17" r="2.6" fill="#2d2a27" stroke="#120c07" strokeWidth="0.8" />
-        <circle cx="15.3" cy="16.3" r="0.9" fill="#8d877f" />
-        <circle cx="16" cy="33" r="2.6" fill="#2d2a27" stroke="#120c07" strokeWidth="0.8" />
-        <circle cx="15.3" cy="32.3" r="0.9" fill="#8d877f" />
+        <circle cx="14" cy="17" r="2.3" fill="#2d2a27" stroke="#120c07" strokeWidth="0.8" />
+        <circle cx="13.4" cy="16.4" r="0.8" fill="#8d877f" />
+        <circle cx="14" cy="33" r="2.3" fill="#2d2a27" stroke="#120c07" strokeWidth="0.8" />
+        <circle cx="13.4" cy="32.4" r="0.8" fill="#8d877f" />
       </svg>
     </div>
   );
@@ -3197,7 +3224,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
-            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} size={70} />
+            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} size={84} />
           </div>
           {renderDiceOverlay()}
         </div>
