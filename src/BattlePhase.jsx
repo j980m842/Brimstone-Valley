@@ -736,6 +736,30 @@ import OptionsModal from './OptionsModal.jsx';
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
 
+// The two ends of a line of tile centers (a row or column), whichever way
+// the boards are laid out: bottom to top when the line stands upright (rows
+// on desktop), left to right when it lies flat (rows on a phone).
+function lineEnds(points) {
+  const pts = (points || []).filter(Boolean);
+  if (!pts.length) return { start: null, end: null };
+  const xs = pts.map(p => p.x);
+  const ys = pts.map(p => p.y);
+  const upright = (Math.max(...ys) - Math.min(...ys)) >= (Math.max(...xs) - Math.min(...xs));
+  const start = pts.reduce((b, p) => (upright ? p.y > b.y : p.x < b.x) ? p : b);
+  const end = pts.reduce((b, p) => (upright ? p.y < b.y : p.x > b.x) ? p : b);
+  return { start, end };
+}
+// Which way an attack on a line of tiles faces: from the caster toward the
+// line, snapped to the nearest quarter turn (right, down, left, up).
+function sweepAimDeg(from, start, end) {
+  if (!from || !start || !end) return null;
+  const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  const dx = mid.x - from.x;
+  const dy = mid.y - from.y;
+  if (Math.hypot(dx, dy) < 2) return null;
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
+}
+
 export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null }){
   const [menuOpen, setMenuOpen] = useState(false);
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
@@ -1691,20 +1715,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         const rowAnchors = rowIndices
           .map(idx => ({ idx, center: getTileCenter(`${tside}:${idx}`) }))
           .filter(entry => !!entry.center);
-        const startAnchor = rowAnchors.reduce((best, cur) => {
-          if (!best) return cur;
-          if (cur.center.y !== best.center.y) return cur.center.y > best.center.y ? cur : best;
-          return cur.center.x < best.center.x ? cur : best;
-        }, null);
-        const endAnchor = rowAnchors.reduce((best, cur) => {
-          if (!best) return cur;
-          if (cur.center.y !== best.center.y) return cur.center.y < best.center.y ? cur : best;
-          return cur.center.x < best.center.x ? cur : best;
-        }, null);
-        const startCenter = startAnchor ? startAnchor.center : null;
-        const endCenter = endAnchor ? endAnchor.center : null;
+        const { start: startCenter, end: endCenter } = lineEnds(rowAnchors.map(a => a.center));
         if (play && startCenter && endCenter) {
-          const pendingRowProps = { ...(pending.props || {}) };
+          const pendingRowProps = { ...(pending.props || {}), aimDeg: sweepAimDeg(pending.casterCenter, startCenter, endCenter) };
           if (pending.soundFile) {
             sfxManager.playSound({
               src: getAssetPath(pending.soundFile),
@@ -2091,17 +2104,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 .map(idx => ({ idx, center: tokenCenterMap[`${side}:${idx}`] }))
                 .filter(entry => !!entry.center);
               if (anchors.length === 0) return { start: null, end: null };
-              const start = anchors.reduce((best, cur) => {
-                if (!best) return cur;
-                if (cur.center.y !== best.center.y) return cur.center.y > best.center.y ? cur : best;
-                return cur.center.x < best.center.x ? cur : best;
-              }, null);
-              const end = anchors.reduce((best, cur) => {
-                if (!best) return cur;
-                if (cur.center.y !== best.center.y) return cur.center.y < best.center.y ? cur : best;
-                return cur.center.x < best.center.x ? cur : best;
-              }, null);
-              return { start, end };
+              const ends = lineEnds(anchors.map(a => a.center));
+              return { start: { center: ends.start }, end: { center: ends.end } };
             };
             const primaryTargets = primaryTargetTokens;
             const tokenSides = Array.from(
@@ -2118,14 +2122,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                   if (r === 0) frontRowIndices.push(i);
                   if (r === 1) middleRowIndices.push(i);
                 }
-                sortByX(frontRowIndices, side);
-                sortByX(middleRowIndices, side);
-                const startIdx = frontRowIndices[0];
-                const endIdx = frontRowIndices[frontRowIndices.length - 1];
-                const startKey = `${side}:${startIdx}`;
-                const endKey = `${side}:${endIdx}`;
-                const startCenter = tokenCenterMap[startKey];
-                const endCenter = tokenCenterMap[endKey];
+                const { start: startCenter, end: endCenter } = lineEnds(frontRowIndices.map(i => tokenCenterMap[`${side}:${i}`]));
                 const findIndexByRowCol = (row, col) => {
                   for (let i = 0; i < 9; i++) {
                     if (indexToRow(i, side) === row && indexToColumn(i, side) === col) return i;
@@ -2137,19 +2134,21 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 const frontMidCenter = frontMidIdx != null ? tokenCenterMap[`${side}:${frontMidIdx}`] : null;
                 const middleMidCenter = middleMidIdx != null ? tokenCenterMap[`${side}:${middleMidIdx}`] : null;
                 if (startCenter && endCenter) {
-                  const rowSpacing = (frontMidCenter && middleMidCenter)
-                    ? Math.abs(middleMidCenter.y - frontMidCenter.y)
-                    : 0;
-                  const yOffset = (frontMidCenter && middleMidCenter)
-                    ? (middleMidCenter.y - frontMidCenter.y) / 2
-                    : 0;
-                  const rowWidth = Math.abs(endCenter.x - startCenter.x) + 100;
-                  const rowHeight = Math.abs(endCenter.y - startCenter.y) + rowSpacing + 100;
-                  const coneProps = { ...props, size: Math.max(rowWidth, rowHeight, Number(props?.size || 0)) };
+                  // Halfway between the front and middle rows, whichever way they run.
+                  const off = (frontMidCenter && middleMidCenter)
+                    ? { x: (middleMidCenter.x - frontMidCenter.x) / 2, y: (middleMidCenter.y - frontMidCenter.y) / 2 }
+                    : { x: 0, y: 0 };
+                  const rowSpacing = Math.hypot(off.x, off.y) * 2;
+                  const rowLength = Math.hypot(endCenter.x - startCenter.x, endCenter.y - startCenter.y) + 100;
+                  const coneProps = {
+                    ...props,
+                    size: Math.max(rowLength, rowSpacing + 100, Number(props?.size || 0)),
+                    aimDeg: sweepAimDeg(casterCenter, startCenter, endCenter),
+                  };
                   play({
                     name: animName,
-                    from: { x: startCenter.x, y: startCenter.y + yOffset },
-                    to: { x: endCenter.x, y: endCenter.y + yOffset },
+                    from: { x: startCenter.x + off.x, y: startCenter.y + off.y },
+                    to: { x: endCenter.x + off.x, y: endCenter.y + off.y },
                     duration: castAnimationDuration,
                     props: coneProps
                   });
@@ -2167,7 +2166,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 const startCenter = start ? start.center : null;
                 const endCenter = end ? end.center : null;
                 if (startCenter && endCenter) {
-                  const rowProps = { ...props };
+                  const rowProps = { ...props, aimDeg: sweepAimDeg(casterCenter, startCenter, endCenter) };
                   play({ name: animName, from: startCenter, to: endCenter, duration: castAnimationDuration, props: rowProps });
                   await sleep(castAnimationDuration);
                 }
@@ -2215,7 +2214,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               const baseOffset = 120;
               const forceAboveTarget = side === 'p3' && casterSide !== 'p3';
               const rotateForP3Target = side === 'p3' && (casterSide === 'p1' || casterSide === 'p2') && side !== casterSide;
-              const travelProps = rotateForP3Target ? { ...props, rotateDeg: 270 } : props;
+              const travelProps = props; // the sprite turns to face its travel direction
               const rowSpacing = (forceAboveTarget && getRowSpacing(side)) ? getRowSpacing(side) : null;
               const offset = (forceAboveTarget && rowSpacing)
                 ? Math.max(40, Math.min(baseOffset, rowSpacing * 0.6))
