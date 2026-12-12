@@ -45,9 +45,15 @@ class MusicManager {
     }
   }
 
-  // Load saved volume preference (default: 0.5)
+  // Sound is off until the player turns it on in Options. Older builds
+  // saved 0.5 on their own, so that is reset once.
   loadVolume() {
     try {
+      if (localStorage.getItem('bsv_music_off_default_v1') !== '1') {
+        localStorage.setItem('bsv_music_off_default_v1', '1');
+        localStorage.setItem(STORAGE_KEYS.musicVolume, '0');
+        return 0;
+      }
       const saved = localStorage.getItem(STORAGE_KEYS.musicVolume);
       if (saved !== null) {
         const vol = parseFloat(saved);
@@ -56,7 +62,7 @@ class MusicManager {
         }
       }
     } catch {}
-    return 0.5;
+    return 0;
   }
 
   // Save music type preference
@@ -103,8 +109,17 @@ class MusicManager {
     this.volume = vol;
     this.saveVolume(vol);
     
+    // iPhones ignore audio.volume, so at 0 the music must not play at all.
+    if (vol <= 0) {
+      const phase = this.currentPhase;
+      this.stop();
+      this.currentPhase = phase;
+      return;
+    }
     if (this.audio) {
       this.audio.volume = vol;
+    } else if (this.currentPhase) {
+      this.playPhase(this.currentPhase);
     }
   }
 
@@ -124,7 +139,9 @@ class MusicManager {
     }
 
     this.stop();
-    
+    this.currentPhase = phase;
+    if (!(this.volume > 0)) return;
+
     const trackUrl = getAssetPath(MUSIC_TRACKS[phase][this.musicType]);
     this.audio = new Audio(trackUrl);
     this.audio.loop = true;
@@ -182,6 +199,7 @@ class MusicManager {
 
   // Attempt to start music (useful after user interaction)
   tryPlay() {
+    if (!(this.volume > 0)) return;
     if (this.audio && !this.isPlaying) {
       this.resume();
     } else if (this.currentPhase) {

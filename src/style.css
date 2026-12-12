@@ -326,15 +326,11 @@ button:focus-visible {
 
 /* Highlight available drop targets */
 .db-tile-can-drop {
-  box-shadow: 0 0 0 3px rgba(102, 187, 106, 0.10);
-  border-color: #66bb6a;
   transition: box-shadow 120ms ease, transform 120ms ease, border-color 120ms ease, background 120ms;
 }
 
 /* Highlight tiles the current mover can drag */
 .db-tile-can-drag {
-  box-shadow: 0 0 0 2px rgba(102, 187, 106, 0.25);
-  border-color: #66bb6a;
 }
 
 /* Grey out eliminated boards in FFA3 */
@@ -1141,7 +1137,7 @@ button:focus-visible {
   box-shadow: 0 0 12px 3px rgba(255, 213, 79, 0.7) !important;
 }
 .bp-tile-tap-target {
-  outline: 2px solid rgba(102, 187, 106, 0.75);
+  outline: 2px solid rgba(201, 182, 150, 0.55);
   outline-offset: -2px;
 }
 
@@ -1700,3 +1696,6 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .cl-react { display: flex; align-items: baseline; gap: 5px; font-size: 0.93em; }
 .cl-react .cl-line { display: inline; }
 .cl-react-mark { color: #d9a441; flex: none; }
+
+/* Battle result, in the instruction spot */
+.bv-win-banner .bv-instruction { color: #f3d58a; text-shadow: 0 0 12px rgba(217, 164, 65, 0.55); }

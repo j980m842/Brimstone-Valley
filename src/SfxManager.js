@@ -11,9 +11,15 @@ class SfxManager {
     this.audioContext = null;
   }
 
-  // Load saved volume preference (default: 0.5)
+  // Sound is off until the player turns it on in Options. Older builds
+  // saved 0.5 on their own, so that is reset once.
   loadVolume() {
     try {
+      if (localStorage.getItem('bsv_sfx_off_default_v1') !== '1') {
+        localStorage.setItem('bsv_sfx_off_default_v1', '1');
+        localStorage.setItem(STORAGE_KEY, '0');
+        return 0;
+      }
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved !== null) {
         const vol = parseFloat(saved);
@@ -22,7 +28,7 @@ class SfxManager {
         }
       }
     } catch {}
-    return 0.5;
+    return 0;
   }
 
   // Save volume preference
@@ -77,6 +83,8 @@ class SfxManager {
 
   playSound({ src, baseVolume = 1, startTime = 0, endTime = null, delayMs = 0 } = {}) {
     if (!src || typeof Audio === 'undefined') return null;
+    // Off means silent everywhere (iPhones ignore audio.volume).
+    if (!(this.getVolume() > 0)) return null;
 
     const audio = new Audio(src);
     const playbackGain = this.clampPlaybackGain(baseVolume, 1) * this.getVolume();

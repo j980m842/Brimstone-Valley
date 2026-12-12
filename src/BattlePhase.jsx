@@ -693,18 +693,13 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
         flexDirection: 'column',
         alignItems: 'center',
         gap: 8,
-        padding: isActive ? 6 : 0,
         borderRadius: 12,
-        boxShadow: isActive ? '0 0 0 2px rgba(46, 204, 113, 0.85), 0 0 18px rgba(46, 204, 113, 0.35)' : 'none',
-        transition: 'box-shadow 0.2s ease, padding 0.2s ease'
+        // No green "active side" frame: whose turn it is shows in the instruction spot.
       }}
     >
       <div
         className={`db-player-label ${playerClass}`}
-        style={{
-          color: isActive ? '#2ecc71' : undefined,
-          textShadow: isActive ? '0 0 10px rgba(46, 204, 113, 0.45)' : undefined
-        }}
+        style={undefined}
       >
         {label}{isReserve ? ' (Reserve)' : ''}
       </div>
@@ -3456,7 +3451,21 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       )}
 
       {/* Movement Phase UI (or the replay notice while a round replays) */}
-      {awaitingSwipe && !replaying ? (
+      {gameOver && !replaying ? (
+        <div className="bv-instruction-area mv-phone-bar">
+          <button
+            className="bv-instruction-btn bv-win-banner"
+            onClick={() => { if (showReturnToMenu && onGameEnd) onGameEnd(gameOver); }}
+          >
+            <div className="bv-instruction">
+              {gameOver === 'draw'
+                ? 'The battle ends in a draw'
+                : `${gameOver === 'player1' ? (matchPlayers?.p1 || 'Player 1') : (gameOver === 'player2' ? (matchPlayers?.p2 || 'Player 2') : (matchPlayers?.p3 || 'Player 3'))} is victorious`}
+            </div>
+            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? 'Look over the board, then tap here for the main menu' : 'The clash is settled'}</div>
+          </button>
+        </div>
+      ) : awaitingSwipe && !replaying ? (
         <div className="bv-instruction-area mv-phone-bar">
           <button className="bv-instruction-btn bv-step-prompt" onClick={advanceStep}>
             <div className="bv-instruction bv-step-line">{usePortrait ? <>Swipe ← for next <span className="bv-instruction-sub">or tap</span></> : 'Next action →'}</div>
@@ -3510,63 +3519,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           </div>
         </div>
       )}
-      {gameOver && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(7, 7, 10, 0.92)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 5000,
-            opacity: victoryOverlayVisible ? 1 : 0,
-            transition: 'opacity 1400ms ease',
-            pointerEvents: victoryOverlayVisible ? 'auto' : 'none'
-          }}
-        >
-          <div
-            style={{
-              textAlign: 'center',
-              color: '#f8fafc',
-              padding: '24px 32px',
-              borderRadius: 16,
-              background: 'linear-gradient(145deg, rgba(30, 18, 48, 0.9), rgba(10, 8, 20, 0.9))',
-              boxShadow: '0 12px 48px rgba(0, 0, 0, 0.45)',
-              border: '1px solid rgba(139, 92, 246, 0.4)',
-              minWidth: 320
-            }}
-          >
-            <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: 0.5, marginBottom: 10 }}>
-              {gameOver === 'draw'
-                ? 'Battle ends in a draw.'
-                : `${gameOver === 'player1' ? (matchPlayers?.p1 || 'Player 1') : (gameOver === 'player2' ? (matchPlayers?.p2 || 'Player 2') : (matchPlayers?.p3 || 'Player 3'))} is Victorious.`}
-            </div>
-            <div style={{ fontSize: 14, color: '#cbd5f5', marginBottom: showReturnToMenu && onGameEnd ? 18 : 0 }}>
-              {gameOver === 'draw' ? 'No champion stands above the rest.' : 'The clash is settled.'}
-            </div>
-            {showReturnToMenu && onGameEnd && (
-              <button
-                onClick={() => onGameEnd(gameOver)}
-                style={{
-                  padding: '10px 18px',
-                  fontSize: 14,
-                  fontWeight: 700,
-                  background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.6
-                }}
-              >
-                Back to Menu
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      {/* The result shows in the instruction spot (above), so the board stays visible. */}
       {!autoPlay && !hideBattleControls && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 8 }}>
           <div style={{ width: usePortrait ? '100%' : 760 }}>

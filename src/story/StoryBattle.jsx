@@ -11,6 +11,8 @@ import { AUGMENTS } from '../tower/augments.js';
 import { getStoryEnemyTeam } from './storyEnemies.js';
 import { getStoryArc } from './storyData.js';
 import getAssetPath from '../utils/assetPath.js';
+import musicManager from '../MusicManager.js';
+import sfxManager from '../SfxManager.js';
 
 const DEFAULT_STORY_BACKGROUND = '/images/background/BSVBackground.png';
 
@@ -440,11 +442,13 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
 
     const candidates = presentationConfig.ambientCandidates || [];
     if (!candidates.length) return;
+    // Follows the music volume in Options (off by default).
+    if (!(musicManager.getVolume() > 0)) return;
 
     const audio = new Audio();
     ambientAudioRef.current = audio;
     audio.loop = true;
-    audio.volume = presentationConfig.ambientVolume;
+    audio.volume = Math.min(1, presentationConfig.ambientVolume * musicManager.getVolume() * 2);
     audio.preload = 'none';
 
     let index = 0;
@@ -488,10 +492,12 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
 
     const candidates = presentationConfig.introStingerCandidates || [];
     if (!candidates.length) return;
+    // Follows the sound effects volume in Options (off by default).
+    if (!(sfxManager.getVolume() > 0)) return;
 
     introStingerPlayedForNodeRef.current = node.id;
     const stinger = new Audio();
-    stinger.volume = presentationConfig.stingerVolume;
+    stinger.volume = Math.min(1, presentationConfig.stingerVolume * sfxManager.getVolume() * 2);
     stinger.preload = 'none';
 
     let index = 0;
