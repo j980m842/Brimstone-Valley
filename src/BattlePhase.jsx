@@ -731,7 +731,7 @@ import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
-import OptionsModal from './OptionsModal.jsx';
+import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
@@ -3604,7 +3604,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
 
       <div className="bp-menu-anchor">
-        <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu">☰ Menu</button>
+        <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu" title="Menu"><GearIcon /></button>
       </div>
       {menuOpen && (
         <OptionsModal

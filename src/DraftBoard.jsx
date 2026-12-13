@@ -9,7 +9,7 @@ import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
 import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
-import OptionsModal from './OptionsModal.jsx';
+import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -949,7 +949,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // Menu (options + forfeit), on the right just above the hero pool, same as in battle.
   const menuButton = (
     <div className="bp-menu-anchor">
-      <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu">☰ Menu</button>
+      <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu" title="Menu"><GearIcon /></button>
     </div>
   );
   const menuModal = menuOpen ? (

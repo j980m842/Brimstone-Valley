@@ -2126,8 +2126,9 @@ html.phone-portrait img { -webkit-user-drag: none; }
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
+  justify-content: center;
+  padding: 5px;
+  line-height: 0;
   font-family: 'Palatino Linotype', Palatino, Georgia, serif;
   font-size: 0.75rem;
   font-weight: 700;
