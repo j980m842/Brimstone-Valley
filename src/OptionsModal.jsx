@@ -434,8 +434,8 @@ function HeroCompendiumOverlay({ heroes, onClose }) {
 }
 
 // Gear icon for the in-game menu button (draft and battle).
-// Filled amber gear with a dark brown rim and hub; no box behind it.
-export function GearIcon({ size = 26 }) {
+// Chunky 8-tooth amber gear with a dark brown rim and hub; no box behind it.
+export function GearIcon({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="-1 -1 26 26" aria-hidden="true">
       <defs>
@@ -445,9 +445,9 @@ export function GearIcon({ size = 26 }) {
           <stop offset="1" stopColor="#9a5a1c" />
         </linearGradient>
       </defs>
-      <g fill="url(#bv-gear-fill)" stroke="#3b2208" strokeWidth="1.3" strokeLinejoin="round">
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        <circle cx="12" cy="12" r="3.2" fill="#3b2208" stroke="#c98a3a" strokeWidth="0.8" />
+      <g fill="url(#bv-gear-fill)" stroke="#3b2208" strokeWidth="1.1" strokeLinejoin="round">
+        <path d="M9.86 4.29L9.86 1.01A11.2 11.2 0 0 1 14.14 1.01L14.14 4.29A8.0 8.0 0 0 1 15.94 5.04L15.94 5.04L18.26 2.71A11.2 11.2 0 0 1 21.29 5.74L18.96 8.06A8.0 8.0 0 0 1 19.71 9.86L19.71 9.86L22.99 9.86A11.2 11.2 0 0 1 22.99 14.14L19.71 14.14A8.0 8.0 0 0 1 18.96 15.94L18.96 15.94L21.29 18.26A11.2 11.2 0 0 1 18.26 21.29L15.94 18.96A8.0 8.0 0 0 1 14.14 19.71L14.14 19.71L14.14 22.99A11.2 11.2 0 0 1 9.86 22.99L9.86 19.71A8.0 8.0 0 0 1 8.06 18.96L8.06 18.96L5.74 21.29A11.2 11.2 0 0 1 2.71 18.26L5.04 15.94A8.0 8.0 0 0 1 4.29 14.14L4.29 14.14L1.01 14.14A11.2 11.2 0 0 1 1.01 9.86L4.29 9.86A8.0 8.0 0 0 1 5.04 8.06L5.04 8.06L2.71 5.74A11.2 11.2 0 0 1 5.74 2.71L8.06 5.04A8.0 8.0 0 0 1 9.86 4.29Z" />
+        <circle cx="12" cy="12" r="3.3" fill="#3b2208" stroke="#c98a3a" strokeWidth="0.7" />
       </g>
     </svg>
   );
