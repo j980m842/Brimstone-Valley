@@ -547,7 +547,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   router.get('/me', handler((req) => {
     const p = authPlayer(req);
-    return { ok: true, id: p.id, name: p.name, username: p.username || null, rating: p.username ? ratingOf(p) : null, ratedGames: p.ratedGames || 0, pushCount: (p.push || []).length };
+    return { ok: true, id: p.id, name: p.name, username: p.username || null, rating: p.username ? ratingOf(p) : null, ratedGames: p.ratedGames || 0, pushCount: (p.push || []).length, experience: p.experience || null };
   }));
 
   router.post('/me', handler((req) => {
@@ -562,8 +562,13 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         if (key) m.players[key].name = name;
       }
     }
+    const experience = req.body && req.body.experience;
+    if ((experience === 'new' || experience === 'experienced') && experience !== p.experience) {
+      p.experience = experience;
+      changed = true;
+    }
     if (changed) savePlayers();
-    return { ok: true, id: p.id, name: p.name };
+    return { ok: true, id: p.id, name: p.name, experience: p.experience || null };
   }));
 
   // Top players, and where the asking player stands.

@@ -1,4 +1,4 @@
-// Everything Trial by Fire says, in order. Edit the words here.
+// Everything First Blood (the guided first game, once called Trial by Fire) says, in order. Edit the words here.
 //   title  : small heading on the panel (optional)
 //   text   : the instruction
 //   focus  : on the hero card, which part to light up
@@ -17,8 +17,8 @@ const MY_BOARD = '[data-guide="board-p1"]';
 const MY_RESERVE = '[data-guide="board-p1-reserve"]';
 const THEIR_BOARD = '[data-guide="board-p2"]';
 
-export const TRIAL_NAME = 'Trial by Fire';
-export const TRIAL_NOTE = 'Your first battle starts here';
+export const TRIAL_NAME = 'First Blood';
+export const TRIAL_NOTE = 'Start here';
 
 // Draft: before the first pick.
 export const DRAFT_INTRO = [

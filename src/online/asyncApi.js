@@ -115,6 +115,8 @@ export const renamePlayer = async (name) => {
 
 export const checkIdentity = () => call('GET', '/me');
 
+export const setPlayerExperience = (experience) => call('POST', '/me', { experience });
+
 // A link that signs this same player in on another device.
 export const deviceLink = () => {
   const who = getIdentity();

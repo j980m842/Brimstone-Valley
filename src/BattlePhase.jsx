@@ -735,6 +735,7 @@ import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackS
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
 import GuidePanel from './trial/GuidePanel.jsx';
+import { setExperience } from './experience.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
@@ -1432,6 +1433,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState, normalizedBattleSpeed]);
+
+  // Finishing a First Blood game makes the player Experienced.
+  useEffect(() => {
+    if (gameOver && trial) setExperience('experienced');
+  }, [gameOver, trial]);
 
   useEffect(() => {
     if (!gameOver) {

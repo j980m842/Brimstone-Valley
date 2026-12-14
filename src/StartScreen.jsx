@@ -3,6 +3,7 @@ import { loginWithEmail, registerWithEmail, getStoredSession, clearSession, getP
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
 import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
+import { useExperience } from './experience.js';
 import HeroCompendium from './HeroCompendium.jsx';
 
 export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound, socket, playFabUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
@@ -16,6 +17,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
   // 'main' (Play, Leaderboard, Hero Compendium, Options) or 'play' (the modes).
   const [menuView, setMenuView] = useState('main');
+  const isNewPlayer = useExperience() === 'new';
   const [showCompendium, setShowCompendium] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [playerStats, setPlayerStats] = useState(null);
@@ -445,16 +447,18 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
       {!showOnlineMenu && menuView === 'play' && (
         <>
           <button
-            className="bv-menu-btn bv-menu-btn--gold bv-menu-trial"
+            className={`bv-menu-btn ${isNewPlayer ? 'bv-menu-btn--gold bv-menu-trial bv-menu-start-here' : 'bv-menu-btn--iron'}`}
             onClick={() => {
               musicManager.tryPlay();
               onSelectMode('trial');
             }}
           >
-            <span className="bv-menu-btn-stack">
-              <span>{TRIAL_NAME}</span>
-              <span className="bv-menu-btn-note">{TRIAL_NOTE}</span>
-            </span>
+            {isNewPlayer ? (
+              <span className="bv-menu-btn-stack">
+                <span>{TRIAL_NAME}</span>
+                <span className="bv-menu-btn-note">{TRIAL_NOTE}</span>
+              </span>
+            ) : TRIAL_NAME}
           </button>
 
           <button

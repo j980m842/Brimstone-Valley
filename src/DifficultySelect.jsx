@@ -1,4 +1,5 @@
 import React from 'react';
+import { TRIAL_NAME } from './trial/trialScript.js';
 
 export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null }) {
   const difficulties = [
@@ -29,7 +30,7 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
       }}
     >
       <h1 className="bv-menu-heading">Choose Your Foe</h1>
-      {trial ? <div className="bv-menu-subheading">Trial by Fire</div> : null}
+      {trial ? <div className="bv-menu-subheading">{TRIAL_NAME}</div> : null}
 
       {trial && onDuelFriend ? (
         <button className="bv-menu-btn bv-menu-btn--crimson" onClick={onDuelFriend}>

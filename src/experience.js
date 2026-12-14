@@ -1,0 +1,73 @@
+// The player's experience level: 'new' (the default, for guests and every
+// account) or 'experienced'. While it is 'new', First Blood is highlighted on
+// the Play menu with "Start here"; finishing a First Blood game sets it to
+// 'experienced'. It can be changed back any time in Options.
+// Kept on this device, and on the player's duel-server record when they have
+// one, so a signed-in account carries it to other devices.
+import { useEffect, useState } from 'react';
+import * as asyncApi from './online/asyncApi.js';
+
+const KEY = 'bv-experience';
+const EVENT = 'bv-experience';
+export const EXPERIENCE_LEVELS = ['new', 'experienced'];
+
+const valid = (v) => EXPERIENCE_LEVELS.includes(v);
+
+export const getExperience = () => {
+  try {
+    const v = localStorage.getItem(KEY);
+    return valid(v) ? v : 'new';
+  } catch (e) {
+    return 'new';
+  }
+};
+
+const setLocal = (v) => {
+  try { localStorage.setItem(KEY, v); } catch (e) {}
+  try { window.dispatchEvent(new Event(EVENT)); } catch (e) {}
+};
+
+export const setExperience = (v) => {
+  if (!valid(v)) return;
+  setLocal(v);
+  if (asyncApi.getIdentity()) asyncApi.setPlayerExperience(v).catch(() => {});
+};
+
+// Brings this device in line with the player's record: the record wins when
+// it has a level; a record without one takes this device's.
+export const syncExperience = async () => {
+  if (!asyncApi.getIdentity()) return;
+  try {
+    const me = await asyncApi.checkIdentity();
+    if (me && valid(me.experience)) {
+      if (me.experience !== getExperience()) setLocal(me.experience);
+    } else {
+      await asyncApi.setPlayerExperience(getExperience());
+    }
+  } catch (e) { /* offline: keep this device's level */ }
+};
+
+// Signing in picks up the account's level; signing out makes this device a
+// fresh guest again, who starts as new.
+export const watchIdentityForExperience = () => {
+  const onId = () => {
+    if (asyncApi.getIdentity()) syncExperience();
+    else setLocal('new');
+  };
+  window.addEventListener(asyncApi.IDENTITY_EVENT, onId);
+  return () => window.removeEventListener(asyncApi.IDENTITY_EVENT, onId);
+};
+
+export function useExperience() {
+  const [level, setLevel] = useState(getExperience);
+  useEffect(() => {
+    const on = () => setLevel(getExperience());
+    window.addEventListener(EVENT, on);
+    window.addEventListener('storage', on);
+    return () => {
+      window.removeEventListener(EVENT, on);
+      window.removeEventListener('storage', on);
+    };
+  }, []);
+  return level;
+}

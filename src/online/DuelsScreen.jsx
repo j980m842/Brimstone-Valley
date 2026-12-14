@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 import { alertSupport, enableTurnAlerts, syncSubscription } from './pushAlerts.js';
+import { TRIAL_NAME } from '../trial/trialScript.js';
 
 // "Duels": async matches against friends. Challenge someone with a link,
 // see whose turn it is in each duel, and turn on alerts.
@@ -179,7 +180,7 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
     <div className="duel-invite-wrap">
       <div className="bv-menu-panel duel-panel duel-invite">
         <div className="duel-invite-crest" aria-hidden="true">⚔</div>
-        <div className="duel-invite-title">{challenger} challenges you to {info.trial ? 'Trial by Fire' : 'a duel'}!</div>
+        <div className="duel-invite-title">{challenger} challenges you to {info.trial ? TRIAL_NAME : 'a duel'}!</div>
         <div className="duel-note">
           {info.trial ? 'A guided first game: it shows you how everything works as you play. ' : 'Draft your heroes and fight it out at your own pace. '}
           You'll each take your turn whenever you open the game.
@@ -231,7 +232,7 @@ export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
   return (
     <div className={`duel-row duel-row--${tone}`}>
       <button className="duel-row-main" onClick={() => (m.status === 'open' ? onShare(m) : onOpen(m))}>
-        <span className="duel-row-name">{m.status === 'open' ? (m.trial ? 'Open challenge · Trial by Fire' : 'Open challenge') : `vs ${opp}${m.trial ? ' · Trial by Fire' : ''}`}</span>
+        <span className="duel-row-name">{m.status === 'open' ? (m.trial ? `Open challenge · ${TRIAL_NAME}` : 'Open challenge') : `vs ${opp}${m.trial ? ` · ${TRIAL_NAME}` : ''}`}</span>
         <span className="duel-row-line">{line}</span>
         <span className="duel-row-time">{timeAgo(m.updatedAt)}</span>
       </button>
@@ -339,7 +340,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
   return (
     <div className="bv-menu duel-screen">
       <h1 className="bv-menu-heading">Duels</h1>
-      {trial && !inviteCode ? <div className="bv-menu-subheading">Trial by Fire</div> : null}
+      {trial && !inviteCode ? <div className="bv-menu-subheading">{TRIAL_NAME}</div> : null}
 
       {inviteCode ? (
         <InvitePanel

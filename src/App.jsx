@@ -24,6 +24,7 @@ import * as asyncApi from './online/asyncApi.js';
 import * as cloudSync from './online/cloudSync.js';
 import AccountModal from './online/AccountModal.jsx';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
+import { syncExperience, watchIdentityForExperience } from './experience.js';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
 // Links into the game: ?c=CODE (a duel challenge), ?match=ID (open a duel,
@@ -394,6 +395,12 @@ function App() {
       setLocalSaves(listSinglePlayerSaves());
     }
   };
+
+  // New/Experienced follows the signed-in player across devices.
+  useEffect(() => {
+    syncExperience();
+    return watchIdentityForExperience();
+  }, []);
 
   // ---------- account ----------
   const [who, setWho] = useState(() => asyncApi.getIdentity());

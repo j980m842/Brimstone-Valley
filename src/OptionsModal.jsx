@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import musicManager from './MusicManager';
 import sfxManager from './SfxManager';
+import { getExperience, setExperience } from './experience.js';
+import { TRIAL_NAME } from './trial/trialScript.js';
 import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED } from './playbackSettings.js';
 
 // UI Scale options
@@ -76,6 +78,8 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   });
   const [playMode, setPlayModeState] = useState(getPlayMode());
   const [playSpeed, setPlaySpeedState] = useState(getPlaySpeed());
+  const [experience, setExperienceState] = useState(getExperience());
+  const chooseExperience = (v) => { setExperienceState(v); setExperience(v); };
 
   // Update music manager when settings change
   const handleMusicTypeChange = (type) => {
@@ -225,6 +229,21 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <h2 style={titleStyle}>Options</h2>
+
+        {/* Experience: 'new' highlights First Blood on the Play menu */}
+        <div style={inGame ? { display: 'none' } : sectionStyle}>
+          <label style={labelStyle}>🛡️ Experience</label>
+          <div style={toggleContainerStyle}>
+            {[{ value: 'new', label: 'New' }, { value: 'experienced', label: 'Experienced' }].map((o) => (
+              <button key={o.value} style={toggleButtonStyle(experience === o.value)} onClick={() => chooseExperience(o.value)}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#888' }}>
+            New players see {TRIAL_NAME} marked "Start here". Finishing a {TRIAL_NAME} game sets this to Experienced.
+          </div>
+        </div>
 
         {/* Music Type Toggle */}
         <div style={sectionStyle}>
