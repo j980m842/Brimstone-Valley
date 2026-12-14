@@ -1437,6 +1437,14 @@ html.phone-portrait body {
   padding: 2px 8px;
   text-align: center;
 }
+/* Phone draft: keep the instructions clear of the menu gear at the right,
+   so a long notice wraps instead of running up to it (equal on both sides
+   to stay centered). */
+.draft-portrait .bv-instruction-area {
+  padding-left: 62px;
+  padding-right: 62px;
+  padding-bottom: 6px;
+}
 .bv-instruction {
   color: #fff;
   font-size: 20px;
