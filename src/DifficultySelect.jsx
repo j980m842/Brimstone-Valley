@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function DifficultySelect({ onSelectDifficulty, onBack }) {
+export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null }) {
   const difficulties = [
     { id: 'super-easy', name: 'Super Easy', variant: 'jade', note: 'A gentle first skirmish' },
     { id: 'easy', name: 'Easy', variant: 'tide', note: 'A fair contest' },
@@ -29,6 +29,16 @@ export default function DifficultySelect({ onSelectDifficulty, onBack }) {
       }}
     >
       <h1 className="bv-menu-heading">Choose Your Foe</h1>
+      {trial ? <div className="bv-menu-subheading">Trial by Fire</div> : null}
+
+      {trial && onDuelFriend ? (
+        <button className="bv-menu-btn bv-menu-btn--crimson" onClick={onDuelFriend}>
+          <span className="bv-menu-btn-stack">
+            <span>Duel a Friend</span>
+            <span className="bv-menu-btn-note">Send a link; you both get the guided game</span>
+          </span>
+        </button>
+      ) : null}
 
       {difficulties.map((diff) => (
         <button

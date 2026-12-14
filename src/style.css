@@ -2498,3 +2498,61 @@ html.phone-portrait img { -webkit-user-drag: none; }
 }
 .bv-compendium-card:active { transform: scale(0.96); }
 .bv-menu.bv-compendium { background: radial-gradient(ellipse at 50% 30%, #1c120a, #080503 75%) !important; }
+
+/* ---------- Swipe a match left to forfeit ---------- */
+.swipe-row { position: relative; overflow: hidden; border-radius: 5px; }
+.swipe-row-action {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 104px;
+  border: none;
+  border-radius: 5px;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fbe9d0;
+  background: linear-gradient(180deg, #8e1d24, #4a0a10);
+  cursor: pointer;
+}
+.swipe-row-front {
+  position: relative;
+  transition: transform 0.18s ease-out;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.swipe-row-front--drag { transition: none; }
+.swipe-row-front > .duel-row { background: linear-gradient(180deg, rgb(42, 30, 20), rgb(20, 14, 9)); }
+.duel-swipe-hint { width: min(400px, 92vw); text-align: center; font-family: Georgia, serif; font-size: 0.78rem; color: rgba(243, 230, 200, 0.5); margin-top: -2px; }
+
+.forfeit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  animation: forfeitFade 0.15s ease-out;
+}
+@keyframes forfeitFade { from { opacity: 0; } to { opacity: 1; } }
+.forfeit-box {
+  width: min(90vw, 360px);
+  font-family: 'Cinzel', 'Trajan Pro', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  padding: 20px 18px 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3a2e22, #1a140e);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 14px 40px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 220, 160, 0.12);
+  text-align: center;
+  color: var(--menu-ink, #f3e6c8);
+}
+.forfeit-title { font-weight: 700; font-size: 1.15rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--menu-gold-hi, #f0d08a); }
+.forfeit-text { margin-top: 8px; font-family: Georgia, serif; font-size: 0.95rem; line-height: 1.4; color: rgba(243, 230, 200, 0.85); }
+.forfeit-buttons { display: flex; gap: 10px; margin-top: 16px; }
+.forfeit-buttons > .bv-menu-btn { flex: 1 1 0; min-height: 44px; font-family: inherit; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.forfeit-buttons > .bv-menu-btn--crimson { --tint-hi: #7a1420; --tint-lo: #2e060b; }
+
+.bv-menu-subheading { margin-top: -14px; font-family: Georgia, serif; font-size: 0.95rem; letter-spacing: 0.12em; text-transform: uppercase; color: #f6dfa4; }

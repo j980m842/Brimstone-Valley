@@ -26,6 +26,7 @@ export const DRAFT_INTRO = [
   { title: 'The draft', anchor: POOL, place: 'above', text: 'You and your opponent take turns picking from these 16 heroes until each of you has seven. No bans this time.' },
 ];
 export const DRAFT_PICK_PROMPT = { title: 'Your first pick', anchor: POOL, place: 'above', text: 'Pick your first hero: tap any hero below.' };
+export const DRAFT_WAIT_PROMPT = { title: 'Your opponent picks first', anchor: POOL, place: 'above', text: 'When it’s your turn, tap any hero below to pick it.' };
 
 // The hero card, one part at a time.
 export const CARD_STEPS = [
@@ -43,6 +44,7 @@ export const CARD_STEPS = [
 // Placing the first hero.
 export const PLACE_STEPS = [
   { title: 'Combat area', anchor: COMBAT_FRAME, place: 'below', ring: false, text: 'Five of your heroes fight in the 3×3 Combat area. The row nearest the enemy is your Front row, then Middle, then Back.' },
+  { title: 'Lanes', anchor: COMBAT_FRAME, place: 'below', ring: false, text: 'Each column is a lane, lined up with the enemy lane straight across. Some spells stay in their lane: a projectile flies straight across and hits the first enemy in its path. So the column you choose decides who a hero can hit, and who can hit it.' },
   { title: 'Reserve area', anchor: RESERVE_FRAME, place: 'below', ring: false, text: 'Two more wait in the Reserve area. They don’t gain Energy, can’t cast and can’t be hit. You can bring them in between rounds.' },
   { title: 'Then, battle', at: 'center', text: 'Once both sides have placed all seven heroes, the battle begins.' },
 ];
@@ -58,9 +60,11 @@ export const DRAFT_AFTER = [
 export const BATTLE_INTRO = [
   { title: 'Rounds', anchor: '.bp-portrait-round', place: 'below', at: 'center', text: 'The battle is fought in rounds. Nobody takes turns: once a round starts, it plays itself out.' },
   { title: 'Energy', anchor: MY_BOARD, place: 'above', text: 'Every round starts with Energy. Each hero in the Combat area gains Energy equal to its Speed. Reserve heroes gain none.' },
-  { title: 'The Energy cascade', anchor: '.bp-portrait-middle', place: 'below', ring: false, at: 'center', text: 'Then every hero with enough Energy for its row’s spell casts it: the hero with the most Energy first, then the next most, and so on down, across both sides.' },
+  { title: 'The Energy cascade', anchor: '.bp-portrait-middle', place: 'below', ring: false, at: 'center', text: 'Then heroes cast one at a time, in Energy order across both sides: the hero with the most Energy casts first, then the next most, and so on down. A hero casts only when the cascade reaches it.' },
+  { title: 'Same Energy: book order', anchor: MY_BOARD, place: 'above', text: 'Heroes with the same Energy go in book order: Front row first, then Middle, then Back, reading each row left to right. Each side reads its own board from its own seat.', textDesktop: 'Heroes with the same Energy go in book order: Front row first, then Middle, then Back, reading each row from the top down. Each side reads its own board from its own seat.' },
+  { title: 'Ties', anchor: '.bp-sign-slot', place: 'below', text: 'If heroes on both sides have the same Energy and the same spot in book order, the side holding the priority arrow goes first. Then the arrow passes to the other side.' },
+  { title: 'Placing for the cascade', anchor: MY_BOARD, place: 'above', text: 'So a hero’s spot sets more than its spell: it also decides who goes first on a tie. If two of your heroes will often have the same Energy, put the one that should act first earlier in book order.' },
   { title: 'Saving up', anchor: MY_BOARD, place: 'above', text: 'Casting spends Energy, and leftover Energy carries into the next round. A slow hero with a costly spell may need a few rounds to save up.' },
-  { title: 'Ties', anchor: '.bp-sign-slot', place: 'below', text: 'When heroes on both sides have the same Energy, the side holding the priority arrow goes first. Then the arrow passes to the other side.' },
   { title: 'Between rounds', anchor: MY_RESERVE, place: 'above', text: 'Between rounds, each side gets two moves: shift heroes around, or bring one in from Reserve. A hero in a new row casts that row’s spell.' },
   { title: 'Winning', anchor: THEIR_BOARD, place: 'below', text: 'Knock out every hero in your opponent’s Combat area to win. Heroes in Reserve don’t count, so bring yours in before it’s too late.' },
 ];

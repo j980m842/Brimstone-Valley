@@ -179,9 +179,10 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
     <div className="duel-invite-wrap">
       <div className="bv-menu-panel duel-panel duel-invite">
         <div className="duel-invite-crest" aria-hidden="true">⚔</div>
-        <div className="duel-invite-title">{challenger} challenges you to a duel!</div>
+        <div className="duel-invite-title">{challenger} challenges you to {info.trial ? 'Trial by Fire' : 'a duel'}!</div>
         <div className="duel-note">
-          Draft your heroes and fight it out at your own pace. You'll each take your turn whenever you open the game.
+          {info.trial ? 'A guided first game: it shows you how everything works as you play. ' : 'Draft your heroes and fight it out at your own pace. '}
+          You'll each take your turn whenever you open the game.
         </div>
         {error ? <div className="duel-error">{error}</div> : null}
         {me ? (
@@ -230,7 +231,7 @@ export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
   return (
     <div className={`duel-row duel-row--${tone}`}>
       <button className="duel-row-main" onClick={() => (m.status === 'open' ? onShare(m) : onOpen(m))}>
-        <span className="duel-row-name">{m.status === 'open' ? 'Open challenge' : `vs ${opp}`}</span>
+        <span className="duel-row-name">{m.status === 'open' ? (m.trial ? 'Open challenge · Trial by Fire' : 'Open challenge') : `vs ${opp}${m.trial ? ' · Trial by Fire' : ''}`}</span>
         <span className="duel-row-line">{line}</span>
         <span className="duel-row-time">{timeAgo(m.updatedAt)}</span>
       </button>
@@ -238,14 +239,14 @@ export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
         <button className="duel-row-x" title="Call off this challenge" onClick={() => onCancel(m)}>✕</button>
       ) : m.status === 'finished' ? (
         <button className="duel-row-x" title="Remove from list" onClick={() => onHide(m)}>✕</button>
-      ) : (
+      ) : onResign ? (
         <button className="duel-row-x duel-row-flag" title="Give up this duel" onClick={() => onResign(m)}>⚑</button>
-      )}
+      ) : null}
     </div>
   );
 }
 
-export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMatch, onOpenMatches, onBack, refreshKey = 0, onYourTurnCount, localOpenCount = 0 }) {
+export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMatch, onOpenMatches, onBack, refreshKey = 0, onYourTurnCount, localOpenCount = 0, trial = false }) {
   const [me, setMe] = useState(() => api.getIdentity());
   const [matches, setMatches] = useState(null);
   const [error, setError] = useState('');
@@ -288,7 +289,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     setBusy(true);
     setError('');
     try {
-      const m = await api.createChallenge(localOpenCount);
+      const m = await api.createChallenge(localOpenCount, { trial });
       const result = await shareChallenge(m.code, me && me.name);
       setShareState({ code: m.code, result });
       load();
@@ -338,6 +339,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
   return (
     <div className="bv-menu duel-screen">
       <h1 className="bv-menu-heading">Duels</h1>
+      {trial && !inviteCode ? <div className="bv-menu-subheading">Trial by Fire</div> : null}
 
       {inviteCode ? (
         <InvitePanel
@@ -355,7 +357,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
           <button className="bv-menu-btn bv-menu-btn--crimson" disabled={busy || atCap} onClick={newChallenge}>
             <span className="bv-menu-btn-stack">
               <span>{busy ? 'Preparing…' : 'Challenge a Friend'}</span>
-              <span className="bv-menu-btn-note">{atCap ? `You have ${api.MAX_OPEN_MATCHES} open matches. Finish one first.` : 'Send a link by text; play at your own pace'}</span>
+              <span className="bv-menu-btn-note">{atCap ? `You have ${api.MAX_OPEN_MATCHES} open matches. Finish one first.` : trial ? 'A guided first game for you both, sent by link' : 'Send a link by text; play at your own pace'}</span>
             </span>
           </button>
 

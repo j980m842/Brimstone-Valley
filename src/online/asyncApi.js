@@ -135,7 +135,7 @@ export const getLeaderboard = () => call('GET', '/leaderboard', undefined, { aut
 export const challengeLink = (code) => `${appUrl()}?c=${encodeURIComponent(code)}`;
 
 export const MAX_OPEN_MATCHES = 5;
-export const createChallenge = async (localOpen = 0) => (await call('POST', '/challenges', { localOpen })).match;
+export const createChallenge = async (localOpen = 0, { trial = false } = {}) => (await call('POST', '/challenges', { localOpen, ...(trial ? { trial: true } : {}) })).match;
 export const lookupChallenge = (code) => call('GET', `/challenges/${encodeURIComponent(code)}`, undefined, { auth: false });
 export const acceptChallenge = async (code, localOpen = 0) => (await call('POST', `/challenges/${encodeURIComponent(code)}/accept`, { localOpen })).match;
 export const listMatches = async () => (await call('GET', '/matches')).matches;

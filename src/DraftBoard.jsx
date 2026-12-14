@@ -11,7 +11,7 @@ import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import GuidePanel from './trial/GuidePanel.jsx';
-import { DRAFT_INTRO, DRAFT_PICK_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
+import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -628,10 +628,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // Trial by Fire guide through the draft:
   //   intro -> pick (tap a hero) -> card (its card, part by part) -> place
   //   (combat/reserve explained) -> placeWait (tap a slot) -> after -> done
-  const [trialStage, setTrialStage] = useState('intro');
+  const myPickCount = localPlayerId === 'player2' ? countPicks(p2Main, p2Reserve) : countPicks(p1Main, p1Reserve);
+  const myTurnToPick = !!(currentAction && currentAction.type === 'pick' && (!localPlayerId || currentAction.player === localPlayerId));
+  // Coming back to a duel already under way: the guide has been seen.
+  const [trialStage, setTrialStage] = useState(() => (myPickCount >= 1 ? 'done' : 'intro'));
   const [trialIdx, setTrialIdx] = useState(0);
   const [trialHero, setTrialHero] = useState(null);
-  const myPickCount = countPicks(p1Main, p1Reserve);
   useEffect(() => {
     if (!isTrial) return;
     // Placed a hero some other way (e.g. dragged on desktop): skip ahead.
@@ -657,7 +659,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} />;
     };
     if (trialStage === 'intro') trialPanel = panelFor(DRAFT_INTRO, 'pick', 'bottom');
-    else if (trialStage === 'pick') trialPanel = <GuidePanel title={DRAFT_PICK_PROMPT.title} text={DRAFT_PICK_PROMPT.text} at="bottom" anchor={DRAFT_PICK_PROMPT.anchor} place={DRAFT_PICK_PROMPT.place} />;
+    else if (trialStage === 'pick') {
+      const st = myTurnToPick ? DRAFT_PICK_PROMPT : DRAFT_WAIT_PROMPT;
+      trialPanel = <GuidePanel key={st.title} title={st.title} text={st.text} at="bottom" anchor={st.anchor} place={st.place} />;
+    }
     else if (trialStage === 'card' && trialHero) {
       const st = trialCardSteps[trialIdx] || trialCardSteps[0];
       trialCard = <HeroCardOverlay tile={{ hero: trialHero }} guide={{ focus: st.focus || null }} onClose={() => {}} />;

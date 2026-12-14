@@ -19,6 +19,7 @@ import express from 'express';
 import { makeEmptyMain, makeReserve, processMove, indexToRow } from '../shared/gameLogic.js';
 import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
+import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
 import { rateMatch, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -41,10 +42,15 @@ export const DRAFT_ACTIONS = PICK_ORDER.flatMap((p) => [
   { type: 'ban', player: p === 'player1' ? 'player2' : 'player1' },
   { type: 'pick', player: p }
 ]);
+// Trial by Fire (the guided first game) has no bans.
+const TRIAL_ACTIONS = PICK_ORDER.map((p) => ({ type: 'pick', player: p }));
+const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : DRAFT_ACTIONS);
+// Finished duels kept in each player's list (the newest ones).
+const HISTORY_LIMIT = 20;
 
 const isDraftableHero = (hero) => hero && hero.draftable !== false;
-const sampleHeroes = (n) => {
-  const pool = HEROES.filter(isDraftableHero);
+const sampleHeroes = (n, source = HEROES) => {
+  const pool = source.filter(isDraftableHero);
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = crypto.randomInt(i + 1);
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -185,7 +191,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   const turnOf = (m) => {
     if (!m || m.status !== 'active' || !m.state) return null;
     const s = m.state;
-    if (s.phase === 'draft') return DRAFT_ACTIONS[s.step || 0]?.player || null;
+    if (s.phase === 'draft') return actionsFor(s)[s.step || 0]?.player || null;
     if (s.phase === 'movement' && s.movementPhase) {
       const mover = s.movementPhase.sequence[s.movementPhase.index];
       return mover === 'p1' ? 'player1' : mover === 'p2' ? 'player2' : null;
@@ -337,7 +343,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   const applyDraftAction = (m, playerKey, action) => {
     const state = m.state;
-    const current = DRAFT_ACTIONS[state.step || 0];
+    const current = actionsFor(state)[state.step || 0];
     if (!current || current.player !== playerKey) throw new HttpError(409, 'Not your turn');
     const heroName = String(action.heroName || '');
     const poolHero = (state.availableHeroes || []).find((h) => h && h.name === heroName);
@@ -376,7 +382,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     state.step = (state.step || 0) + 1;
   };
 
-  const draftDone = (state) => (state.step || 0) >= DRAFT_ACTIONS.length
+  const draftDone = (state) => (state.step || 0) >= actionsFor(state).length
     || (countPicks(state, 'player1') >= 7 && countPicks(state, 'player2') >= 7);
 
   // ---------- views ----------
@@ -390,6 +396,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       status: m.status,
       mySide: playerKey,
       opponentName: opp ? opp.name : null,
+      trial: !!m.trial,
       yourTurn: turnOf(m) === playerKey,
       phase: m.state ? m.state.phase : null,
       roundNumber: m.state ? (m.state.roundNumber || 0) : 0,
@@ -447,7 +454,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         const r = m.rating && m.rating[key];
         if (r) body += ` Rating ${r.after} (${r.change >= 0 ? '+' : ''}${r.change}).`;
       } else if (m.state.phase === 'draft') {
-        const a = DRAFT_ACTIONS[m.state.step || 0];
+        const a = actionsFor(m.state)[m.state.step || 0];
         body = `${oppName} is waiting on your ${a && a.type === 'ban' ? 'ban' : 'pick'}.`;
       } else if (m.state.phase === 'movement') {
         const last = (m.rounds || [])[m.rounds.length - 1];
@@ -626,7 +633,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       state: null,
       rounds: [],
       seen: { player1: 0, player2: 0 },
-      winner: null
+      winner: null,
+      trial: !!(req.body && req.body.trial)
     };
     matches.set(id, m);
     codes.set(code, id);
@@ -641,6 +649,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     return {
       ok: true,
       challenger: m.players.player1 ? m.players.player1.name : null,
+      trial: !!m.trial,
       status: m.status,
       matchId: m.id
     };
@@ -670,10 +679,11 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         p1Reserve: makeReserve('player1'),
         p2Main: makeEmptyMain('player2'),
         p2Reserve: makeReserve('player2'),
-        availableHeroes: jsonClone(sampleHeroes(DRAFT_POOL_SIZE)),
+        availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE)),
         bans: [],
         priorityPlayer: 'player1',
-        gameMode: 'classic'
+        gameMode: 'classic',
+        ...(m.trial ? { trial: true } : {})
       };
       saveMatch(m);
       // The challenger hears that the duel is on; the first ban is player 2's.
@@ -690,8 +700,38 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     });
   }));
 
+  // Match history: each player keeps only their newest HISTORY_LIMIT finished
+  // duels. Older ones leave their list, and once neither player lists one and
+  // it's past the week the rating limit looks back on, its file is deleted.
+  const trimHistory = (playerId) => {
+    const done = [];
+    for (const m of matches.values()) {
+      const key = playerKeyFor(m, playerId);
+      if (key && m.status === 'finished' && !m.hiddenFor?.[key]) done.push({ m, key });
+    }
+    if (done.length <= HISTORY_LIMIT) return;
+    done.sort((a, b) => (b.m.finishedAt || b.m.updatedAt || 0) - (a.m.finishedAt || a.m.updatedAt || 0));
+    for (const { m, key } of done.slice(HISTORY_LIMIT)) {
+      m.hiddenFor = { ...(m.hiddenFor || {}), [key]: true };
+      writeJson(path.join(matchesDir, `${m.id}.json`), m);
+    }
+  };
+  const HISTORY_KEEP_FILE_MS = 8 * 24 * 60 * 60 * 1000;
+  const dropOldHistory = () => {
+    const cutoff = Date.now() - HISTORY_KEEP_FILE_MS;
+    for (const m of [...matches.values()]) {
+      if (m.status !== 'finished' || (m.finishedAt || 0) > cutoff) continue;
+      const listed = ['player1', 'player2'].some((k) => m.players[k] && !m.hiddenFor?.[k]);
+      if (listed) continue;
+      matches.delete(m.id);
+      if (m.code) codes.delete(m.code);
+      try { fs.unlinkSync(path.join(matchesDir, `${m.id}.json`)); } catch (e) {}
+    }
+  };
+
   router.get('/matches', handler((req) => {
     const p = authPlayer(req);
+    trimHistory(p.id);
     const list = [];
     for (const m of matches.values()) {
       const key = playerKeyFor(m, p.id);
@@ -807,6 +847,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   };
   sweep();
   setInterval(sweep, 6 * 60 * 60 * 1000).unref();
+  dropOldHistory();
+  setInterval(dropOldHistory, 24 * 60 * 60 * 1000).unref();
 
   return { matches, players, turnOf };
 }

@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import * as api from './asyncApi.js';
 import { DuelRow, shareChallenge, timeAgo } from './DuelsScreen.jsx';
+import { SwipeRow, ForfeitConfirm } from './SwipeToForfeit.jsx';
 
 // Open Matches: every game in progress in one list, games against the
 // computer saved on this device and duels with friends, so you can hop into
 // whichever one you want to play next. At most MAX_OPEN_MATCHES at a time.
+// Swipe a game left to forfeit it (it always asks first).
 
 const DIFFICULTY_NAMES = { 'super-easy': 'Super Easy', easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
-function LocalRow({ save, onOpen, onAbandon }) {
+function LocalRow({ save, onOpen }) {
   const s = save.state || {};
   const line = s.phase === 'draft' ? 'Drafting · your pick' : `Round ${(s.roundNumber || 0) + 1} · your move`;
   return (
@@ -18,7 +20,6 @@ function LocalRow({ save, onOpen, onAbandon }) {
         <span className="duel-row-line">{line}</span>
         <span className="duel-row-time">{timeAgo(save.savedAt)}</span>
       </button>
-      <button className="duel-row-x duel-row-flag" title="Give up this game" onClick={() => onAbandon(save)}>⚑</button>
     </div>
   );
 }
@@ -39,6 +40,7 @@ export default function OpenMatchesScreen({
 }) {
   const [error, setError] = useState('');
   const [shareMsg, setShareMsg] = useState('');
+  const [confirm, setConfirm] = useState(null); // { text, run }
   const me = api.getIdentity();
 
   const duelList = duels || [];
@@ -55,10 +57,10 @@ export default function OpenMatchesScreen({
     try { await fn(); } catch (e) { setError(e.message); }
     if (onChanged) onChanged();
   };
-  const resign = (m) => {
-    if (!window.confirm(`Give up your duel against ${m.opponentName || 'your opponent'}? They win.`)) return;
-    act(() => api.resignMatch(m.id));
-  };
+  const resign = (m) => setConfirm({
+    text: `Your duel against ${m.opponentName || 'your opponent'} ends and they win.`,
+    run: () => act(() => api.resignMatch(m.id))
+  });
   const cancel = (m) => {
     if (!window.confirm('Call off this challenge? The link will stop working.')) return;
     act(() => api.resignMatch(m.id));
@@ -68,14 +70,15 @@ export default function OpenMatchesScreen({
     const result = await shareChallenge(m.code, me && me.name);
     setShareMsg(result === 'copied' ? 'Challenge link copied. Paste it in a text.' : result === 'failed' ? api.challengeLink(m.code) : '');
   };
-  const abandonLocal = (save) => {
-    if (!window.confirm(`Give up your game against the computer (${DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'AI'})? It will be deleted.`)) return;
-    onAbandonLocal(save.meta.saveId);
-  };
+  const abandonLocal = (save) => setConfirm({
+    text: `Your game against the computer (${DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'AI'}) ends and is deleted.`,
+    run: () => onAbandonLocal(save.meta.saveId)
+  });
 
-  const row = (m) => (
-    <DuelRow key={m.id} m={m} onOpen={(x) => onOpenDuel(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} />
-  );
+  const row = (m) => {
+    const r = <DuelRow key={m.id} m={m} onOpen={(x) => onOpenDuel(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={null} />;
+    return m.status === 'active' ? <SwipeRow key={m.id} onForfeit={() => resign(m)}>{r}</SwipeRow> : r;
+  };
 
   return (
     <div className="bv-menu duel-screen">
@@ -98,7 +101,9 @@ export default function OpenMatchesScreen({
         <div className="duel-group">
           <div className="duel-group-title">Your turn</div>
           {localSaves.map((save) => (
-            <LocalRow key={save.meta.saveId} save={save} onOpen={onOpenLocal} onAbandon={abandonLocal} />
+            <SwipeRow key={save.meta.saveId} onForfeit={() => abandonLocal(save)}>
+              <LocalRow save={save} onOpen={onOpenLocal} />
+            </SwipeRow>
           ))}
           {yourTurnDuels.map(row)}
         </div>
@@ -110,6 +115,10 @@ export default function OpenMatchesScreen({
           {waitingDuels.map(row)}
           {pending.map(row)}
         </div>
+      ) : null}
+
+      {localSaves.length + active.length ? (
+        <div className="duel-swipe-hint">Swipe a match left to forfeit it.</div>
       ) : null}
 
       {openCount === 0 ? (
@@ -126,7 +135,7 @@ export default function OpenMatchesScreen({
       </div>
       {atCap ? (
         <div className="duel-note duel-empty">
-          That's the limit of {api.MAX_OPEN_MATCHES} open matches. Finish or give up (⚑) one to start another.
+          That's the limit of {api.MAX_OPEN_MATCHES} open matches. Finish one, or swipe it left to forfeit, to start another.
         </div>
       ) : null}
 
@@ -138,6 +147,14 @@ export default function OpenMatchesScreen({
       ) : null}
 
       <button className="bv-menu-back" onClick={onBack}>← Back to Main Menu</button>
+
+      {confirm ? (
+        <ForfeitConfirm
+          text={confirm.text}
+          onCancel={() => setConfirm(null)}
+          onConfirm={async () => { const run = confirm.run; setConfirm(null); await run(); }}
+        />
+      ) : null}
     </div>
   );
 }

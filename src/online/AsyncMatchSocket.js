@@ -27,6 +27,8 @@ export default class AsyncMatchSocket {
     this.playback = null; // { round, index, awaitingAck }
     this.pendingRound = null;
     this.startTimer = null;
+    this.held = false; // the battle screen asked to wait (Trial by Fire guide)
+    this.startWhenFreed = false;
     this.busy = false;
     // Backup for missed live updates: look again now and then while waiting.
     this.pollTimer = setInterval(() => {
@@ -128,8 +130,18 @@ export default class AsyncMatchSocket {
     }
   }
 
+  // While held, a round that is due to play waits until released.
+  setHold(on) {
+    this.held = !!on;
+    if (!this.held && this.startWhenFreed) {
+      this.startWhenFreed = false;
+      this._startPlayback();
+    }
+  }
+
   _startPlayback() {
     clearTimeout(this.startTimer);
+    if (this.held) { this.startWhenFreed = true; return; }
     const round = this.pendingRound;
     if (!round || this.playback || this.closed) return;
     this.pendingRound = null;

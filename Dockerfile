@@ -9,6 +9,7 @@ COPY server/server.js server/bettingMode.js server/asyncMatches.js server/monthl
 COPY shared/gameLogic.js shared/statePatch.js ./shared/
 COPY src/battleEngine.js src/targeting.js src/spell.js src/spells.js src/effects.js src/heroes.js ./src/
 COPY src/tower/augments.js ./src/tower/
+COPY src/trial/trialHeroes.js ./src/trial/
 COPY src/ai/easyAIPlusAI.js src/ai/easyAI.js src/ai/mediumAI.js src/ai/effectValue.js src/ai/effectEvaluationOverrides.js ./src/ai/
 COPY src/ai/training/easyAIPlusTeacher.js ./src/ai/training/
 

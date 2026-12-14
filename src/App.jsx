@@ -100,6 +100,10 @@ function App() {
   const [aiDifficulty, setAiDifficulty] = useState(null);
   // Trial by Fire: the guided first game against the computer.
   const [trialMode, setTrialMode] = useState(false);
+  // Trial by Fire was chosen: the foe screen offers Duel a Friend too, and a
+  // challenge made from there is a Trial by Fire duel.
+  const [trialChoosing, setTrialChoosing] = useState(false);
+  const [trialDuel, setTrialDuel] = useState(false);
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
   const pendingResetRef = useRef(false);
@@ -564,12 +568,13 @@ function App() {
 
   // Trial by Fire: a guided game against the easiest computer, drafting from
   // the simplest heroes with no bans. Not saved; it's a one-sitting game.
-  const startTrial = () => {
+  const startTrial = (difficulty = 'super-easy') => {
+    setTrialChoosing(false);
     setForceDraft(true);
     setTrialMode(true);
     setIsSinglePlayer(true);
     isSinglePlayerRef.current = true;
-    setAiDifficulty('super-easy');
+    setAiDifficulty(difficulty);
     setGameMode('classic');
     setLocalSide(null);
     setMatchPlayers(null);
@@ -591,10 +596,21 @@ function App() {
 
   const handleSelectMode = (mode) => {
     if (mode === 'trial') {
-      startTrial();
+      setTrialChoosing(true);
+      setCurrentScreen('difficulty');
+      return;
+    }
+    if (mode === 'trialDuel') {
+      setTrialChoosing(false);
+      setTrialMode(false);
+      setTrialDuel(true);
+      setDuelsRefreshKey((k) => k + 1);
+      setCurrentScreen('duels');
       return;
     }
     setTrialMode(false);
+    setTrialChoosing(false);
+    setTrialDuel(false);
     if (mode === 'leaderboard') {
       setCurrentScreen('leaderboard');
       return;
@@ -794,6 +810,8 @@ function App() {
 
   const handleBackToMenu = () => {
     setTrialMode(false);
+    setTrialChoosing(false);
+    setTrialDuel(false);
     if (asyncActiveRef.current) {
       // A duel just waits; nothing to tell the server.
       closeAsyncMatch();
@@ -893,15 +911,18 @@ function App() {
             onInviteDone={() => setInviteCode(null)}
             onOpenMatch={openAsyncMatch}
             onOpenMatches={() => handleSelectMode('openMatches')}
-            onBack={() => { setInviteCode(null); setCurrentScreen('start'); }}
+            onBack={() => { setInviteCode(null); setTrialDuel(false); setCurrentScreen('start'); }}
+            trial={trialDuel}
             refreshKey={duelsRefreshKey}
             onYourTurnCount={setYourTurnCount}
             localOpenCount={localSaves.length}
           />
         )}
         {currentScreen === 'difficulty' && (
-          <DifficultySelect 
-            onSelectDifficulty={handleSelectDifficulty} 
+          <DifficultySelect
+            trial={trialChoosing}
+            onSelectDifficulty={trialChoosing ? startTrial : handleSelectDifficulty}
+            onDuelFriend={() => handleSelectMode('trialDuel')}
             onBack={handleBackToMenu}
           />
         )}
@@ -926,7 +947,7 @@ function App() {
             onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
             onForfeit={gameState && gameState.winner ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}
-            trial={trialMode}
+            trial={trialMode || !!(gameState && gameState.trial)}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
             disableBackgroundFastForward={true}

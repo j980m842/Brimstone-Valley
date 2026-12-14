@@ -794,9 +794,32 @@ function sweepAimDeg(from, start, end) {
 export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false }){
   // Trial by Fire: explain rounds before the first one starts, and the first
   // move between rounds.
+  // In a duel (logKey set) each is shown once, even across visits.
+  const trialSeen = (what) => {
+    if (!trial) return true;
+    if (!logKey) return false;
+    try { return localStorage.getItem(`bv-trial-${what}:${logKey}`) === '1'; } catch (e) { return false; }
+  };
+  const markTrialSeen = (what) => {
+    if (!logKey) return;
+    try { localStorage.setItem(`bv-trial-${what}:${logKey}`, '1'); } catch (e) { /* ignore */ }
+  };
   const [trialIntroIdx, setTrialIntroIdx] = useState(0);
-  const [trialIntroDone, setTrialIntroDone] = useState(!trial);
-  const [trialMoveShown, setTrialMoveShown] = useState(!trial);
+  const [trialIntroDone, setTrialIntroDoneState] = useState(() => trialSeen('intro'));
+  const [trialMoveShown, setTrialMoveShownState] = useState(() => trialSeen('move'));
+  const setTrialIntroDone = (v) => { if (v) markTrialSeen('intro'); setTrialIntroDoneState(v); };
+  const setTrialMoveShown = (v) => { if (v) markTrialSeen('move'); setTrialMoveShownState(v); };
+  // The guide's board anchors name player 1's boards; flip them when this
+  // player is player 2.
+  const guideAnchor = (a) => (localSide === 'p2' && a
+    ? (Array.isArray(a) ? a : [a]).map((x) => String(x).replace(/board-p([12])/g, (m, d) => `board-p${d === '1' ? '2' : '1'}`))
+    : a);
+  // A duel's round replay waits while the guide explains rounds.
+  useEffect(() => {
+    if (!socket || typeof socket.setHold !== 'function') return undefined;
+    socket.setHold(!trialIntroDone);
+    return () => socket.setHold(false);
+  }, [socket, trialIntroDone]);
   const [menuOpen, setMenuOpen] = useState(false);
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
@@ -3769,9 +3792,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           <GuidePanel
             key={`trial-battle-${trialIntroIdx}`}
             title={st.title}
-            text={st.text}
+            text={(!isPhonePortraitViewport() && st.textDesktop) || st.text}
             at={st.at || 'bottom'}
-            anchor={st.anchor || null}
+            anchor={guideAnchor(st.anchor) || null}
             place={st.place || 'auto'}
             ring={st.ring !== false}
             progress={{ index: trialIntroIdx, total: steps.length }}
@@ -3779,7 +3802,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           />
         );
       })() : null}
-      {trial && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === 'p1' || movementSide === 'player1') ? (() => {
+      {trial && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === (localSide === 'p2' ? 'p2' : 'p1') || movementSide === (localSide === 'p2' ? 'player2' : 'player1')) ? (() => {
         const st = isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP;
         return <GuidePanel title={st.title} text={st.text} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={() => setTrialMoveShown(true)} />;
       })() : null}
