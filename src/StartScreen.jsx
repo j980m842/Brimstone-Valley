@@ -453,6 +453,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
               onSelectMode('trial');
             }}
           >
+            {isNewPlayer ? <span className="bv-menu-start-shine" aria-hidden="true" /> : null}
             {isNewPlayer ? (
               <span className="bv-menu-btn-stack">
                 <span>{TRIAL_NAME}</span>
