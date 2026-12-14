@@ -35,7 +35,7 @@ Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task ye
 - [x] Push alerts only to real browser push services.
 - [x] Basic response headers for Cloudflare (`src/public/_headers`).
 - [x] Backups (1.4).
-- [ ] S1 Update server packages with known security holes (socket.io, express parts, ws).
+- [x] S1 Server packages updated to versions without known security holes (npm audit: 0).
 - [k] S2 Check dependencies again before launch and every few months (`npm audit` in `server/`).
 - [k] S3 Spending cap stays on (monthlyBudget.js) so attacks can't run up a bill.
 

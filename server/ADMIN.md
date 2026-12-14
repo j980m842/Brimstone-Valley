@@ -5,7 +5,7 @@ the server has an `ADMIN_TOKEN` secret.
 
 ## Turning them on (once)
 
-Make a long random token, save it in your password manager, then give it to
+Make a long random token (at least 16 characters; shorter ones leave the tools off), save it in your password manager, then give it to
 the server (this restarts it):
 
 ```bash
