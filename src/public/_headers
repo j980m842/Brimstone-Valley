@@ -1,0 +1,12 @@
+# Response headers for Cloudflare Pages (GitHub Pages ignores this file).
+# No X-Frame-Options: game portals show the game inside their own pages.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+/version.json
+  Cache-Control: no-store
+
+/index.html
+  Cache-Control: no-cache

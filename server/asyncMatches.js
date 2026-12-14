@@ -29,6 +29,8 @@ const KEEP_ROUNDS = 2;
 const MAX_ROUNDS = 80;
 const OPEN_CHALLENGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NAME_MAX = 20;
+// Push services of Chrome/Edge/Android, Firefox, Safari/iOS and Windows.
+const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', '.push.apple.com', '.notify.windows.com'];
 // Open matches per player (challenges waiting to be accepted count too), so
 // games don't pile up and hang.
 export const MAX_OPEN_MATCHES = 5;
@@ -631,6 +633,12 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const p = authPlayer(req);
     const sub = req.body && req.body.subscription;
     if (!sub || typeof sub.endpoint !== 'string' || !sub.keys) throw new HttpError(400, 'Bad subscription');
+    // Only the browsers' own push services: the server sends to this
+    // address, so it mustn't be one a player made up.
+    let pushHost = '';
+    try { const u = new URL(sub.endpoint); if (u.protocol === 'https:') pushHost = u.hostname; } catch (e) { /* bad url */ }
+    if (!PUSH_HOSTS.some((h) => pushHost === h || (h.startsWith('.') && pushHost.endsWith(h)))) throw new HttpError(400, 'Bad subscription');
+    if (typeof sub.keys.p256dh !== 'string' || typeof sub.keys.auth !== 'string' || sub.keys.p256dh.length > 200 || sub.keys.auth.length > 100) throw new HttpError(400, 'Bad subscription');
     rememberAppUrl(p, req.body.appUrl);
     p.push = (p.push || []).filter((e) => e.subscription.endpoint !== sub.endpoint);
     p.push.push({ subscription: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, appUrl: p.appUrl || null, at: Date.now() });

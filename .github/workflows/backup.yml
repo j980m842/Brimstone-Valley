@@ -1,0 +1,63 @@
+# Daily off-site backup of the duel server's data (accounts, ratings, duels,
+# saved games). Downloads it from the server, encrypts it with the public
+# certificate in scripts/backup-cert.pem, and keeps it as a run artifact for
+# 30 days. Only the private key (kept off GitHub) can open it; see
+# server/ADMIN.md for restoring.
+#
+# Needs the repository secret BACKUP_TOKEN, the same value as the server's
+# BACKUP_TOKEN secret. GitHub runs scheduled jobs only from the default
+# branch, so this file must be on master for the daily run.
+name: Back up duel server data
+
+on:
+  schedule:
+    - cron: '23 7 * * *' # daily, 07:23 UTC
+  workflow_dispatch:
+  push:
+    branches: [phone-test]
+    paths:
+      - .github/workflows/backup.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/backup-cert.pem
+          sparse-checkout-cone-mode: false
+
+      - name: Download data from the server
+        env:
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          test -n "$BACKUP_TOKEN" || { echo "::error::The BACKUP_TOKEN secret is not set"; exit 1; }
+          curl -fsS --retry 4 --retry-delay 15 --retry-all-errors --max-time 600 \
+            -H "x-backup-token: $BACKUP_TOKEN" \
+            -o data.tar.gz https://brimstone-valley-duels.fly.dev/backup
+          tar -tzf data.tar.gz > files.txt
+          grep -q 'async-players.json' files.txt || { echo "::error::The backup has no player file"; exit 1; }
+          echo "Backup: $(du -h data.tar.gz | cut -f1), $(wc -l < files.txt) files"
+
+      - name: Encrypt
+        run: |
+          NAME="bv-data-$(date -u +%Y-%m-%d-%H%M).tar.gz.cms"
+          openssl cms -encrypt -binary -aes256 -in data.tar.gz -outform DER -out "$NAME" scripts/backup-cert.pem
+          rm data.tar.gz files.txt
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error

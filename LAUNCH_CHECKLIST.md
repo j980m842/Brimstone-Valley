@@ -13,7 +13,9 @@ Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task ye
   - [ ] 1.1b Music (about 37 MB of the remaining 50 MB of sound) could be re-encoded smaller; needs ffmpeg. Music streams as it plays, so it doesn't slow the first load.
 - [x] 1.2 Empty matchmaking: the online lobby shows how many players are online; with too few, it offers Challenge a Friend, Play vs Computer, or Search anyway; after 45 s of searching it suggests the same.
 - [~] 1.3 Asset rights: art made with AI (check the terms of the AI tools used). Quick web search found no "Brimstone Valley" trademark or game; a USPTO search is still worth doing.
-- [ ] 1.4 Server data backups (accounts, ratings, duels live as files on one Fly machine).
+- [x] 1.4 Server data backups: Fly disk snapshots daily (kept 14 days) plus an encrypted off-site copy daily from a GitHub job (kept 30 days). Restore steps in `server/ADMIN.md`.
+  - [ ] 1.4b Save `~/BrimstoneValley-backup-key.pem` in a password manager (the only key that opens the off-site copies).
+  - [ ] 1.4c Put `.github/workflows/backup.yml` on master so the daily run happens (GitHub only schedules from the default branch).
 - [x] 1.5 Server abuse protection: rate limits on new guests/accounts, challenges, name changes and live connections; filter for offensive or staff-impersonating names; admin rename and block (see `server/ADMIN.md`).
   - [ ] 1.5b Set the `ADMIN_TOKEN` secret on Fly so the admin tools work.
   - [k] 1.5c A "report player" button, if we ever add anything players can write besides names.
@@ -22,6 +24,20 @@ Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task ye
 - [x] 1.8 Difficulty names are Easy, Medium, Hard (a harder computer later becomes "Extra Hard").
   - [ ] 1.8b Finish Betting Lobbies, 4-Player League and Relic Hunt before launch.
 - [k] 1.9 Bug pass on real phones and desktop; clean rejoin after a dropped connection in live matches.
+
+## 1S. Security minimum
+
+- [x] Passwords stored as slow salted hashes (scrypt); sign-in tokens stored hashed; wrong-password limits.
+- [x] HTTPS everywhere (GitHub Pages / Cloudflare and Fly).
+- [x] Server decides game results (players can't send a made-up win); request size limits.
+- [x] Abuse limits and name filter (1.5); admin block (needs `ADMIN_TOKEN`, 1.5b).
+- [x] Secrets only in GitHub/Fly secrets, none in the repository (checked history).
+- [x] Push alerts only to real browser push services.
+- [x] Basic response headers for Cloudflare (`src/public/_headers`).
+- [x] Backups (1.4).
+- [ ] S1 Update server packages with known security holes (socket.io, express parts, ws).
+- [k] S2 Check dependencies again before launch and every few months (`npm audit` in `server/`).
+- [k] S3 Spending cap stays on (monthlyBudget.js) so attacks can't run up a bill.
 
 ## 2. Legal basics
 

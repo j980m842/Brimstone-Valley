@@ -119,16 +119,18 @@ export const BAD_NAME_MESSAGE = 'Please choose a different name';
 // ---------- admin ----------
 
 // Admin routes need ADMIN_TOKEN (a Fly secret). Without it they're off.
-export const adminGuard = (HttpError) => {
-  const want = process.env.ADMIN_TOKEN ? crypto.createHash('sha256').update(process.env.ADMIN_TOKEN).digest() : null;
+// BACKUP_TOKEN works the same way for the backup download only.
+export const adminGuard = (HttpError, envName = 'ADMIN_TOKEN', header = 'x-admin-token') => {
+  const secret = process.env[envName];
+  const want = secret && secret.length >= 16 ? crypto.createHash('sha256').update(secret).digest() : null;
   const rate = makeRate(20, 15 * 60 * 1000);
   return (req) => {
     if (!want) throw new HttpError(404, 'Not found');
     const ip = ipOf(req);
     if (rate.blocked(ip)) throw new HttpError(429, 'Too many tries');
-    const header = String(req.headers['x-admin-token'] || '');
-    const got = crypto.createHash('sha256').update(header).digest();
-    if (!header || !crypto.timingSafeEqual(want, got)) {
+    const given = String(req.headers[header] || '');
+    const got = crypto.createHash('sha256').update(given).digest();
+    if (!given || !crypto.timingSafeEqual(want, got)) {
       rate.fail(ip);
       throw new HttpError(403, 'Not allowed');
     }

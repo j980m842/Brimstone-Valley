@@ -44,7 +44,8 @@ import { createBettingModeManager } from './bettingMode.js';
 import { createAsyncMatches } from './asyncMatches.js';
 import { PROTOCOL_VERSION } from '../shared/protocol.js';
 import { createMonthlyBudget } from './monthlyBudget.js';
-import { makeRate, socketIpOf } from './moderation.js';
+import { makeRate, socketIpOf, adminGuard } from './moderation.js';
+import { spawn } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -354,6 +355,23 @@ accountStore = await createAsyncMatches({
   io,
   dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
 });
+
+// Backup download for the daily backup job (.github/workflows/backup.yml):
+// the whole data folder as a .tar.gz. Needs the BACKUP_TOKEN secret.
+{
+  class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+  const requireBackupToken = adminGuard(HttpError, 'BACKUP_TOKEN', 'x-backup-token');
+  const dataDir = process.env.DATA_DIR || path.join(__dirname, '../data');
+  app.get('/backup', (req, res) => {
+    try { requireBackupToken(req); } catch (e) { res.status(e.status || 403).json({ ok: false, error: e.message }); return; }
+    res.set({ 'Content-Type': 'application/gzip', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="bv-data.tar.gz"' });
+    const tar = spawn('tar', ['-czf', '-', '-C', dataDir, '--exclude=lost+found', '--exclude=*.tmp', '.']);
+    tar.stdout.pipe(res);
+    tar.stderr.on('data', (d) => console.warn('[Backup]', String(d).trim()));
+    tar.on('error', (e) => { console.error('[Backup] tar failed:', e.message); res.destroy(); });
+    tar.on('close', (code) => { if (code !== 0 && code !== 1) { console.error('[Backup] tar exit', code); res.destroy(); } else console.log('[Backup] Sent'); });
+  });
+}
 
 // How many players are online now (signed in to live play with the game
 // open, guests included), and how many are searching in each queue.

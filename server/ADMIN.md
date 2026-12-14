@@ -58,3 +58,42 @@ curl -s -H "x-admin-token: $T" -H "content-type: application/json" \
 - Limits per player: 30 challenges and 10 name changes an hour.
 - Limits per live connection: 1200 messages a minute, 30 searches for a
   match a minute, 10 new betting lobbies a minute.
+
+## Backups
+
+Two kinds, both automatic:
+
+- **Fly snapshots:** Fly copies the whole data disk once a day and keeps 14
+  days of copies. Restore one with
+  `fly volumes snapshots list vol_4oy7qw07xykgdn9r` and then
+  `fly volumes create bv_data --snapshot-id <id> -a brimstone-valley-duels`
+  (makes a new disk from it; the machine then needs moving onto that disk).
+- **Off-site copy:** every day the "Back up duel server data" GitHub job
+  downloads the data, encrypts it, and keeps it for 30 days under the job's
+  run (Actions tab → a run → Artifacts). It's encrypted because the repository
+  is public.
+
+The off-site copies open only with the private key
+`~/BrimstoneValley-backup-key.pem` on the Mac that set this up. **Keep a copy of that file
+somewhere safe (a password manager).** Without it the off-site copies can't be
+opened. Anyone who has it can read the backups, so never commit or share it.
+
+### Restoring an off-site copy
+
+```bash
+gh run download <run id> -R j980m842/Brimstone-Valley
+openssl cms -decrypt -binary -inform DER -inkey ~/BrimstoneValley-backup-key.pem \
+  -in bv-data-<date>.tar.gz.cms -out data.tar.gz
+tar -tzf data.tar.gz          # look inside first
+```
+
+Then put it on the server and unpack it over the data folder:
+
+```bash
+fly ssh sftp shell -a brimstone-valley-duels     # then: put data.tar.gz /data/restore.tar.gz
+fly ssh console -a brimstone-valley-duels -C "tar -xzf /data/restore.tar.gz -C /data"
+fly machine restart -a brimstone-valley-duels
+```
+
+The backup download needs the `BACKUP_TOKEN` secret, set on both Fly and
+GitHub (same value). To change it, set a new random value in both places.
