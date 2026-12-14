@@ -2350,7 +2350,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
   left: 50%;
   transform: translateX(-50%);
   z-index: 7000;
-  width: min(92vw, 440px);
+  width: min(90vw, 380px);
   box-sizing: border-box;
   padding: 12px 16px 10px;
   border-radius: 12px;
@@ -2362,6 +2362,33 @@ html.phone-portrait img { -webkit-user-drag: none; }
 }
 .tg-at-bottom { bottom: calc(14px + env(safe-area-inset-bottom)); }
 .tg-at-top { top: calc(12px + env(safe-area-inset-top)); }
+.tg-at-center { top: 50%; transform: translate(-50%, -50%); animation: tgInCenter 0.22s ease-out; }
+@keyframes tgInCenter { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+/* Anchored: a speech bubble beside what it's about, with a pointer. */
+.tg-bubble { transform: none; animation: tgPop 0.2s ease-out; }
+@keyframes tgPop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+.tg-arrow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: #2c2219;
+  border: 1.5px solid #c8a45a;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.tg-bubble-below .tg-arrow { top: -8.5px; border-right: none; border-bottom: none; background: #3a2e22; }
+.tg-bubble-above .tg-arrow { bottom: -8.5px; border-left: none; border-top: none; background: #1a140e; }
+.tg-ring {
+  position: fixed;
+  z-index: 6995;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #d4b062, 0 0 18px 3px rgba(212, 176, 98, 0.55);
+  pointer-events: none;
+  animation: tgRing 1.6s ease-in-out infinite;
+}
+@keyframes tgRing { 0%, 100% { box-shadow: 0 0 0 2px #d4b062, 0 0 14px 2px rgba(212, 176, 98, 0.4); } 50% { box-shadow: 0 0 0 2px #f0d898, 0 0 22px 5px rgba(212, 176, 98, 0.7); } }
 @keyframes tgIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .tg-waiting { border-color: rgba(200, 164, 90, 0.75); }
 .tg-title {
@@ -2396,8 +2423,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .tg-next:active { transform: translateY(1px); }
 
 /* The hero card, guided: one part lit, the rest dimmed. */
-.hc-guided .hc-content { padding-bottom: 215px; padding-top: 12px; }
-.hc-guided .hc-spells { padding-top: 8px; }
+.hc-guided .hc-content { padding-bottom: 18px; }
 .hc-guide-dimming .hc-name,
 .hc-guide-dimming .hc-monster-note,
 .hc-guide-dimming .hc-stat:not(.hc-guide-on),
@@ -2421,3 +2447,54 @@ html.phone-portrait img { -webkit-user-drag: none; }
   background: rgba(200, 164, 90, 0.16);
   box-shadow: 0 0 0 1.5px #d4b062, 0 0 12px rgba(212, 176, 98, 0.5);
 }
+
+/* ---------- Hero Compendium ---------- */
+.bv-compendium {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0 !important;
+  background: radial-gradient(ellipse at 50% 30%, rgba(20, 12, 6, 0.82), rgba(8, 5, 3, 0.95) 75%);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(10px + env(safe-area-inset-top)) 10px calc(24px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.bv-compendium-head {
+  width: 100%;
+  max-width: 900px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.bv-compendium-back { margin: 0; padding: 7px 12px; white-space: nowrap; }
+.bv-compendium-spacer { visibility: hidden; }
+.bv-compendium-title { margin: 0; text-align: center; font-size: clamp(0.95rem, 4.4vw, 2rem); letter-spacing: 0.06em; line-height: 1.15; }
+.bv-compendium-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 5px;
+  max-width: 900px;
+  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+}
+.bv-compendium-card {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: transform 0.12s ease;
+}
+.bv-compendium-card:active { transform: scale(0.96); }
+.bv-menu.bv-compendium { background: radial-gradient(ellipse at 50% 30%, #1c120a, #080503 75%) !important; }

@@ -81,7 +81,7 @@ function BookIcon() {
 }
 
 /* --- Mini Tile for Draft Pool --- */
-function MiniTile({ tile }) {
+export function MiniTile({ tile }) {
   const occupied = !!tile.hero;
 
   const miniScale = 0.65; // Further reduced to ensure hero tiles fit in exactly 2 rows
@@ -654,10 +654,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     const heroName = trialHero && trialHero.name;
     const panelFor = (list, nextStage, at) => {
       const st = list[trialIdx] || list[0];
-      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} />;
+      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} />;
     };
     if (trialStage === 'intro') trialPanel = panelFor(DRAFT_INTRO, 'pick', 'bottom');
-    else if (trialStage === 'pick') trialPanel = <GuidePanel title={DRAFT_PICK_PROMPT.title} text={DRAFT_PICK_PROMPT.text} at="bottom" />;
+    else if (trialStage === 'pick') trialPanel = <GuidePanel title={DRAFT_PICK_PROMPT.title} text={DRAFT_PICK_PROMPT.text} at="bottom" anchor={DRAFT_PICK_PROMPT.anchor} place={DRAFT_PICK_PROMPT.place} />;
     else if (trialStage === 'card' && trialHero) {
       const st = trialCardSteps[trialIdx] || trialCardSteps[0];
       trialCard = <HeroCardOverlay tile={{ hero: trialHero }} guide={{ focus: st.focus || null }} onClose={() => {}} />;
@@ -665,7 +665,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     } else if (trialStage === 'place') trialPanel = panelFor(PLACE_STEPS, 'placeWait', 'bottom');
     else if (trialStage === 'placeWait') {
       const st = selectedHero ? PLACE_PROMPT : PLACE_PROMPT_NO_HERO;
-      trialPanel = <GuidePanel title={fill(st.title, selectedHero && selectedHero.name)} text={fill(st.text, selectedHero && selectedHero.name)} at="top" />;
+      trialPanel = <GuidePanel title={fill(st.title, selectedHero && selectedHero.name)} text={fill(st.text, selectedHero && selectedHero.name)} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} />;
     } else if (trialStage === 'after') trialPanel = panelFor(DRAFT_AFTER, 'done', 'bottom');
   }
 

@@ -687,6 +687,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
   const playerClass = player === 'p2' ? 'db-player2' : 'db-player1';
   return (
     <div
+      data-guide={`board-${player}${isReserve ? '-reserve' : ''}`}
       className={`db-side-${player}${isEliminated ? ' db-board-eliminated' : ''}`}
       style={{
         display: 'flex',
@@ -3769,7 +3770,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             key={`trial-battle-${trialIntroIdx}`}
             title={st.title}
             text={st.text}
-            at="bottom"
+            at={st.at || 'bottom'}
+            anchor={st.anchor || null}
+            place={st.place || 'auto'}
+            ring={st.ring !== false}
             progress={{ index: trialIntroIdx, total: steps.length }}
             onNext={() => { if (trialIntroIdx + 1 < steps.length) setTrialIntroIdx(trialIntroIdx + 1); else setTrialIntroDone(true); }}
           />
@@ -3777,7 +3781,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       })() : null}
       {trial && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === 'p1' || movementSide === 'player1') ? (() => {
         const st = isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP;
-        return <GuidePanel title={st.title} text={st.text} at="top" onNext={() => setTrialMoveShown(true)} />;
+        return <GuidePanel title={st.title} text={st.text} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={() => setTrialMoveShown(true)} />;
       })() : null}
       {menuOpen && (
         <OptionsModal

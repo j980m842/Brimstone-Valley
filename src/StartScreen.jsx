@@ -3,6 +3,7 @@ import { loginWithEmail, registerWithEmail, getStoredSession, clearSession, getP
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
 import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
+import HeroCompendium from './HeroCompendium.jsx';
 
 export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound, socket, playFabUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [email, setEmail] = useState('');
@@ -13,7 +14,9 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
   const [matchStatus, setMatchStatus] = useState('');
   const [matchInfo, setMatchInfo] = useState(null);
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
-  const [showLocalMenu, setShowLocalMenu] = useState(false);
+  // 'main' (Play, Leaderboard, Hero Compendium, Options) or 'play' (the modes).
+  const [menuView, setMenuView] = useState('main');
+  const [showCompendium, setShowCompendium] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [playerStats, setPlayerStats] = useState(null);
   const [playerStatsStatus, setPlayerStatsStatus] = useState('idle');
@@ -394,7 +397,52 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
       </div>
       )}
 
-      {!showOnlineMenu && !showLocalMenu && (
+      {!showOnlineMenu && menuView === 'main' && (
+        <>
+          <button
+            className="bv-menu-btn bv-menu-btn--ember bv-menu-continue"
+            onClick={() => {
+              musicManager.tryPlay();
+              setMenuView('play');
+            }}
+          >
+            Play
+            {waitingOnYouCount > 0 ? <span className="bv-menu-badge" aria-label={`${waitingOnYouCount} waiting on you`}>{waitingOnYouCount}</span> : null}
+          </button>
+
+          <button
+            className="bv-menu-btn bv-menu-btn--iron"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('leaderboard');
+            }}
+          >
+            Leaderboard
+          </button>
+
+          <button
+            className="bv-menu-btn bv-menu-btn--jade"
+            onClick={() => {
+              musicManager.tryPlay();
+              setShowCompendium(true);
+            }}
+          >
+            Hero Compendium
+          </button>
+
+          <button
+            className="bv-menu-btn bv-menu-btn--iron"
+            onClick={() => {
+              musicManager.tryPlay();
+              setShowOptions(true);
+            }}
+          >
+            Options
+          </button>
+        </>
+      )}
+
+      {!showOnlineMenu && menuView === 'play' && (
         <>
           <button
             className="bv-menu-btn bv-menu-btn--gold bv-menu-trial"
@@ -441,16 +489,6 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
           </button>
 
           <button
-            className="bv-menu-btn bv-menu-btn--iron"
-            onClick={() => {
-              musicManager.tryPlay();
-              onSelectMode('leaderboard');
-            }}
-          >
-            Leaderboard
-          </button>
-
-          <button
             className="bv-menu-btn bv-menu-btn--jade"
             onClick={() => {
               musicManager.tryPlay();
@@ -471,16 +509,6 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
           </button>
 
           <button
-            className="bv-menu-btn bv-menu-btn--bronze"
-            onClick={() => {
-              musicManager.tryPlay();
-              setShowLocalMenu(true);
-            }}
-          >
-            Local Play
-          </button>
-
-          <button
             className="bv-menu-btn bv-menu-btn--tide"
             onClick={() => {
               musicManager.tryPlay();
@@ -490,46 +518,8 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
             Multiplayer Online
           </button>
 
-          <button
-            className="bv-menu-btn bv-menu-btn--iron"
-            onClick={() => {
-              // Try to start music on user interaction (helps with autoplay restrictions)
-              musicManager.tryPlay();
-              setShowOptions(true);
-            }}
-          >
-            Options
-          </button>
-        </>
-      )}
-
-      {showLocalMenu && (
-        <>
-          <button
-            className="bv-menu-btn bv-menu-btn--bronze"
-            onClick={() => {
-              musicManager.tryPlay();
-              onSelectMode('multiplayerLocal');
-            }}
-          >
-            Multiplayer Local
-          </button>
-
-          <button
-            className="bv-menu-btn bv-menu-btn--bronze"
-            onClick={() => {
-              musicManager.tryPlay();
-              onSelectMode('ffa3Local');
-            }}
-          >
-            Local 1v1v1 (3 Players)
-          </button>
-
-          <button
-            className="bv-menu-btn bv-menu-btn--iron"
-            onClick={() => setShowLocalMenu(false)}
-          >
-            Back
+          <button className="bv-menu-back" onClick={() => setMenuView('main')}>
+            ← Back
           </button>
         </>
       )}
@@ -666,6 +656,7 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
 
       {/* Options Modal */}
       {showOptions && <OptionsModal onClose={() => setShowOptions(false)} />}
+      {showCompendium && <HeroCompendium onBack={() => setShowCompendium(false)} />}
     </div>
   );
 }
