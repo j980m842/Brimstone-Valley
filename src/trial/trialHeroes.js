@@ -28,14 +28,21 @@ export function cardWordCount(hero) {
 
 // Kept out on purpose: heroes with a passive (or a row-based Shapeshift),
 // monster types, and these by name.
-const TRIAL_EXCLUDED = new Set(['Huntress', 'Rider', 'Time Mage', 'Samurai']);
+const TRIAL_EXCLUDED = new Set(['Huntress', 'Rider', 'Time Mage', 'Samurai', 'Lightning Mage']);
+// Always in, whatever the rules above say (Warrior has a passive).
+const TRIAL_INCLUDED = new Set(['Warrior']);
 const hasPassive = (h) => (Array.isArray(h.passives) && h.passives.length > 0) || !!h.positionalModifiers;
 
 export function trialHeroes() {
-  return HEROES
-    .filter((h) => h && h.draftable !== false && !hasPassive(h) && !h.monster && !TRIAL_EXCLUDED.has(h.name))
-    .map((h) => ({ h, n: cardWordCount(h) }))
-    .sort((a, b) => a.n - b.n || String(a.h.name).localeCompare(String(b.h.name)))
+  const always = HEROES.filter((h) => h && TRIAL_INCLUDED.has(h.name));
+  const rest = HEROES
+    .filter((h) => h && h.draftable !== false && !hasPassive(h) && !h.monster
+      && !TRIAL_EXCLUDED.has(h.name) && !TRIAL_INCLUDED.has(h.name))
+    .slice();
+  return always.concat(rest)
+    .map((h) => ({ h, n: cardWordCount(h), pinned: TRIAL_INCLUDED.has(h.name) }))
+    .sort((a, b) => (b.pinned - a.pinned) || a.n - b.n || String(a.h.name).localeCompare(String(b.h.name)))
     .slice(0, TRIAL_POOL_SIZE)
+    .sort((a, b) => a.n - b.n || String(a.h.name).localeCompare(String(b.h.name)))
     .map(({ h }) => JSON.parse(JSON.stringify(h)));
 }
