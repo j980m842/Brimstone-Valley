@@ -1,5 +1,6 @@
 // Trial by Fire (the guided first game) drafts from the heroes with the least
-// text on their cards, leaving out any hero with a passive, and Huntress.
+// text on their cards. Rules: no passives (or Shapeshift), no monster types,
+// and none of the heroes named in TRIAL_EXCLUDED.
 // Worked out from the live card text, so it follows any card changes.
 import { HEROES } from '../heroes.js';
 import { getSpellById } from '../spells.js';
@@ -26,13 +27,13 @@ export function cardWordCount(hero) {
 }
 
 // Kept out on purpose: heroes with a passive (or a row-based Shapeshift),
-// and these by name.
-const TRIAL_EXCLUDED = new Set(['Huntress']);
+// monster types, and these by name.
+const TRIAL_EXCLUDED = new Set(['Huntress', 'Rider', 'Time Mage', 'Samurai']);
 const hasPassive = (h) => (Array.isArray(h.passives) && h.passives.length > 0) || !!h.positionalModifiers;
 
 export function trialHeroes() {
   return HEROES
-    .filter((h) => h && h.draftable !== false && !hasPassive(h) && !TRIAL_EXCLUDED.has(h.name))
+    .filter((h) => h && h.draftable !== false && !hasPassive(h) && !h.monster && !TRIAL_EXCLUDED.has(h.name))
     .map((h) => ({ h, n: cardWordCount(h) }))
     .sort((a, b) => a.n - b.n || String(a.h.name).localeCompare(String(b.h.name)))
     .slice(0, TRIAL_POOL_SIZE)
