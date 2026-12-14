@@ -40,7 +40,27 @@ function openCastIndex(entries) {
   return -1;
 }
 
-function updateCastTarget(entries, castIdx, who, change) {
+// A cast's effects are held back until it lands (its first hit, or the end
+// of the cast), so the log doesn't run ahead of the animation.
+function revealEntry(cast) {
+  if (!cast || cast.kind !== 'cast' || !cast.targets.some(t => t.held && t.held.length)) return cast;
+  const targets = cast.targets.map(t => (t.held && t.held.length
+    ? { ...t, effects: [...new Set([...t.effects, ...t.held])], held: [] }
+    : t));
+  return { ...cast, targets };
+}
+function revealCast(entries, castIdx) {
+  const cast = entries[castIdx];
+  const shown = revealEntry(cast);
+  if (shown === cast) return entries;
+  const next = entries.slice();
+  next[castIdx] = shown;
+  return next;
+}
+const closeCast = (e) => (e.kind === 'cast' && e.open ? { ...revealEntry(e), open: false } : e);
+
+function updateCastTarget(entries, castIdx, who, change, reveal = true) {
+  if (reveal) entries = revealCast(entries, castIdx);
   const cast = entries[castIdx];
   const targets = cast.targets.slice();
   let ti = targets.findIndex(t => sameWho(t.who, who));
@@ -111,19 +131,19 @@ export function reduceCombatLog(entries, event) {
       // came back): its earlier lines are replaced, not repeated.
       const again = entries.findIndex(e => e.kind === 'round' && e.round === event.round);
       if (again >= 0) entries = entries.slice(0, again);
-      return push(entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e)), { kind: 'round', round: event.round });
+      return push(entries.map(closeCast), { kind: 'round', round: event.round });
     }
 
     case 'cast': {
-      const closed = entries.map(e => (e.kind === 'cast' && e.open ? { ...e, open: false } : e));
+      const closed = entries.map(closeCast);
       const targets = [];
       (event.targets || []).forEach(({ who, effects, armor }) => {
         if (!who) return;
         const existing = targets.find(t => sameWho(t.who, who));
         if (existing) {
-          (effects || []).forEach(n => { if (!existing.effects.includes(n)) existing.effects.push(n); });
+          (effects || []).forEach(n => { if (!existing.held.includes(n)) existing.held.push(n); });
         } else {
-          targets.push({ who, dmg: 0, heal: 0, effects: [...new Set(effects || [])], armor });
+          targets.push({ who, dmg: 0, heal: 0, effects: [], held: [...new Set(effects || [])], armor });
         }
       });
       return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, note: event.note || null, targets, open: true });
@@ -132,7 +152,7 @@ export function reduceCombatLog(entries, event) {
     case 'castDone': {
       const ci = openCastIndex(entries);
       if (ci < 0) return entries;
-      const next = entries.slice();
+      const next = revealCast(entries, ci).slice();
       next[ci] = { ...next[ci], open: false };
       return next;
     }
@@ -142,9 +162,10 @@ export function reduceCombatLog(entries, event) {
       if (!event.who || amount <= 0) return entries;
       const ci = event.effect === 'Spell' ? openCastIndex(entries) : -1;
       if (ci >= 0) {
+        // A cost paid before the spell flies (event.pre) doesn't count as it landing.
         return updateCastTarget(entries, ci, event.who, t => (
           event.action === 'heal' ? { ...t, heal: t.heal + amount } : { ...t, dmg: t.dmg + amount }
-        ));
+        ), !event.pre);
       }
       const cause = event.cause || null;
       const from = event.from || null;
@@ -342,7 +363,7 @@ function ExpandedEntry({ entry }) {
       <div className="cl-line">
         <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <SpellName entry={entry} strong />
         {entry.aim ? <span className="cl-aim">{` ${entry.aim}`}</span> : null}
-        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : (entry.note ? null : <span style={{ color: C.muted }}>: no effect</span>)}
+        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : ((entry.note || entry.open) ? null : <span style={{ color: C.muted }}>: no effect</span>)}
         {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
       </div>
       <Reactions entry={entry} />

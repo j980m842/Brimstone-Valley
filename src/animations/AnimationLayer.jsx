@@ -35,7 +35,9 @@ export default function AnimationLayer({ children }) {
   const [entries, setEntries] = useState([]);
   const idRef = useRef(1);
 
-  const play = useCallback(({ name, from, to, props = {}, duration = 600 }) => {
+  // onFinish runs once the animation has really played to its end (its
+  // picture may take a moment to load first), so callers can wait for it.
+  const play = useCallback(({ name, from, to, props = {}, duration = 600, onFinish }) => {
     const key = idRef.current++;
     let Component = registry[name];
     if (!Component) {
@@ -43,7 +45,7 @@ export default function AnimationLayer({ children }) {
       Component = registry['slash'] || Object.values(registry)[0];
       if (!Component) return null;
     }
-    const entry = { key, Component, from, to, props, duration };
+    const entry = { key, Component, from, to, props, duration, onFinish };
     setEntries(e => [...e, entry]);
     return key;
   }, []);
@@ -61,7 +63,10 @@ export default function AnimationLayer({ children }) {
             const { Component, key, from, to, props, duration } = entry;
             // Store the callback on the entry object to maintain reference stability
             if (!entry.onDone) {
-              entry.onDone = () => remove(key);
+              entry.onDone = () => {
+                remove(key);
+                if (entry.onFinish) { const f = entry.onFinish; entry.onFinish = null; f(); }
+              };
             }
             return (
               <Component

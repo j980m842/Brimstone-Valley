@@ -737,6 +737,33 @@ import { UPRIGHT_ART } from './animations/uprightArt.js';
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
 
+// Spell pictures already asked for (kept so the browser holds them in cache).
+const PRELOADED_SPELL_ART = new Map();
+function preloadSpellArt(animName) {
+  const cfg = animName ? SPELL_CONFIG[animName] : null;
+  if (!cfg || !cfg.file || PRELOADED_SPELL_ART.has(cfg.file)) return;
+  try {
+    const img = new Image();
+    img.src = getAssetPath(cfg.file);
+    PRELOADED_SPELL_ART.set(cfg.file, img);
+  } catch (e) { /* not in a browser */ }
+}
+const PRELOADED_HEROES = new Set();
+function preloadHeroSpellArt(hero) {
+  if (!hero || !hero.spells) return;
+  const heroKey = hero.id || hero.name;
+  if (heroKey && PRELOADED_HEROES.has(heroKey)) return;
+  if (heroKey) PRELOADED_HEROES.add(heroKey);
+  ['front', 'middle', 'back'].forEach(slot => {
+    const id = hero.spells[slot] && hero.spells[slot].id;
+    const def = id ? getSpellById(id) : null;
+    if (!def) return;
+    preloadSpellArt(def.animation);
+    preloadSpellArt(def.animationSecondary);
+  });
+  preloadSpellArt((getSpellById('basicAttack') || {}).animation);
+}
+
 // The two ends of a line of tile centers (a row or column), whichever way
 // the boards are laid out: bottom to top when the line stands upright (rows
 // on desktop), left to right when it lies flat (rows on a phone).
@@ -865,6 +892,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [p1ReserveBoard, setP1ReserveBoard] = useState(p1Reserve);
   const [p2ReserveBoard, setP2ReserveBoard] = useState(p2Reserve);
   const [p3ReserveBoard, setP3ReserveBoard] = useState(p3Reserve);
+  // Load every spell picture the heroes on the field can use, so a spell's
+  // first cast doesn't stall while its picture downloads.
+  useEffect(() => {
+    [p1Board, p2Board, p3Board, p1ReserveBoard, p2ReserveBoard, p3ReserveBoard].forEach(board => {
+      (board || []).forEach(tile => preloadHeroSpellArt(tile && tile.hero));
+    });
+  }, [p1Board, p2Board, p3Board, p1ReserveBoard, p2ReserveBoard, p3ReserveBoard]);
   const emoteDelayRef = useRef(0);
   const lastEmoteTimeRef = useRef(0);
   const lastAnimationDelayRef = useRef(0);
@@ -1200,7 +1234,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       });
       (preCastPulsesRef.current || []).forEach(p => {
         if (p.target && (p.action === 'damage' || p.action === 'heal')) {
-          logCombat({ type: 'pulse', who: tokenWho(p.target), effect: 'Spell', action: p.action, amount: p.amount });
+          logCombat({ type: 'pulse', who: tokenWho(p.target), effect: 'Spell', action: p.action, amount: p.amount, pre: true });
         }
       });
       preCastPulsesRef.current = null;
@@ -1622,27 +1656,104 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
   // Every wait in the battle animation runs at the chosen play speed.
   const sleep = ms => new Promise(res => setTimeout(res, Number(ms || 0) / playSpeedRef.current));
+  // Play a spell animation at the chosen play speed and wait until it has
+  // really finished, so the hit's numbers never show before the hit lands.
+  // A picture that has to load first starts late; this waits for that too.
+  // If it never reports back (picture failed, tab hidden), go on anyway.
+  // What the current cast's animations have covered, so a hero hit by the
+  // spell somewhere its animation never went (Exorcism hitting the enemy who
+  // cast the debuff) gets the animation too before its number shows.
+  const castCoverRef = useRef(null);
+  const playAndWait = (opts) => new Promise(resolve => {
+    if (castCoverRef.current && opts && opts.from && opts.to) {
+      castCoverRef.current.segments.push({ from: opts.from, to: opts.to, size: Number((opts.props && opts.props.size) || 0) });
+    }
+    const ms = Math.max(60, Number((opts && opts.duration) || 600) / playSpeedRef.current);
+    let settled = false;
+    let guard = null;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(guard);
+      resolve();
+    };
+    guard = setTimeout(finish, ms + 2500);
+    try {
+      const started = play({ ...opts, duration: ms, onFinish: finish });
+      if (started == null) finish();
+    } catch (e) {
+      finish();
+    }
+  });
   const scaleClientDelay = (ms, minMs = 0) => {
     const baseSpeed = Math.max(1, Number(normalizedBattleSpeed || 1));
     const catchup = Math.max(1, Number(catchupSpeedRef.current || 1));
     return Math.max(Number(minMs || 0), Math.floor(Number(ms || 0) / (baseSpeed * catchup)));
   };
 
+  // Health shown early: a damage or heal number changes the hero's Health at
+  // the moment it appears, although the step that applies it comes a little
+  // later. Keyed 'p1:4'; `snap` is the Health the steps still carried then.
+  const hpShownRef = useRef({});
+  const lastStepStateRef = useRef(null);
+  const lastStepTypeRef = useRef(null);
+  const withShownHealth = (board, side) => {
+    const shown = hpShownRef.current;
+    let out = board;
+    Object.keys(shown).forEach(key => {
+      const [s, i] = key.split(':');
+      if (s !== side) return;
+      const idx = Number(i);
+      const tile = out && out[idx];
+      if (!tile || !tile.hero) return;
+      // The steps have moved on (the change landed or something else did): drop it.
+      if (tile.currentHealth !== shown[key].snap) { delete shown[key]; return; }
+      if (out === board) out = board.slice();
+      out[idx] = { ...tile, currentHealth: shown[key].hp };
+    });
+    return out;
+  };
+  const showPulseHealth = (action, prevState) => {
+    if (!action || !action.target || !action.state) return;
+    if (action.action !== 'damage' && action.action !== 'heal') return;
+    const boardName = String(action.target.boardName || '');
+    if (/reserve/i.test(boardName)) return;
+    const side = boardNameToSide(boardName);
+    const idx = Number(action.target.index);
+    const snapTile = (action.state[`${side}Main`] || [])[idx];
+    if (!snapTile || !snapTile.hero || typeof snapTile.currentHealth !== 'number') return;
+    // Some pulses come after their change was already applied: nothing to do.
+    const prevTile = prevState && (prevState[`${side}Main`] || [])[idx];
+    if (prevTile && typeof prevTile.currentHealth === 'number' && prevTile.currentHealth !== snapTile.currentHealth) return;
+    const key = `${side}:${idx}`;
+    const prior = hpShownRef.current[key];
+    const base = (prior && prior.snap === snapTile.currentHealth) ? prior.hp : snapTile.currentHealth;
+    const amount = Math.abs(Number(action.amount || 0));
+    let hp = action.action === 'damage' ? Math.max(Math.min(0, base), base - amount) : base + amount;
+    const uncapped = !!(snapTile.hero.monster === true || snapTile.hero.towerNoHealthCap);
+    if (action.action === 'heal' && !uncapped) hp = Math.min(Math.max(15, base), hp);
+    hpShownRef.current[key] = { snap: snapTile.currentHealth, hp };
+    const setBoard = side === 'p1' ? setP1Board : (side === 'p2' ? setP2Board : setP3Board);
+    setBoard(prev => withShownHealth(prev || [], side));
+  };
+  // Steps after which the boards carry every change made so far.
+  const SETTLED_STEP_TYPES = new Set(['castApplied', 'pulsesApplied', 'reactionsApplied', 'energyApplied', 'deathApplied', 'roundComplete', 'gameEnd', 'preCast', 'precast', 'cast']);
+
   const applyStateSnapshot = (snapshot, opts = {}) => {
     if (!snapshot) return;
     if (opts.boardsOnly) {
-      setP1Board(snapshot.p1Main || []);
-      setP2Board(snapshot.p2Main || []);
-      if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Main')) setP3Board(snapshot.p3Main || []);
+      setP1Board(withShownHealth(snapshot.p1Main || [], 'p1'));
+      setP2Board(withShownHealth(snapshot.p2Main || [], 'p2'));
+      if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Main')) setP3Board(withShownHealth(snapshot.p3Main || [], 'p3'));
       setP1ReserveBoard(snapshot.p1Reserve || []);
       setP2ReserveBoard(snapshot.p2Reserve || []);
       if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Reserve')) setP3ReserveBoard(snapshot.p3Reserve || []);
       return;
     }
     
-    setP1Board(snapshot.p1Main || []);
-    setP2Board(snapshot.p2Main || []);
-    if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Main')) setP3Board(snapshot.p3Main || []);
+    setP1Board(withShownHealth(snapshot.p1Main || [], 'p1'));
+    setP2Board(withShownHealth(snapshot.p2Main || [], 'p2'));
+    if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Main')) setP3Board(withShownHealth(snapshot.p3Main || [], 'p3'));
     setP1ReserveBoard(snapshot.p1Reserve || []);
     setP2ReserveBoard(snapshot.p2Reserve || []);
     if (Object.prototype.hasOwnProperty.call(snapshot, 'p3Reserve')) setP3ReserveBoard(snapshot.p3Reserve || []);
@@ -1653,6 +1764,30 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     } else {
       setPhase('ready');
     }
+  };
+
+  // A spell hit a hero its animation didn't reach: send the animation there
+  // first (from where it last landed), so the number follows a hit.
+  const playCastFollowUp = async (tileKey, boardName) => {
+    const cover = castCoverRef.current;
+    if (!cover || !cover.animName || !play || !tileKey) return;
+    if (tileKey === cover.casterKey || /reserve/i.test(String(boardName || ''))) return;
+    const center = getTileCenter(tileKey);
+    if (!center) return;
+    const el = getTileElement(tileKey);
+    const tileRadius = el ? Math.max(20, el.getBoundingClientRect().width * 0.5) : 40;
+    const distToSegment = (p, a, b) => {
+      const vx = b.x - a.x, vy = b.y - a.y;
+      const len2 = vx * vx + vy * vy;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2)) : 0;
+      return Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
+    };
+    const covered = cover.segments.some(seg => distToSegment(center, seg.from, seg.to) <= Math.max(tileRadius, seg.size / 2));
+    if (covered) return;
+    const last = cover.segments[cover.segments.length - 1];
+    const from = last ? last.to : getTileCenter(cover.casterKey);
+    if (!from) return;
+    await playAndWait({ name: cover.animName, from, to: center, duration: cover.duration, props: cover.props || {} });
   };
 
   const handleAnimationAction = async (lastAction, options = {}) => {
@@ -1672,13 +1807,26 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       lastProcessedSeqRef.current = lastAction.seq;
     }
 
-    if (!isReplay) appendCombatEntriesForAction(lastAction);
+    // A hit's log line waits for any animation still flying to it (see effectPulse).
+    let pulseLogged = lastAction.type !== 'effectPulse' || skipVisuals;
+    if (!isReplay && pulseLogged) appendCombatEntriesForAction(lastAction);
+    const logPulse = () => {
+      if (pulseLogged || isReplay) return;
+      pulseLogged = true;
+      appendCombatEntriesForAction(lastAction);
+    };
 
     if (lastAction.type === 'onRoundStartTriggered' || lastAction.type === 'roundComplete') {
       lastPulseSeenRef.current = {};
     }
 
+    if (SETTLED_STEP_TYPES.has(lastAction.type) || isReplay || skipVisuals) hpShownRef.current = {};
+    if (['castApplied', 'roundComplete', 'gameEnd', 'preCast', 'precast'].includes(lastAction.type)) castCoverRef.current = null;
+    const prevStepState = lastStepStateRef.current;
+    const prevStepType = lastStepTypeRef.current;
+    lastStepTypeRef.current = lastAction.type;
     if (lastAction.state) {
+      lastStepStateRef.current = lastAction.state;
       applyStateSnapshot(lastAction.state, { boardsOnly: isReplay });
     }
 
@@ -1740,8 +1888,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               endTime: pending.soundEndTime
             });
           }
-          play({ name: pending.name, from: startCenter, to: endCenter, duration: pending.duration, props: pendingRowProps });
-          await sleep(Number(pending.duration || 1200));
+          await playAndWait({ name: pending.name, from: startCenter, to: endCenter, duration: pending.duration, props: pendingRowProps });
         }
         pending.played.add(targetRowKey);
       } else {
@@ -1756,8 +1903,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               endTime: pending.soundEndTime
             });
           }
-          play({ name: pending.name, from: targetCenter, to: targetCenter, duration: pending.duration, props: pending.props || {} });
-          await sleep(Number(pending.duration || 1200));
+          await playAndWait({ name: pending.name, from: targetCenter, to: targetCenter, duration: pending.duration, props: pending.props || {} });
         }
         pending.played.add(targetKey);
       }
@@ -1773,7 +1919,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (['effectPulse', 'energyIncrement'].includes(lastAction.type)) {
       const pulseKey = getPulseKey(lastAction);
       if (lastPulseSeenRef.current[pulseKey]) {
-        
+        logPulse();
         return;
       }
       
@@ -1793,9 +1939,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         movement.startMovementPhase();
       }
     } else if (lastAction.type === 'postCastWait') {
-      // Wait after each cast (duration provided by server)
+      // Wait after each cast (duration provided by server). Right after the
+      // cast's animation the hit has just landed, so its numbers follow at
+      // once; the full wait stays as the pause between one cast and the next.
       const dur = Number(lastAction.duration || 500) || 500;
-      await sleep(dur);
+      await sleep(prevStepType === 'cast' ? Math.min(dur, 80) : dur);
     } else if (lastAction.type === 'effectApplied') {
       if (lastAction.phase === 'secondary' && lastAction.target && lastAction.target.boardName) {
         await playPendingSecondaryForTarget(lastAction.target.boardName, Number(lastAction.target.index));
@@ -1894,7 +2042,6 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             ? { x: Math.round(preBaseCenter.x + preNudgeX), y: Math.round(preBaseCenter.y + preNudgeY) }
             : null;
           const animDuration = scaleClientDelay(Number(lastAction.animationMs || 600), 120);
-          const placement = lastAction.animationPlacement || 'inplace';
           if (casterCenter) {
             if (hideCasterDuringPreCast) {
               setEventsMap(prev => {
@@ -1904,12 +2051,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 return next;
               });
             }
-            if (placement === 'travel') {
-              play({ name: lastAction.animation, from: casterCenter, to: casterCenter, duration: animDuration, props });
-            } else {
-              play({ name: lastAction.animation, from: casterCenter, to: casterCenter, duration: animDuration, props });
-            }
-            await sleep(animDuration);
+            await playAndWait({ name: lastAction.animation, from: casterCenter, to: casterCenter, duration: animDuration, props });
           } else {
             await sleep(scaleClientDelay(500));
           }
@@ -1938,6 +2080,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       const castAnimationDuration = scaleClientDelay(Number(lastAction.animationMs || 1200), 120);
       const secondaryAnimationDuration = scaleClientDelay(Number(lastAction.secondaryAnimationMs || lastAction.animationMs || 1200), 120);
       pendingSecondaryRef.current = null;
+      castCoverRef.current = { casterKey, segments: [], animName: null, props: null, duration: castAnimationDuration };
       const hideCasterDuringCast = !!spellDef.hideCasterDuringCast;
       const hideCasterEventId = hideCasterDuringCast ? `hide-caster-cast:${Date.now()}-${Math.random().toString(36).slice(2, 6)}` : null;
 
@@ -2025,6 +2168,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           size: Math.round((config.maxDisplaySize || 96) * uiScale * resolvedScale),
           upright: UPRIGHT_ART.has(animName)
         } : {};
+        if (castCoverRef.current) {
+          castCoverRef.current.animName = animName;
+          castCoverRef.current.props = props;
+        }
         const castBaseCenter = alignToCasterSpriteCenter
           ? (getTileVisualSpriteCenter(casterKey, casterTile) || tokenCenterMap[casterKey])
           : tokenCenterMap[casterKey];
@@ -2096,16 +2243,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               const boardSize = Math.max(boardWidth, boardHeight);
               const boardProps = boardCenterSingle ? { ...props } : { ...props, size: boardSize };
               const boardFrom = (boardTravelFromCaster && casterCenter) ? casterCenter : boardCenter;
-              play({ name: animName, from: boardFrom, to: boardCenter, duration: castAnimationDuration, props: boardProps });
-              await sleep(castAnimationDuration);
+              await playAndWait({ name: animName, from: boardFrom, to: boardCenter, duration: castAnimationDuration, props: boardProps });
             }
           } else if (spellId === 'multishot' && casterCenter && primaryTargetTokens.length > 0) {
             for (const tgt of primaryTargetTokens) {
               const tkey = keyAfterMoves(tgt);
               const tcenter = tokenCenterMap[tkey];
               if (!tcenter) continue;
-              play({ name: animName, from: casterCenter, to: tcenter, duration: castAnimationDuration, props });
-              await sleep(castAnimationDuration);
+              await playAndWait({ name: animName, from: casterCenter, to: tcenter, duration: castAnimationDuration, props });
             }
           } else if (placement === 'inplace' && !isRowSpell && !isColumnSpell && !isBoardSpell) {
             // Play in-place animation at each target (heal spells use this).
@@ -2115,8 +2260,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             for (const tkey of inplaceKeys) {
               const tcenter = tokenCenterMap[tkey];
               if (!tcenter) continue;
-              play({ name: animName, from: tcenter, to: tcenter, duration: castAnimationDuration, props });
-              await sleep(castAnimationDuration);
+              await playAndWait({ name: animName, from: tcenter, to: tcenter, duration: castAnimationDuration, props });
             }
           } else if (isRowSpell && targetSide && firstTarget) {
             const sortByX = (indices, side) => {
@@ -2175,14 +2319,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                     size: Math.max(rowLength, rowSpacing + 100, Number(props?.size || 0)),
                     aimDeg: sweepAimDeg(casterCenter, startCenter, endCenter),
                   };
-                  play({
+                  await playAndWait({
                     name: animName,
                     from: { x: startCenter.x + off.x, y: startCenter.y + off.y },
                     to: { x: endCenter.x + off.x, y: endCenter.y + off.y },
                     duration: castAnimationDuration,
                     props: coneProps
                   });
-                  await sleep(castAnimationDuration);
                 }
               } else {
                 const sideFirst = sideTargets[0];
@@ -2197,8 +2340,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 const endCenter = end ? end.center : null;
                 if (startCenter && endCenter) {
                   const rowProps = { ...props, aimDeg: sweepAimDeg(casterCenter, startCenter, endCenter) };
-                  play({ name: animName, from: startCenter, to: endCenter, duration: castAnimationDuration, props: rowProps });
-                  await sleep(castAnimationDuration);
+                  await playAndWait({ name: animName, from: startCenter, to: endCenter, duration: castAnimationDuration, props: rowProps });
                 }
               }
             }
@@ -2278,8 +2420,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               } else {
                 startCenter = { x: startBase.x, y: startBase.y - offset };
               }
-              play({ name: animName, from: startCenter, to: endBase, duration: castAnimationDuration, props: travelProps });
-              await sleep(castAnimationDuration);
+              await playAndWait({ name: animName, from: startCenter, to: endBase, duration: castAnimationDuration, props: travelProps });
             }
           } else {
             if (primaryTargetTokens.length > 1) {
@@ -2298,16 +2439,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 const tkey = keyAfterMoves(tgt);
                 const tcenter = tokenCenterMap[tkey];
                 if (casterCenter && tcenter) {
-                  play({ name: animName, from: casterCenter, to: tcenter, duration: castAnimationDuration, props });
-                  await sleep(castAnimationDuration);
+                  await playAndWait({ name: animName, from: casterCenter, to: tcenter, duration: castAnimationDuration, props });
                 }
               }
             } else {
               const targetKey = keyAfterMoves(firstTarget);
               const targetCenter = tokenCenterMap[targetKey];
               if (casterCenter && targetCenter) {
-                play({ name: animName, from: casterCenter, to: targetCenter, duration: castAnimationDuration, props });
-                await sleep(castAnimationDuration);
+                await playAndWait({ name: animName, from: casterCenter, to: targetCenter, duration: castAnimationDuration, props });
               }
             }
           }
@@ -2454,6 +2593,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       // block subsequent events for the duration
       await sleep(dur);
     } else if (lastAction.type === 'effectPulse') {
+      if (!(lastAction.target && lastAction.target.boardName)) logPulse();
       if (lastAction.target && lastAction.target.boardName) {
         const tside = boardNameToSide(lastAction.target.boardName);
         const mainKey = `${tside}:${lastAction.target.index}`;
@@ -2466,6 +2606,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         if (lastAction.phase === 'secondary' && pendingSecondaryRef.current) {
           await playPendingSecondaryForTarget(lastAction.target.boardName, Number(lastAction.target.index));
         }
+
+        if (evPayload && evPayload.kind !== 'energy' && (!lastAction.effectName || lastAction.effectName === 'Spell')) {
+          await playCastFollowUp(mainKey, lastAction.target.boardName);
+        }
+        logPulse();
 
         if (evPayload) {
           if (evPayload.kind === 'damage' && shouldSuppressDamagePulse(tside, Number(lastAction.target.index), evPayload.amount)) {
@@ -2491,6 +2636,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             
           } else {
             recentEmoteRef.current[emoteKey] = Date.now();
+          // The hero's Health changes together with its number.
+          showPulseHealth(lastAction, prevStepState);
           // Add the emote to eventsMap
           setEventsMap(prev => {
             const next = { ...prev };
