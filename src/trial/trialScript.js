@@ -32,7 +32,7 @@ export const CARD_STEPS = [
   { title: '{hero}', anchor: '.hc-name', place: 'below', ring: false, text: 'This is {hero}’s card. Everything a hero can do is on it.', at: 'bottom' },
   { title: 'Health', focus: 'health', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'Damage takes Health away. At 0 the hero falls.' },
   { title: 'Armor', focus: 'armor', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'Every Attack Power hit on this hero is reduced by its Armor. A few spells ignore Armor.' },
-  { title: 'Speed', focus: 'speed', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'At the start of every round, this hero gains Energy equal to its Speed.' },
+  { title: 'Speed', focus: 'speed', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'At the start of every round, all heroes gain Energy equal to their Speed.' },
   { title: 'Energy', focus: 'energy', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'The Energy the hero has right now. Spells cost Energy, and whatever isn’t spent carries over to the next round.' },
   { title: 'Spells', focus: 'spells', anchor: '.hc-spells', place: 'above', ring: false, at: 'bottom', text: 'Every hero has three spells: Front, Middle and Back. The row you place the hero in decides which one it casts.' },
   { title: 'Cost and casts', focus: 'cost', anchor: '.hc-spell-meta', place: 'above', ring: false, at: 'bottom', text: 'Each spell shows its Energy cost and how many casts it has. As soon as the hero has enough Energy, it casts on its own and the cost is spent. When that row’s casts run out, the hero spends its Energy on basic attacks instead.' },
