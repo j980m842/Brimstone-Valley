@@ -21,7 +21,7 @@ import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
-import { rateMatch, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
+import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
 const DRAFT_POOL_SIZE = 30;
 const KEEP_ROUNDS = 2;
@@ -111,6 +111,17 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   // ---------- storage ----------
   const players = new Map(Object.entries(readJson(playersFile, {})));
   const savePlayers = () => writeJson(playersFile, Object.fromEntries(players));
+  // Rated live (Multiplayer Online) games from the last 8 days, for the weekly
+  // limit on rated games between the same two players.
+  const liveLogFile = path.join(dataDir, 'live-rated.json');
+  const LIVE_LOG_KEEP_MS = 8 * 24 * 60 * 60 * 1000;
+  let liveLog = readJson(liveLogFile, []);
+  if (!Array.isArray(liveLog)) liveLog = [];
+  const saveLiveLog = () => {
+    const cutoff = Date.now() - LIVE_LOG_KEEP_MS;
+    liveLog = liveLog.filter((g) => (g.at || 0) >= cutoff);
+    writeJson(liveLogFile, liveLog);
+  };
 
   const matches = new Map();
   const codes = new Map();
@@ -218,7 +229,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     m.finishedAt = Date.now();
     // Duels between two signed-in players move their ratings.
     try {
-      if (rateMatch(m, { players, matches })) savePlayers();
+      if (rateMatch(m, { players, matches, liveLog })) savePlayers();
     } catch (e) {
       log.error('[Async] Rating failed:', e);
     }
@@ -855,5 +866,19 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   dropOldHistory();
   setInterval(dropOldHistory, 24 * 60 * 60 * 1000).unref();
 
-  return { matches, players, turnOf, playerForToken, savePlayers };
+  // Rates a live game result between two players (score is a's: 1, 0 or 0.5).
+  const rateLive = (aId, bId, score, { weight = 1, mode = 'live' } = {}) => {
+    const a = players.get(String(aId || ''));
+    const b = players.get(String(bId || ''));
+    const at = Date.now();
+    const r = ratePair(a, b, score, { matches, liveLog, at, weight });
+    if (r.unrated) return r;
+    liveLog.push({ a: a.id, b: b.id, at, mode });
+    saveLiveLog();
+    savePlayers();
+    log.log(`[Ratings] ${mode}: ${a.name} ${r.a.change >= 0 ? '+' : ''}${r.a.change}, ${b.name} ${r.b.change >= 0 ? '+' : ''}${r.b.change}`);
+    return r;
+  };
+
+  return { matches, players, turnOf, playerForToken, savePlayers, rateLive };
 }

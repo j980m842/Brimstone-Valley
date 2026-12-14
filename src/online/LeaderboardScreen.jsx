@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 
 // Top players by rating, and where this player stands. Ratings come from
-// duels between two signed-in players.
+// games between two signed-in players: duels and Multiplayer Online.
 export default function LeaderboardScreen({ onBack, onAccount }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -28,7 +28,7 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
           <>
             <div>Guests aren’t ranked.</div>
             <button type="button" className="lb-link" onClick={onAccount}>Sign in or create an account</button>
-            <div className="lb-small">then duel another signed-in player to get a rating.</div>
+            <div className="lb-small">then play another signed-in player to get a rating.</div>
           </>
         ) : me && me.ranked ? (
           <>
@@ -39,7 +39,7 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
         ) : (
           <>
             <div>You’re not ranked yet.</div>
-            <div className="lb-small">Finish a duel against another signed-in player to get your rating. Everyone starts at 1000.</div>
+            <div className="lb-small">Finish a game against another signed-in player (a duel or Multiplayer Online) to get your rating. Everyone starts at 1000.</div>
           </>
         )}
       </div>
@@ -63,8 +63,8 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
       ) : null}
 
       <div className="lb-small lb-rules">
-        Duels between two signed-in players count. Wins against stronger players are worth more.
-        Only {data ? data.pairLimit : 3} duels a week against the same opponent count.
+        Every game between two signed-in players counts: duels and Multiplayer Online. Games against the computer don’t. Wins against stronger players are worth more.
+        Only {data ? data.pairLimit : 3} games a week against the same opponent count.
       </div>
 
       <button className="bv-menu-back" onClick={onBack}>← Back to Main Menu</button>

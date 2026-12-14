@@ -111,7 +111,19 @@ const incrementPlayerStatistics = async (accountId, statisticDeltas) => {
 };
 
 // Record match result - update wins/losses for both players
+// Moves the shared rating for a live human-vs-human result (signed-in
+// players only, same rules as duels). score is a's: 1, 0 or 0.5.
+const rateLiveResult = (aId, bId, score, opts) => {
+  try {
+    return accountStore ? accountStore.rateLive(aId, bId, score, opts) : null;
+  } catch (e) {
+    console.error('[Ratings] Live rating failed:', e);
+    return null;
+  }
+};
+
 const recordMatchResult = async (winnerAccountId, loserAccountId, isDraw = false) => {
+  rateLiveResult(winnerAccountId, loserAccountId, isDraw ? 0.5 : 1, { mode: '1v1' });
   if (isDraw) {
     // Both players get a draw
     const [winnerOk, loserOk] = await Promise.all([
@@ -145,6 +157,18 @@ const recordFfa3Result = async (match, winnerKey) => {
   const p3Id = match.p3 && match.p3.accountId ? match.p3.accountId : null;
   const playerIds = [p1Id, p2Id, p3Id].filter(Boolean);
   if (playerIds.length === 0) return;
+
+  // Rating: the winner beat each other player; each of those counts half a
+  // game, so a 1v1v1 moves about as much as one 1v1. A draw is a half-weight
+  // draw between every pair.
+  if (winnerKey === 'draw') {
+    for (let i = 0; i < playerIds.length; i += 1) {
+      for (let j = i + 1; j < playerIds.length; j += 1) rateLiveResult(playerIds[i], playerIds[j], 0.5, { weight: 0.5, mode: '1v1v1' });
+    }
+  } else {
+    const wId = winnerKey === 'player1' ? p1Id : (winnerKey === 'player2' ? p2Id : p3Id);
+    playerIds.filter((id) => id && id !== wId).forEach((id) => { if (wId) rateLiveResult(wId, id, 1, { weight: 0.5, mode: '1v1v1' }); });
+  }
 
   if (winnerKey === 'draw') {
     const results = await Promise.all(playerIds.map((id) => incrementPlayerStatistics(id, [{ StatisticName: 'Draws', Value: 1 }])));
@@ -2020,6 +2044,14 @@ const finalizeLeague4Round = async (matchId) => {
       ...result
     });
 
+    // Each league head-to-head is a human-vs-human game: rate it.
+    {
+      const leagueMatch = activeMatches.get(matchId);
+      const idOf = (key) => leagueMatch && leagueMatch[playerKeyToSide(key)] ? leagueMatch[playerKeyToSide(key)].accountId : null;
+      const score = result.winner === 'draw' ? 0.5 : (result.winner === a ? 1 : 0);
+      rateLiveResult(idOf(a), idOf(b), score, { mode: 'league' });
+    }
+
     if (result.winner === 'draw') {
       l4.standings[a].points += 1;
       l4.standings[b].points += 1;
@@ -2570,12 +2602,17 @@ io.on('connection', (socket) => {
         return;
       }
 
+      const rec = accountStore && accountStore.players.get(String(accountId));
       callback({
         ok: true,
         stats: {
           Wins: Number(stats.Wins || 0),
           Losses: Number(stats.Losses || 0),
-          Draws: Number(stats.Draws || 0)
+          Draws: Number(stats.Draws || 0),
+          // The shared rating (accounts only; guests aren't rated).
+          rated: !!(rec && rec.username),
+          rating: rec && rec.username ? (typeof rec.rating === 'number' ? rec.rating : 1000) : null,
+          ratedGames: rec ? (rec.ratedGames || 0) : 0
         }
       });
     } catch (e) {

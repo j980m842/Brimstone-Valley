@@ -149,11 +149,12 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
             <div className="duel-note">
               {!connected ? 'Connecting to the server…'
                 : !authed ? (authFailed ? 'The server doesn’t know this player. Sign in to your account, or sign out and pick a new name.' : 'Signing in…')
-                  : record ? `Live record: ${record}` : 'Live record: no games yet'}
+                  : stats && stats.rated ? `Rating ${stats.rating}${stats.ratedGames ? ` · ${stats.ratedGames} rated game${stats.ratedGames === 1 ? '' : 's'}` : ''}`
+                    : record ? `Live record: ${record}` : 'Live record: no games yet'}
             </div>
             {!who.username ? (
               <div className="duel-note online-guest">
-                Playing as a guest. <button className="online-inline" onClick={onAccount}>Sign in or make an account</button> to keep your name and record on other devices.
+                Guests aren’t rated. <button className="online-inline" onClick={onAccount}>Sign in or make an account</button> to get a rating and keep your record on other devices.
               </div>
             ) : null}
           </div>
