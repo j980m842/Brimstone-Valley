@@ -647,7 +647,7 @@ export const BOSSES = {
       id: 'boss_infernal_demon',
       name: 'Infernal Demon',
       baseHeroId: 'demonID',
-      imageOverride: '/images/heroes/Infernal Demon Cropped.png',
+      imageOverride: '/images/heroes/Infernal Demon Cropped.webp',
       spriteChromaKey: true,
       spriteFit: 'contain',
       spriteOffsetY: -10,
@@ -674,7 +674,7 @@ export const BOSSES = {
       id: 'boss_flame_lord',
       name: 'Flame Lord',
       baseHeroId: 'fireMageID',
-      imageOverride: '/images/heroes/Flame Lord Cropped.png',
+      imageOverride: '/images/heroes/Flame Lord Cropped.webp',
       spriteChromaKey: true,
       spriteFit: 'contain',
       spriteOffsetY: -10,
@@ -701,7 +701,7 @@ export const BOSSES = {
       id: 'boss_shadow_blade',
       name: 'Shadow Blade',
       baseHeroId: 'assassinID',
-      imageOverride: '/images/heroes/Shadow Blade Cropped.png',
+      imageOverride: '/images/heroes/Shadow Blade Cropped.webp',
       spriteChromaKey: true,
       spriteFit: 'contain',
       spriteOffsetY: -10,
@@ -734,7 +734,7 @@ export const BOSSES = {
       id: 'boss_storm_queen',
       name: 'Storm Queen',
       baseHeroId: 'lightningMageID',
-      imageOverride: '/images/heroes/Storm Queen Cropped.png',
+      imageOverride: '/images/heroes/Storm Queen Cropped.webp',
       title: 'Herald of Thunder',
       description: 'Commands lightning that strikes with devastating force.',
       stats: {
@@ -756,7 +756,7 @@ export const BOSSES = {
       id: 'boss_blood_lord',
       name: 'Blood Lord',
       baseHeroId: 'bloodmageID',
-      imageOverride: '/images/heroes/Blood Lord Cropped.png',
+      imageOverride: '/images/heroes/Blood Lord Cropped.webp',
       title: 'The Sanguine',
       description: 'Drains life from enemies to fuel his dark power.',
       stats: {
@@ -778,7 +778,7 @@ export const BOSSES = {
       id: 'boss_ice_king',
       name: 'Ice King',
       baseHeroId: 'iceMageID',
-      imageOverride: '/images/heroes/Ice King Cropped.png',
+      imageOverride: '/images/heroes/Ice King Cropped.webp',
       title: 'The Frozen Heart',
       description: 'Her cold magic slows all who oppose her to a crawl.',
       stats: {
@@ -806,7 +806,7 @@ export const BOSSES = {
       id: 'boss_behemoth_prime',
       name: 'Behemoth Prime',
       baseHeroId: 'behemothID',
-      imageOverride: '/images/heroes/Behemoth Prime Cropped.png',
+      imageOverride: '/images/heroes/Behemoth Prime Cropped.webp',
       title: 'The Unstoppable',
       description: 'A colossal beast that crushes all in its path.',
       stats: {
@@ -828,7 +828,7 @@ export const BOSSES = {
       id: 'boss_dragon_elder',
       name: 'Dragon Elder',
       baseHeroId: 'greenDragonID',
-      imageOverride: '/images/heroes/Dragon Elder Cropped.png',
+      imageOverride: '/images/heroes/Dragon Elder Cropped.webp',
       title: 'Ancient Wyrm',
       description: 'An ancient dragon whose breath brings death.',
       stats: {
@@ -850,7 +850,7 @@ export const BOSSES = {
       id: 'boss_fallen_champion',
       name: 'Fallen Champion',
       baseHeroId: 'fallenAngelID',
-      imageOverride: '/images/heroes/Fallen Champion Cropped.png',
+      imageOverride: '/images/heroes/Fallen Champion Cropped.webp',
       title: 'The Betrayer',
       description: 'Once a hero, now corrupted by darkness.',
       stats: {
@@ -878,7 +878,7 @@ export const BOSSES = {
       id: 'boss_arcane_overlord',
       name: 'Arcane Overlord',
       baseHeroId: 'arcaneMageID',
-      imageOverride: '/images/heroes/Arcane Overlord Cropped.png',
+      imageOverride: '/images/heroes/Arcane Overlord Cropped.webp',
       title: 'Master of Magic',
       description: 'Commands arcane forces beyond mortal comprehension.',
       stats: {
@@ -900,7 +900,7 @@ export const BOSSES = {
       id: 'boss_death_knight',
       name: 'Death Knight',
       baseHeroId: 'darkKnightID',
-      imageOverride: '/images/heroes/Death Knight Cropped.png',
+      imageOverride: '/images/heroes/Death Knight Cropped.webp',
       title: 'The Deathless',
       description: 'An undead warrior whose blade drains life.',
       stats: {
@@ -924,7 +924,7 @@ export const BOSSES = {
       baseHeroId: 'fireMageID',
       title: 'Incarnation of Chaos',
       description: 'A being of pure elemental destruction.',
-      imageOverride: '/images/heroes/Elemental Fury Cropped.png',
+      imageOverride: '/images/heroes/Elemental Fury Cropped.webp',
       stats: {
         health: 92,
         armor: 2,
@@ -950,7 +950,7 @@ export const BOSSES = {
       id: 'boss_void_mage',
       name: 'Void Mage',
       baseHeroId: 'darkMageID',
-      imageOverride: '/images/heroes/Void Mage Cropped.png',
+      imageOverride: '/images/heroes/Void Mage Cropped.webp',
       title: 'The Annihilator',
       description: 'Wields the power of the void itself.',
       stats: {
@@ -972,7 +972,7 @@ export const BOSSES = {
       id: 'boss_blood_golem_alpha',
       name: 'Blood Golem Alpha',
       baseHeroId: 'bloodGolemID',
-      imageOverride: '/images/heroes/Blood Golem Alpha Cropped.png',
+      imageOverride: '/images/heroes/Blood Golem Alpha Cropped.webp',
       title: 'The Immortal',
       description: 'An ancient golem that cannot be destroyed.',
       stats: {
@@ -994,7 +994,7 @@ export const BOSSES = {
       id: 'boss_celestial_judge',
       name: 'Celestial Judge',
       baseHeroId: 'elderID',
-      imageOverride: '/images/heroes/Celestial Judge Cropped.png',
+      imageOverride: '/images/heroes/Celestial Judge Cropped.webp',
       title: 'The Arbiter',
       description: 'Passes divine judgment on all who oppose.',
       stats: {
@@ -1022,7 +1022,7 @@ export const BOSSES = {
       id: 'boss_sanctified_hierophant',
       name: 'Sanctified Hierophant',
       baseHeroId: 'clericID',
-      imageOverride: '/images/heroes/Sanctified Hierophant Cropped.png',
+      imageOverride: '/images/heroes/Sanctified Hierophant Cropped.webp',
       title: 'The Unyielding Light',
       description: 'A high cleric whose rites purge corruption and punish augmented champions.',
       stats: {
@@ -1044,7 +1044,7 @@ export const BOSSES = {
       id: 'boss_necromancer_king',
       name: 'Necromancer King',
       baseHeroId: 'necromancerID',
-      imageOverride: '/images/heroes/Necromancer King Cropped.png',
+      imageOverride: '/images/heroes/Necromancer King Cropped.webp',
       title: 'Lord of Bones',
       description: 'A deathlord who commands corpses and drains the living.',
       stats: {
@@ -1066,7 +1066,7 @@ export const BOSSES = {
       id: 'boss_primordial_dragon',
       name: 'Prime Wyrm',
       baseHeroId: 'dragonID',
-      imageOverride: '/images/heroes/Prime Wyrm Cropped.png',
+      imageOverride: '/images/heroes/Prime Wyrm Cropped.webp',
       title: 'The Worldflame',
       description: 'An ancient dragon whose breath ignites the world itself.',
       stats: {
@@ -1094,7 +1094,7 @@ export const BOSSES = {
       id: 'boss_astral_nephilim',
       name: 'Astral Nephilim',
       baseHeroId: 'nephilimID',
-      imageOverride: '/images/heroes/Astral Nephalim Cropped.png',
+      imageOverride: '/images/heroes/Astral Nephalim Cropped.webp',
       title: 'Scion of Twilight',
       description: 'The Nephilim\'s final doctrine: life and death are merely tools.',
       preFightDialogue: [
@@ -1128,7 +1128,7 @@ export const BOSSES = {
       id: 'boss_the_boss',
       name: 'The Boss',
       baseHeroId: 'warriorID',
-      imageOverride: '/images/heroes/Boss Cropped.png',
+      imageOverride: '/images/heroes/Boss Cropped.webp',
       title: 'Lord of the Tower',
       description: 'The final ruler of the Shattered Champions, forged by every floor below.',
       preFightDialogue: [
@@ -1156,7 +1156,7 @@ export const BOSSES = {
         name: 'The Boss (Ghost)',
         title: 'The Undying Will',
         description: 'His body falls, but his will refuses the grave.',
-        imageOverride: '/images/heroes/Boss Ghost Cropped.png',
+        imageOverride: '/images/heroes/Boss Ghost Cropped.webp',
         stats: {
           health: 240,
           armor: 0,

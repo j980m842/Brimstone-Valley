@@ -306,10 +306,10 @@ function EffectsColumn({ tileId, effects = [], effectPrecast = null, onEffectHov
       {Array.from({ length: 4 }).map((_, i) => {
         const ef = visibleEffects[i];
         const highlight = effectPrecast && (effectPrecast.effectIndex === i || (ef && effectPrecast.effectName && ef.name === effectPrecast.effectName));
-        // Prefer explicit image path on the effect object; otherwise try a .png
+        // Prefer explicit image path on the effect object; otherwise try a .webp
         // derived from the effect name (keep casing as provided).
         const derivedName = ef && ef.name ? ef.name.replace(/\s+/g, '') : null;
-        const src = ef && ef.image ? getAssetPath(ef.image) : (derivedName ? getAssetPath(`/images/effects/${derivedName}.png`) : null);
+        const src = ef && ef.image ? getAssetPath(ef.image) : (derivedName ? getAssetPath(`/images/effects/${derivedName}.webp`) : null);
         return (
           <div
             key={`${tileId}-effect-${i}`}
@@ -349,15 +349,18 @@ function SpellSprite({ spellId, cfg, frameMs = 600 }) {
     const img = new Image();
     imgRef.current = img;
     img.crossOrigin = 'anonymous';
-    img.src = getAssetPath(file || `/images/spells/${spellId}.png`);
+    img.src = getAssetPath(file || `/images/spells/${spellId}.webp`);
     setFramesLoaded(false);
     img.onload = () => {
       const sw = img.width;
       const sh = img.height;
       const c = Math.max(1, cols);
       const r = Math.max(1, rows);
-      const inferredFrameW = frameWidth && frameWidth > 0 ? frameWidth : Math.round(sw / c);
-      const inferredFrameH = frameHeight && frameHeight > 0 ? frameHeight : Math.round(sh / r);
+      // Frame size comes from the image itself (sheet size / grid), so the
+      // shipped sheets can be any size. frameWidth/frameHeight only matter
+      // for a single-frame image with no grid.
+      const inferredFrameW = (c > 1 || !(frameWidth > 0)) ? Math.round(sw / c) : Math.min(frameWidth, sw);
+      const inferredFrameH = (r > 1 || !(frameHeight > 0)) ? Math.round(sh / r) : Math.min(frameHeight, sh);
       const total = Math.min(frames, c * r);
 
       const tempCanv = document.createElement('canvas');
@@ -642,7 +645,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
                 const foundKey = Object.keys(SPELL_CONFIG).find(k => k.toLowerCase().includes((spellId || '').toLowerCase()));
                 if (foundKey) cfg = SPELL_CONFIG[foundKey];
               }
-              if (!cfg) cfg = { file: getAssetPath(`/images/spells/${spellId}.png`), frames: 1, frameWidth: 96, frameHeight: 96, cols: 1, rows: 1, maxDisplaySize: 96 };
+              if (!cfg) cfg = { file: getAssetPath(`/images/spells/${spellId}.webp`), frames: 1, frameWidth: 96, frameHeight: 96, cols: 1, rows: 1, maxDisplaySize: 96 };
               return <SpellSprite key={key} spellId={spellId} cfg={cfg} frameMs={600 / PLAY_SPEED_NOW} />;
             }
             if (ev.kind === 'damage') {

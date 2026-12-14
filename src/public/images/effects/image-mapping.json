@@ -1,15 +1,15 @@
 {
   "generatedAt": "2025-12-21T00:00:00.000Z",
   "mapping": {
-    "Poison": "/images/effects/Poison.png",
-    "Marked": "/images/effects/Mark.png",
-    "Bleed": "/images/effects/bleed.png",
-    "Leech": "/images/effects/Leech.png",
-    "Elixir": "/images/effects/Elixir.png",
-    "Lie In Wait": "/images/effects/Lie in Wait.png",
-    "Dragon Year": "/images/effects/Dragon Year.png",
-    "Burn": "/images/effects/Burn.png",
-    "Rejuvenate": "/images/effects/Rejuvenate.png"
+    "Poison": "/images/effects/Poison.webp",
+    "Marked": "/images/effects/Mark.webp",
+    "Bleed": "/images/effects/bleed.webp",
+    "Leech": "/images/effects/Leech.webp",
+    "Elixir": "/images/effects/Elixir.webp",
+    "Lie In Wait": "/images/effects/Lie in Wait.webp",
+    "Dragon Year": "/images/effects/Dragon Year.webp",
+    "Burn": "/images/effects/Burn.webp",
+    "Rejuvenate": "/images/effects/Rejuvenate.webp"
   },
   "notes": "Only effects with matching image files were assigned. Other effects remain unchanged."
 }

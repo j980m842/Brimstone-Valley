@@ -2,7 +2,7 @@
   "generatedAt": "2026-02-13T16:43:04.763Z",
   "spells": {
     "Acid Pool_2x2_4frames": {
-      "file": "/images/spells/Acid Pool_2x2_4frames.png",
+      "file": "/images/spells/Acid Pool_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -13,7 +13,7 @@
       "totalHeight": 1024
     },
     "Acid_2x2_4frames": {
-      "file": "/images/spells/Acid_2x2_4frames.png",
+      "file": "/images/spells/Acid_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -24,7 +24,7 @@
       "totalHeight": 1024
     },
     "Arcane Blast_2x2_4frames": {
-      "file": "/images/spells/Arcane Blast_2x2_4frames.png",
+      "file": "/images/spells/Arcane Blast_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -35,7 +35,7 @@
       "totalHeight": 1024
     },
     "Arcane Bolt_2x2_4frames": {
-      "file": "/images/spells/Arcane Bolt_2x2_4frames.png",
+      "file": "/images/spells/Arcane Bolt_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -46,7 +46,7 @@
       "totalHeight": 1024
     },
     "Arcane Explosion Secondary_2x2_4frames": {
-      "file": "/images/spells/Arcane Explosion Secondary_2x2_4frames.png",
+      "file": "/images/spells/Arcane Explosion Secondary_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -57,7 +57,7 @@
       "totalHeight": 1024
     },
     "Arcane Explosion_2x2_4frames": {
-      "file": "/images/spells/Arcane Explosion_2x2_4frames.png",
+      "file": "/images/spells/Arcane Explosion_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -68,7 +68,7 @@
       "totalHeight": 1024
     },
     "Armor Melt_2x2_4frames": {
-      "file": "/images/spells/Armor Melt_2x2_4frames.png",
+      "file": "/images/spells/Armor Melt_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -79,7 +79,7 @@
       "totalHeight": 1024
     },
     "Arrest_2x2_4frames": {
-      "file": "/images/spells/Arrest_2x2_4frames.png",
+      "file": "/images/spells/Arrest_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -90,7 +90,7 @@
       "totalHeight": 1024
     },
     "Arrow_2x2_4frames": {
-      "file": "/images/spells/Arrow_2x2_4frames.png",
+      "file": "/images/spells/Arrow_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -101,7 +101,7 @@
       "totalHeight": 1024
     },
     "Assassinate_2x2_4frames": {
-      "file": "/images/spells/Assassinate_2x2_4frames.png",
+      "file": "/images/spells/Assassinate_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -112,7 +112,7 @@
       "totalHeight": 1024
     },
     "Axe Throw_2x2_4frames": {
-      "file": "/images/spells/Axe Throw_2x2_4frames.png",
+      "file": "/images/spells/Axe Throw_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -123,7 +123,7 @@
       "totalHeight": 1024
     },
     "Barrel Smash_2x2_4frames": {
-      "file": "/images/spells/Barrel Smash_2x2_4frames.png",
+      "file": "/images/spells/Barrel Smash_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -134,7 +134,7 @@
       "totalHeight": 1024
     },
     "Basic Attack_2x2_4frames": {
-      "file": "/images/spells/Basic Attack_2x2_4frames.png",
+      "file": "/images/spells/Basic Attack_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -145,7 +145,7 @@
       "totalHeight": 1024
     },
     "Battle Formation_2x2_4frames": {
-      "file": "/images/spells/Battle Formation_2x2_4frames.png",
+      "file": "/images/spells/Battle Formation_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -156,7 +156,7 @@
       "totalHeight": 1024
     },
     "Battle Projectile_2x2_4frames": {
-      "file": "/images/spells/Battle Projectile_2x2_4frames.png",
+      "file": "/images/spells/Battle Projectile_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -167,7 +167,7 @@
       "totalHeight": 1024
     },
     "Bear Swipe_2x2_4frames": {
-      "file": "/images/spells/Bear Swipe_2x2_4frames.png",
+      "file": "/images/spells/Bear Swipe_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -178,7 +178,7 @@
       "totalHeight": 1024
     },
     "Benevolence_2x2_4frames": {
-      "file": "/images/spells/Benevolence_2x2_4frames.png",
+      "file": "/images/spells/Benevolence_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -189,7 +189,7 @@
       "totalHeight": 1024
     },
     "Berserk_2x2_4frames": {
-      "file": "/images/spells/Berserk_2x2_4frames.png",
+      "file": "/images/spells/Berserk_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -200,7 +200,7 @@
       "totalHeight": 1024
     },
     "Blaze_2x2_4frames": {
-      "file": "/images/spells/Blaze_2x2_4frames.png",
+      "file": "/images/spells/Blaze_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -211,7 +211,7 @@
       "totalHeight": 1024
     },
     "Blizzard_2x2_4frames": {
-      "file": "/images/spells/Blizzard_2x2_4frames.png",
+      "file": "/images/spells/Blizzard_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -222,7 +222,7 @@
       "totalHeight": 1024
     },
     "Blood Drain_2x2_4frames": {
-      "file": "/images/spells/Blood Drain_2x2_4frames.png",
+      "file": "/images/spells/Blood Drain_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -233,7 +233,7 @@
       "totalHeight": 1024
     },
     "Blow Dart_2x2_4frames": {
-      "file": "/images/spells/Blow Dart_2x2_4frames.png",
+      "file": "/images/spells/Blow Dart_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -244,7 +244,7 @@
       "totalHeight": 1024
     },
     "Body Slam_2x2_4frames": {
-      "file": "/images/spells/Body Slam_2x2_4frames.png",
+      "file": "/images/spells/Body Slam_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -255,7 +255,7 @@
       "totalHeight": 1024
     },
     "Bomb Toss Secondary_2x2_4frames": {
-      "file": "/images/spells/Bomb Toss Secondary_2x2_4frames.png",
+      "file": "/images/spells/Bomb Toss Secondary_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -266,7 +266,7 @@
       "totalHeight": 1024
     },
     "Bomb Toss_2x2_4frames": {
-      "file": "/images/spells/Bomb Toss_2x2_4frames.png",
+      "file": "/images/spells/Bomb Toss_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -277,7 +277,7 @@
       "totalHeight": 1024
     },
     "Boulder_2x2_4frames": {
-      "file": "/images/spells/Boulder_2x2_4frames.png",
+      "file": "/images/spells/Boulder_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -288,7 +288,7 @@
       "totalHeight": 1024
     },
     "Brimberry Leaves_2x2_4frames": {
-      "file": "/images/spells/Brimberry Leaves_2x2_4frames.png",
+      "file": "/images/spells/Brimberry Leaves_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -299,7 +299,7 @@
       "totalHeight": 1024
     },
     "Brutal Smash_2x2_4frames": {
-      "file": "/images/spells/Brutal Smash_2x2_4frames.png",
+      "file": "/images/spells/Brutal Smash_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -310,7 +310,7 @@
       "totalHeight": 1024
     },
     "Charge_2x2_4frames": {
-      "file": "/images/spells/Charge_2x2_4frames.png",
+      "file": "/images/spells/Charge_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -321,7 +321,7 @@
       "totalHeight": 1024
     },
     "Chop_2x2_4frames": {
-      "file": "/images/spells/Chop_2x2_4frames.png",
+      "file": "/images/spells/Chop_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -332,7 +332,7 @@
       "totalHeight": 1024
     },
     "Claw_2x2_4frames": {
-      "file": "/images/spells/Claw_2x2_4frames.png",
+      "file": "/images/spells/Claw_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -343,7 +343,7 @@
       "totalHeight": 1024
     },
     "Cleanse_2x2_4frames": {
-      "file": "/images/spells/Cleanse_2x2_4frames.png",
+      "file": "/images/spells/Cleanse_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -354,7 +354,7 @@
       "totalHeight": 1024
     },
     "Cone Of Cold_2x2_4frames": {
-      "file": "/images/spells/Cone Of Cold_2x2_4frames.png",
+      "file": "/images/spells/Cone Of Cold_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -365,7 +365,7 @@
       "totalHeight": 1024
     },
     "Consume Burn_2x2_4frames": {
-      "file": "/images/spells/Consume Burn_2x2_4frames.png",
+      "file": "/images/spells/Consume Burn_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -376,7 +376,7 @@
       "totalHeight": 1024
     },
     "Consumed By Flames_2x2_4frames": {
-      "file": "/images/spells/Consumed By Flames_2x2_4frames.png",
+      "file": "/images/spells/Consumed By Flames_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -387,7 +387,7 @@
       "totalHeight": 1024
     },
     "Corpse Explosion_2x2_4frames": {
-      "file": "/images/spells/Corpse Explosion_2x2_4frames.png",
+      "file": "/images/spells/Corpse Explosion_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -398,7 +398,7 @@
       "totalHeight": 1024
     },
     "Counter_2x2_4frames": {
-      "file": "/images/spells/Counter_2x2_4frames.png",
+      "file": "/images/spells/Counter_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -409,7 +409,7 @@
       "totalHeight": 1024
     },
     "Curse_2x2_4frames": {
-      "file": "/images/spells/Curse_2x2_4frames.png",
+      "file": "/images/spells/Curse_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -420,7 +420,7 @@
       "totalHeight": 1024
     },
     "Cut_2x2_4frames": {
-      "file": "/images/spells/Cut_2x2_4frames.png",
+      "file": "/images/spells/Cut_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -431,7 +431,7 @@
       "totalHeight": 1024
     },
     "Dark Bolt_2x2_4frames": {
-      "file": "/images/spells/Dark Bolt_2x2_4frames.png",
+      "file": "/images/spells/Dark Bolt_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -442,7 +442,7 @@
       "totalHeight": 1024
     },
     "Dark Pillar_2x2_4frames": {
-      "file": "/images/spells/Dark Pillar_2x2_4frames.png",
+      "file": "/images/spells/Dark Pillar_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -453,7 +453,7 @@
       "totalHeight": 1024
     },
     "Dark Slash_2x2_4frames": {
-      "file": "/images/spells/Dark Slash_2x2_4frames.png",
+      "file": "/images/spells/Dark Slash_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -464,7 +464,7 @@
       "totalHeight": 1024
     },
     "Dead Eye_2x2_4frames": {
-      "file": "/images/spells/Dead Eye_2x2_4frames.png",
+      "file": "/images/spells/Dead Eye_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -475,7 +475,7 @@
       "totalHeight": 1024
     },
     "Deadly Fist_2x2_4frames": {
-      "file": "/images/spells/Deadly Fist_2x2_4frames.png",
+      "file": "/images/spells/Deadly Fist_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -486,7 +486,7 @@
       "totalHeight": 1024
     },
     "Death Pact_2x2_4frames": {
-      "file": "/images/spells/Death Pact_2x2_4frames.png",
+      "file": "/images/spells/Death Pact_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -497,7 +497,7 @@
       "totalHeight": 1024
     },
     "Defend_2x2_4frames": {
-      "file": "/images/spells/Defend_2x2_4frames.png",
+      "file": "/images/spells/Defend_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -508,7 +508,7 @@
       "totalHeight": 1024
     },
     "Demoralizing Blow_2x2_4frames": {
-      "file": "/images/spells/Demoralizing Blow_2x2_4frames.png",
+      "file": "/images/spells/Demoralizing Blow_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -519,7 +519,7 @@
       "totalHeight": 1024
     },
     "Dragon Breath_2x2_4frames": {
-      "file": "/images/spells/Dragon Breath_2x2_4frames.png",
+      "file": "/images/spells/Dragon Breath_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -530,7 +530,7 @@
       "totalHeight": 1024
     },
     "Dragon Fangs_2x2_4frames": {
-      "file": "/images/spells/Dragon Fangs_2x2_4frames.png",
+      "file": "/images/spells/Dragon Fangs_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -541,7 +541,7 @@
       "totalHeight": 1024
     },
     "Dragons Claw_2x2_4frames": {
-      "file": "/images/spells/Dragons Claw_2x2_4frames.png",
+      "file": "/images/spells/Dragons Claw_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -552,7 +552,7 @@
       "totalHeight": 1024
     },
     "Drain_2x2_4frames": {
-      "file": "/images/spells/Drain_2x2_4frames.png",
+      "file": "/images/spells/Drain_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -563,7 +563,7 @@
       "totalHeight": 1024
     },
     "Duality Strike_2x2_4frames": {
-      "file": "/images/spells/Duality Strike_2x2_4frames.png",
+      "file": "/images/spells/Duality Strike_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -574,7 +574,7 @@
       "totalHeight": 1024
     },
     "Duel_2x2_4frames": {
-      "file": "/images/spells/Duel_2x2_4frames.png",
+      "file": "/images/spells/Duel_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -585,7 +585,7 @@
       "totalHeight": 1024
     },
     "Elixir_2x2_4frames": {
-      "file": "/images/spells/Elixir_2x2_4frames.png",
+      "file": "/images/spells/Elixir_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -596,7 +596,7 @@
       "totalHeight": 1024
     },
     "Entangling Roots_2x2_4frames": {
-      "file": "/images/spells/Entangling Roots_2x2_4frames.png",
+      "file": "/images/spells/Entangling Roots_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -607,7 +607,7 @@
       "totalHeight": 1024
     },
     "Excecute_2x2_4frames": {
-      "file": "/images/spells/Excecute_2x2_4frames.png",
+      "file": "/images/spells/Excecute_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -618,7 +618,7 @@
       "totalHeight": 1024
     },
     "Excorcism_2x2_4frames": {
-      "file": "/images/spells/Excorcism_2x2_4frames.png",
+      "file": "/images/spells/Excorcism_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -629,7 +629,7 @@
       "totalHeight": 1024
     },
     "Experimental Toxin_2x2_4frames": {
-      "file": "/images/spells/Experimental Toxin_2x2_4frames.png",
+      "file": "/images/spells/Experimental Toxin_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -640,7 +640,7 @@
       "totalHeight": 1024
     },
     "Fan_2x2_4frames": {
-      "file": "/images/spells/Fan_2x2_4frames.png",
+      "file": "/images/spells/Fan_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -651,7 +651,7 @@
       "totalHeight": 1024
     },
     "Fire Bolt_2x2_4frames": {
-      "file": "/images/spells/Fire Bolt_2x2_4frames.png",
+      "file": "/images/spells/Fire Bolt_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -662,7 +662,7 @@
       "totalHeight": 1024
     },
     "Fire Bomb Secondary_2x2_4frames": {
-      "file": "/images/spells/Fire Bomb Secondary_2x2_4frames.png",
+      "file": "/images/spells/Fire Bomb Secondary_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -673,7 +673,7 @@
       "totalHeight": 1024
     },
     "Fire Bomb_2x2_4frames": {
-      "file": "/images/spells/Fire Bomb_2x2_4frames.png",
+      "file": "/images/spells/Fire Bomb_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -684,7 +684,7 @@
       "totalHeight": 1024
     },
     "Fire Breath_2x2_4frames": {
-      "file": "/images/spells/Fire Breath_2x2_4frames.png",
+      "file": "/images/spells/Fire Breath_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -695,7 +695,7 @@
       "totalHeight": 1024
     },
     "Force Blast_2x2_4frames": {
-      "file": "/images/spells/Force Blast_2x2_4frames.png",
+      "file": "/images/spells/Force Blast_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -706,7 +706,7 @@
       "totalHeight": 1024
     },
     "Forked Lightning_2x2_4frames": {
-      "file": "/images/spells/Forked Lightning_2x2_4frames.png",
+      "file": "/images/spells/Forked Lightning_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -717,7 +717,7 @@
       "totalHeight": 1024
     },
     "Fruit Of The Vine_2x2_4frames": {
-      "file": "/images/spells/Fruit Of The Vine_2x2_4frames.png",
+      "file": "/images/spells/Fruit Of The Vine_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -728,7 +728,7 @@
       "totalHeight": 1024
     },
     "Gale_2x2_4frames": {
-      "file": "/images/spells/Gale_2x2_4frames.png",
+      "file": "/images/spells/Gale_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -739,7 +739,7 @@
       "totalHeight": 1024
     },
     "Gravity_2x2_4frames": {
-      "file": "/images/spells/Gravity_2x2_4frames.png",
+      "file": "/images/spells/Gravity_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -750,7 +750,7 @@
       "totalHeight": 1024
     },
     "Guillotine_2x2_4frames": {
-      "file": "/images/spells/Guillotine_2x2_4frames.png",
+      "file": "/images/spells/Guillotine_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -761,7 +761,7 @@
       "totalHeight": 1024
     },
     "Hammer_2x2_4frames": {
-      "file": "/images/spells/Hammer_2x2_4frames.png",
+      "file": "/images/spells/Hammer_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -772,7 +772,7 @@
       "totalHeight": 1024
     },
     "Hamstring_2x2_4frames": {
-      "file": "/images/spells/Hamstring_2x2_4frames.png",
+      "file": "/images/spells/Hamstring_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -783,7 +783,7 @@
       "totalHeight": 1024
     },
     "Healing_2x2_4frames": {
-      "file": "/images/spells/Healing_2x2_4frames.png",
+      "file": "/images/spells/Healing_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -794,7 +794,7 @@
       "totalHeight": 1024
     },
     "Herbs_2x2_4frames": {
-      "file": "/images/spells/Herbs_2x2_4frames.png",
+      "file": "/images/spells/Herbs_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -805,7 +805,7 @@
       "totalHeight": 1024
     },
     "Humble_2x2_4frames": {
-      "file": "/images/spells/Humble_2x2_4frames.png",
+      "file": "/images/spells/Humble_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -816,7 +816,7 @@
       "totalHeight": 1024
     },
     "Humiliation_2x2_4frames": {
-      "file": "/images/spells/Humiliation_2x2_4frames.png",
+      "file": "/images/spells/Humiliation_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -827,7 +827,7 @@
       "totalHeight": 1024
     },
     "Ice Bolt_2x2_4frames": {
-      "file": "/images/spells/Ice Bolt_2x2_4frames.png",
+      "file": "/images/spells/Ice Bolt_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -838,7 +838,7 @@
       "totalHeight": 1024
     },
     "Iron Forge_2x2_4frames": {
-      "file": "/images/spells/Iron Forge_2x2_4frames.png",
+      "file": "/images/spells/Iron Forge_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -849,7 +849,7 @@
       "totalHeight": 1024
     },
     "Iron Hand_2x2_4frames": {
-      "file": "/images/spells/Iron Hand_2x2_4frames.png",
+      "file": "/images/spells/Iron Hand_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -860,7 +860,7 @@
       "totalHeight": 1024
     },
     "Javelin_2x2_4frames": {
-      "file": "/images/spells/Javelin_2x2_4frames.png",
+      "file": "/images/spells/Javelin_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -871,7 +871,7 @@
       "totalHeight": 1024
     },
     "Justice_2x2_4frames": {
-      "file": "/images/spells/Justice_2x2_4frames.png",
+      "file": "/images/spells/Justice_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -882,7 +882,7 @@
       "totalHeight": 1024
     },
     "Leech_2x2_4frames": {
-      "file": "/images/spells/Leech_2x2_4frames.png",
+      "file": "/images/spells/Leech_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -893,7 +893,7 @@
       "totalHeight": 1024
     },
     "Life for a Life_2x2_4frames": {
-      "file": "/images/spells/Life for a Life_2x2_4frames.png",
+      "file": "/images/spells/Life for a Life_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -904,7 +904,7 @@
       "totalHeight": 1024
     },
     "Light And Dark_2x2_4frames": {
-      "file": "/images/spells/Light And Dark_2x2_4frames.png",
+      "file": "/images/spells/Light And Dark_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -915,7 +915,7 @@
       "totalHeight": 1024
     },
     "Light Pillar_2x2_4frames": {
-      "file": "/images/spells/Light Pillar_2x2_4frames.png",
+      "file": "/images/spells/Light Pillar_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -926,7 +926,7 @@
       "totalHeight": 1024
     },
     "Lightning Bolt_2x2_4frames": {
-      "file": "/images/spells/Lightning Bolt_2x2_4frames.png",
+      "file": "/images/spells/Lightning Bolt_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -937,7 +937,7 @@
       "totalHeight": 1024
     },
     "Magnetize_2x2_4frames": {
-      "file": "/images/spells/Magnetize_2x2_4frames.png",
+      "file": "/images/spells/Magnetize_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -948,7 +948,7 @@
       "totalHeight": 1024
     },
     "Malign_2x2_4frames": {
-      "file": "/images/spells/Malign_2x2_4frames.png",
+      "file": "/images/spells/Malign_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -959,7 +959,7 @@
       "totalHeight": 1024
     },
     "Meteor_2x2_4frames": {
-      "file": "/images/spells/Meteor_2x2_4frames.png",
+      "file": "/images/spells/Meteor_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -970,7 +970,7 @@
       "totalHeight": 1024
     },
     "Molten Pour_2x2_4frames": {
-      "file": "/images/spells/Molten Pour_2x2_4frames.png",
+      "file": "/images/spells/Molten Pour_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -981,7 +981,7 @@
       "totalHeight": 1024
     },
     "Monstrous Claws_2x2_4frames": {
-      "file": "/images/spells/Monstrous Claws_2x2_4frames.png",
+      "file": "/images/spells/Monstrous Claws_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -992,7 +992,7 @@
       "totalHeight": 1024
     },
     "Mud Sling_2x2_4frames": {
-      "file": "/images/spells/Mud Sling_2x2_4frames.png",
+      "file": "/images/spells/Mud Sling_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1003,7 +1003,7 @@
       "totalHeight": 1024
     },
     "Multi Shot_2x2_4frames": {
-      "file": "/images/spells/Multi Shot_2x2_4frames.png",
+      "file": "/images/spells/Multi Shot_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1014,7 +1014,7 @@
       "totalHeight": 1024
     },
     "Natures Blessing_2x2_4frames": {
-      "file": "/images/spells/Natures Blessing_2x2_4frames.png",
+      "file": "/images/spells/Natures Blessing_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1025,7 +1025,7 @@
       "totalHeight": 1024
     },
     "Natures Wrath_2x2_4frames": {
-      "file": "/images/spells/Natures Wrath_2x2_4frames.png",
+      "file": "/images/spells/Natures Wrath_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1036,7 +1036,7 @@
       "totalHeight": 1024
     },
     "Oops Secondary_2x2_4frames": {
-      "file": "/images/spells/Oops Secondary_2x2_4frames.png",
+      "file": "/images/spells/Oops Secondary_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1047,7 +1047,7 @@
       "totalHeight": 1024
     },
     "Oops_2x2_4frames": {
-      "file": "/images/spells/Oops_2x2_4frames.png",
+      "file": "/images/spells/Oops_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1058,7 +1058,7 @@
       "totalHeight": 1024
     },
     "Pierce_2x2_4frames": {
-      "file": "/images/spells/Pierce_2x2_4frames.png",
+      "file": "/images/spells/Pierce_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1069,7 +1069,7 @@
       "totalHeight": 1024
     },
     "Poison Breath_2x2_4frames": {
-      "file": "/images/spells/Poison Breath_2x2_4frames.png",
+      "file": "/images/spells/Poison Breath_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1080,7 +1080,7 @@
       "totalHeight": 1024
     },
     "Poison Dagger_2x2_4frames": {
-      "file": "/images/spells/Poison Dagger_2x2_4frames.jpg",
+      "file": "/images/spells/Poison Dagger_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1091,7 +1091,7 @@
       "totalHeight": 2048
     },
     "Poison Explosion_2x2_4frames": {
-      "file": "/images/spells/Poison Explosion_2x2_4frames.png",
+      "file": "/images/spells/Poison Explosion_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1102,7 +1102,7 @@
       "totalHeight": 1024
     },
     "Poison Hairpin_2c2_4frames": {
-      "file": "/images/spells/Poison Hairpin_2c2_4frames.png",
+      "file": "/images/spells/Poison Hairpin_2c2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 1024,
@@ -1113,7 +1113,7 @@
       "totalHeight": 1024
     },
     "Poison_2x2_4frames": {
-      "file": "/images/spells/Poison_2x2_4frames.png",
+      "file": "/images/spells/Poison_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1124,7 +1124,7 @@
       "totalHeight": 1024
     },
     "Prayer_2x2_4frames": {
-      "file": "/images/spells/Prayer_2x2_4frames.png",
+      "file": "/images/spells/Prayer_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1135,7 +1135,7 @@
       "totalHeight": 1024
     },
     "Priority Target_2x2_4frames": {
-      "file": "/images/spells/Priority Target_2x2_4frames.png",
+      "file": "/images/spells/Priority Target_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1146,7 +1146,7 @@
       "totalHeight": 1024
     },
     "Purify_2x2_4frames": {
-      "file": "/images/spells/Purify_2x2_4frames.png",
+      "file": "/images/spells/Purify_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1157,7 +1157,7 @@
       "totalHeight": 1024
     },
     "Quicksand_2x2_4frames": {
-      "file": "/images/spells/Quicksand_2x2_4frames.png",
+      "file": "/images/spells/Quicksand_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1168,7 +1168,7 @@
       "totalHeight": 1024
     },
     "Rage_2x2_4frames": {
-      "file": "/images/spells/Rage_2x2_4frames.png",
+      "file": "/images/spells/Rage_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1179,7 +1179,7 @@
       "totalHeight": 1024
     },
     "Raise Dead_2x2_4frames": {
-      "file": "/images/spells/Raise Dead_2x2_4frames.png",
+      "file": "/images/spells/Raise Dead_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1190,7 +1190,7 @@
       "totalHeight": 1024
     },
     "Release The Inmates_2x2_4frames": {
-      "file": "/images/spells/Release The Inmates_2x2_4frames.png",
+      "file": "/images/spells/Release The Inmates_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1201,7 +1201,7 @@
       "totalHeight": 1024
     },
     "Revive_2x2_4frames": {
-      "file": "/images/spells/Revive_2x2_4frames.png",
+      "file": "/images/spells/Revive_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1212,7 +1212,7 @@
       "totalHeight": 1024
     },
     "Shackle_2x2_4frames": {
-      "file": "/images/spells/Shackle_2x2_4frames.png",
+      "file": "/images/spells/Shackle_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1223,7 +1223,7 @@
       "totalHeight": 1024
     },
     "Shuriken_2x2_4frames": {
-      "file": "/images/spells/Shuriken_2x2_4frames.png",
+      "file": "/images/spells/Shuriken_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1234,7 +1234,7 @@
       "totalHeight": 1024
     },
     "Siphon_2x2_4frames": {
-      "file": "/images/spells/Siphon_2x2_4frames.png",
+      "file": "/images/spells/Siphon_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1245,7 +1245,7 @@
       "totalHeight": 1024
     },
     "Slap_2x2_4frames": {
-      "file": "/images/spells/Slap_2x2_4frames.png",
+      "file": "/images/spells/Slap_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1256,7 +1256,7 @@
       "totalHeight": 1024
     },
     "Slash_2x2_4frames": {
-      "file": "/images/spells/Slash_2x2_4frames.png",
+      "file": "/images/spells/Slash_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1267,7 +1267,7 @@
       "totalHeight": 1024
     },
     "Smoke Bomb_2x2_4frames": {
-      "file": "/images/spells/Smoke Bomb_2x2_4frames.png",
+      "file": "/images/spells/Smoke Bomb_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1278,7 +1278,7 @@
       "totalHeight": 1024
     },
     "Sneak attack_2x2_4frames": {
-      "file": "/images/spells/Sneak attack_2x2_4frames.png",
+      "file": "/images/spells/Sneak attack_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1289,7 +1289,7 @@
       "totalHeight": 1024
     },
     "Soul Crush_2x2_4frames": {
-      "file": "/images/spells/Soul Crush_2x2_4frames.png",
+      "file": "/images/spells/Soul Crush_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1300,7 +1300,7 @@
       "totalHeight": 1024
     },
     "Soul Drain_2x2_4frames": {
-      "file": "/images/spells/Soul Drain_2x2_4frames.png",
+      "file": "/images/spells/Soul Drain_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1311,7 +1311,7 @@
       "totalHeight": 1024
     },
     "Spear_2x2_4frames": {
-      "file": "/images/spells/Spear_2x2_4frames.png",
+      "file": "/images/spells/Spear_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1322,7 +1322,7 @@
       "totalHeight": 1024
     },
     "Special Brew_2x2_4frames": {
-      "file": "/images/spells/Special Brew_2x2_4frames.png",
+      "file": "/images/spells/Special Brew_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1333,7 +1333,7 @@
       "totalHeight": 1024
     },
     "Spores_2x2_4frames": {
-      "file": "/images/spells/Spores_2x2_4frames.png",
+      "file": "/images/spells/Spores_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1344,7 +1344,7 @@
       "totalHeight": 1024
     },
     "Staff Finisher_2x2_4frames": {
-      "file": "/images/spells/Staff Finisher_2x2_4frames.png",
+      "file": "/images/spells/Staff Finisher_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1355,7 +1355,7 @@
       "totalHeight": 1024
     },
     "Superiority_2x2_4frames": {
-      "file": "/images/spells/Superiority_2x2_4frames.png",
+      "file": "/images/spells/Superiority_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1366,7 +1366,7 @@
       "totalHeight": 1024
     },
     "Swiftness_2x2_4frames": {
-      "file": "/images/spells/Swiftness_2x2_4frames.png",
+      "file": "/images/spells/Swiftness_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1377,7 +1377,7 @@
       "totalHeight": 1024
     },
     "Tail Whip_2x2_4frames": {
-      "file": "/images/spells/Tail Whip_2x2_4frames.png",
+      "file": "/images/spells/Tail Whip_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1388,7 +1388,7 @@
       "totalHeight": 1024
     },
     "Throw Rock_2x2_4frames": {
-      "file": "/images/spells/Throw Rock_2x2_4frames.png",
+      "file": "/images/spells/Throw Rock_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1399,7 +1399,7 @@
       "totalHeight": 1024
     },
     "Track Down_2x2_4frames": {
-      "file": "/images/spells/Track Down_2x2_4frames.png",
+      "file": "/images/spells/Track Down_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1410,7 +1410,7 @@
       "totalHeight": 1024
     },
     "Trample_2x2_4frames": {
-      "file": "/images/spells/Trample_2x2_4frames.png",
+      "file": "/images/spells/Trample_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1421,7 +1421,7 @@
       "totalHeight": 1024
     },
     "Treachery_2x2_4frames": {
-      "file": "/images/spells/Treachery_2x2_4frames.png",
+      "file": "/images/spells/Treachery_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1432,7 +1432,7 @@
       "totalHeight": 1024
     },
     "Truth_2x2_4frames": {
-      "file": "/images/spells/Truth_2x2_4frames.png",
+      "file": "/images/spells/Truth_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1443,7 +1443,7 @@
       "totalHeight": 1024
     },
     "Venom Strike_2x2_4frames": {
-      "file": "/images/spells/Venom Strike_2x2_4frames.png",
+      "file": "/images/spells/Venom Strike_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1454,7 +1454,7 @@
       "totalHeight": 1024
     },
     "Vicious Bite_2x2_4frames": {
-      "file": "/images/spells/Vicious Bite_2x2_4frames.png",
+      "file": "/images/spells/Vicious Bite_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1465,7 +1465,7 @@
       "totalHeight": 1024
     },
     "Vortex_2x2_4frames": {
-      "file": "/images/spells/Vortex_2x2_4frames.png",
+      "file": "/images/spells/Vortex_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1476,7 +1476,7 @@
       "totalHeight": 1024
     },
     "Wild Punch_2x2_4frames": {
-      "file": "/images/spells/Wild Punch_2x2_4frames.png",
+      "file": "/images/spells/Wild Punch_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1487,7 +1487,7 @@
       "totalHeight": 1024
     },
     "Wolf Claw_2x2_4frames": {
-      "file": "/images/spells/Wolf Claw_2x2_4frames.png",
+      "file": "/images/spells/Wolf Claw_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,
@@ -1498,7 +1498,7 @@
       "totalHeight": 1024
     },
     "Zeus's Wrath_2x2_4frames": {
-      "file": "/images/spells/Zeus's Wrath_2x2_4frames.png",
+      "file": "/images/spells/Zeus's Wrath_2x2_4frames.webp",
       "frames": 4,
       "frameWidth": 256,
       "frameHeight": 256,

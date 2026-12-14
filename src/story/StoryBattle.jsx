@@ -14,20 +14,20 @@ import getAssetPath from '../utils/assetPath.js';
 import musicManager from '../MusicManager.js';
 import sfxManager from '../SfxManager.js';
 
-const DEFAULT_STORY_BACKGROUND = '/images/background/BSVBackground.png';
+const DEFAULT_STORY_BACKGROUND = '/images/background/BSVBackground.webp';
 
 const STORY_BACKGROUND_IMAGE_BY_KEY = {
-  brave_wardens_pass: '/images/background/Caravan Ambush.png',
-  brave_ashbridge_toll: '/images/background/Halbrecht Fortress.png',
-  brave_unbroken_phalanx: '/images/background/Dawnfall Bridge.png',
-  brave_warcamp: '/images/background/Illusion Fog.png',
-  brave_watchtower: '/images/background/TowerBackground.png',
-  brave_iron_regent_chamber: '/images/background/Ruined Vault.png',
-  brave_dawnfall_bridge: '/images/background/Dawnfall Bridge.png',
-  brave_halbrecht_fortress_courtyard: '/images/background/Halbrecht Fortress.png',
-  brave_vault_of_echoes: '/images/background/Relic Vault.png',
-  brave_lightning_road: '/images/background/Lightning Road Mountain Pass.png',
-  brave_throne_room_fracture: '/images/background/Throne Room.png'
+  brave_wardens_pass: '/images/background/Caravan Ambush.webp',
+  brave_ashbridge_toll: '/images/background/Halbrecht Fortress.webp',
+  brave_unbroken_phalanx: '/images/background/Dawnfall Bridge.webp',
+  brave_warcamp: '/images/background/Illusion Fog.webp',
+  brave_watchtower: '/images/background/TowerBackground.webp',
+  brave_iron_regent_chamber: '/images/background/Ruined Vault.webp',
+  brave_dawnfall_bridge: '/images/background/Dawnfall Bridge.webp',
+  brave_halbrecht_fortress_courtyard: '/images/background/Halbrecht Fortress.webp',
+  brave_vault_of_echoes: '/images/background/Relic Vault.webp',
+  brave_lightning_road: '/images/background/Lightning Road Mountain Pass.webp',
+  brave_throne_room_fracture: '/images/background/Throne Room.webp'
 };
 
 function buildPresentationConfig(node) {
@@ -549,24 +549,24 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
       'Palace Guard Captain': 'Palace Guard'
     };
     const speakerImages = {
-      Warrior: '/images/heroes/Warrior Cropped.jpg',
-      Lancer: '/images/heroes/Lancer Cropped.jpg',
-      Halbrecht: '/images/heroes/Halbrecht Cropped.png',
-      Varric: '/images/heroes/Varric Cropped.png',
-      'Queen Aralyn': '/images/heroes/Queen Cropped.jpg',
-      'Prince Rowan': '/images/heroes/Prince Cropped.jpg',
-      'Rogue Mage': '/images/heroes/Dark Mage Cropped.jpg',
-      'Palace Guard': '/images/heroes/Palace Guard Cropped.jpg',
-      'Garruk the Red': '/images/heroes/Axeman Cropped.jpg',
-      'Blood Golem': '/images/heroes/Blood Golem.jpg',
-      'Stonecased King': '/images/heroes/Stone cased king cropped.jpg',
-      'Ice Mage': '/images/heroes/Ice Mage Cropped.jpg',
-      'Fire Mage': '/images/heroes/Fire Mage Cropped.jpg',
-      Paladin: '/images/heroes/Paladin Cropped.jpg',
-      'Arcane Mage': '/images/heroes/Arcane Mage Cropped.jpg',
-      King: '/images/heroes/King Cropped.jpg',
-      Berserker: '/images/heroes/Berserker Cropped.jpg',
-      'Battle Mage': '/images/heroes/Battle Mage Cropped.jpg'
+      Warrior: '/images/heroes/Warrior Cropped.webp',
+      Lancer: '/images/heroes/Lancer Cropped.webp',
+      Halbrecht: '/images/heroes/Halbrecht Cropped.webp',
+      Varric: '/images/heroes/Varric Cropped.webp',
+      'Queen Aralyn': '/images/heroes/Queen Cropped.webp',
+      'Prince Rowan': '/images/heroes/Prince Cropped.webp',
+      'Rogue Mage': '/images/heroes/Dark Mage Cropped.webp',
+      'Palace Guard': '/images/heroes/Palace Guard Cropped.webp',
+      'Garruk the Red': '/images/heroes/Axeman Cropped.webp',
+      'Blood Golem': '/images/heroes/Blood Golem.webp',
+      'Stonecased King': '/images/heroes/Stone cased king cropped.webp',
+      'Ice Mage': '/images/heroes/Ice Mage Cropped.webp',
+      'Fire Mage': '/images/heroes/Fire Mage Cropped.webp',
+      Paladin: '/images/heroes/Paladin Cropped.webp',
+      'Arcane Mage': '/images/heroes/Arcane Mage Cropped.webp',
+      King: '/images/heroes/King Cropped.webp',
+      Berserker: '/images/heroes/Berserker Cropped.webp',
+      'Battle Mage': '/images/heroes/Battle Mage Cropped.webp'
     };
     const resolveSpeakerName = (name) => {
       if (!name) return '';

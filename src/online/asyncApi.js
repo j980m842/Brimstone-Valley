@@ -70,7 +70,7 @@ const fromSession = (data) => ({ id: data.id, secret: data.secret, name: data.na
 
 // Makes this device's player (or a new one) into an account.
 export const registerAccount = async (username, password) => {
-  const data = await call('POST', '/account/register', { username, password }, { auth: !!getIdentity() });
+  const data = await call('POST', '/account/register', { username, password, ageOk: true }, { auth: !!getIdentity() });
   saveIdentity(fromSession(data));
   return { who: getIdentity(), recoveryCode: data.recoveryCode };
 };
@@ -91,6 +91,14 @@ export const resetPassword = async (username, recoveryCode, password) => {
 };
 
 export const changePassword = (current, password) => call('POST', '/account/password', { current, password });
+
+// Deletes this player on the server for good (accounts confirm with their
+// password), then this device starts over as a fresh guest.
+export const deletePlayer = async (password = '') => {
+  await call('POST', '/account/delete', { password });
+  try { localStorage.removeItem(IDENTITY_KEY); } catch (e) {}
+  try { window.dispatchEvent(new Event(IDENTITY_EVENT)); } catch (e) {}
+};
 
 // This device goes back to being a fresh guest.
 export const signOut = async () => {

@@ -42,6 +42,7 @@ import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
 import { createBettingModeManager } from './bettingMode.js';
 import { createAsyncMatches } from './asyncMatches.js';
+import { PROTOCOL_VERSION } from '../shared/protocol.js';
 import { createMonthlyBudget } from './monthlyBudget.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -317,6 +318,32 @@ accountStore = await createAsyncMatches({
   app,
   io,
   dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
+});
+
+// How many players are online now (signed in to live play with the game
+// open, guests included), and how many are searching in each queue.
+app.get('/online', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ids = new Set();
+  for (const s of io.sockets.sockets.values()) {
+    const id = s && s.data && s.data.account && s.data.account.accountId;
+    if (id) ids.add(String(id));
+  }
+  const searching = {};
+  Object.keys(matchQueues).forEach((mode) => {
+    const q = matchQueues[mode] || [];
+    searching[mode] = new Set(q.map((sid) => {
+      const s = io.sockets.sockets.get(sid);
+      return s && s.data && s.data.account ? String(s.data.account.accountId) : null;
+    }).filter(Boolean)).size;
+  });
+  res.json({ ok: true, online: ids.size, searching });
+});
+
+// Lets copies of the game check they can still talk to this server.
+app.get('/version', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, protocol: PROTOCOL_VERSION });
 });
 
 const isDraftableHero = (hero) => hero && hero.draftable !== false;

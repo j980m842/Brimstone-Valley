@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 import { NameForm } from './DuelsScreen.jsx';
+import { SERVER_URL } from '../utils/serverUrl.js';
 
 const MODES = [
-  { key: 'classic', payload: {}, label: 'Find a 1v1 Match', note: 'Live, against one player', tint: 'crimson', searching: 'Looking for an opponent…' },
-  { key: 'ffa3', payload: { gameMode: 'ffa3' }, label: 'Find a 1v1v1 Match', note: 'Three players, last one standing', tint: 'ember', searching: 'Looking for two opponents…' },
-  { key: 'league4', payload: { gameMode: 'league4' }, label: '4-Player League', note: 'Four players, two teams', tint: 'arcane', searching: 'Looking for three more players…' },
+  { key: 'classic', need: 1, payload: {}, label: 'Find a 1v1 Match', note: 'Live, against one player', tint: 'crimson', searching: 'Looking for an opponent…' },
+  { key: 'ffa3', need: 2, payload: { gameMode: 'ffa3' }, label: 'Find a 1v1v1 Match', note: 'Three players, last one standing', tint: 'ember', searching: 'Looking for two opponents…' },
+  { key: 'league4', need: 3, payload: { gameMode: 'league4' }, label: '4-Player League', note: 'Four players, two teams', tint: 'arcane', searching: 'Looking for three more players…' },
 ];
 
 const getStats = (socket) => new Promise((resolve) => {
@@ -21,6 +22,11 @@ const getStats = (socket) => new Promise((resolve) => {
   });
 });
 
+// Players online now, refreshed while the lobby is open.
+const ONLINE_POLL_MS = 10000;
+// After this long searching with no match, suggest other ways to play.
+const LONG_WAIT_MS = 45000;
+
 export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelectMode, onAccount, onBack }) {
   const [who, setWho] = useState(() => api.getIdentity());
   const [connected, setConnected] = useState(() => !!(socket && socket.connected));
@@ -29,8 +35,33 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
   const [status, setStatus] = useState('');
   const [pending, setPending] = useState(null); // a mode waiting for sign-in
   const [authFailed, setAuthFailed] = useState(false);
+  const [online, setOnline] = useState(null); // players online, this one included
+  const [nobody, setNobody] = useState(null); // the mode that found too few players
+  const [longWait, setLongWait] = useState(false);
 
   const authed = !!(who && onlineUser && onlineUser.accountId === who.id);
+  const others = online == null ? null : Math.max(0, online - (authed ? 1 : 0));
+
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      try {
+        const r = await fetch(`${SERVER_URL}/online`, { cache: 'no-store' });
+        const j = await r.json();
+        if (live && j && typeof j.online === 'number') setOnline(j.online);
+      } catch (e) { if (live) setOnline(null); }
+    };
+    load();
+    const t = setInterval(load, ONLINE_POLL_MS);
+    return () => { live = false; clearInterval(t); };
+  }, [authed]);
+
+  useEffect(() => {
+    setLongWait(false);
+    if (!searching) return undefined;
+    const t = setTimeout(() => setLongWait(true), LONG_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [searching]);
 
   useEffect(() => {
     const on = () => setWho(api.getIdentity());
@@ -92,6 +123,7 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
   }, [socket, authed]);
 
   const start = (mode) => {
+    setNobody(null);
     setStatus('');
     setSearching(mode.key);
     socket.emit('findMatch', mode.payload);
@@ -106,8 +138,12 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
     }
   }, [pending, authed, connected]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const find = (mode) => {
+  const find = (mode, { anyway = false } = {}) => {
     if (!socket) return;
+    if (!anyway && others != null && others < mode.need) {
+      setNobody(mode);
+      return;
+    }
     if (!connected) {
       setStatus('Connecting to the server…');
       setPending(mode);
@@ -159,7 +195,30 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
             ) : null}
           </div>
 
-          {MODES.map((m) => (
+          <div className="duel-note online-count">
+            {others == null ? '' : others === 0 ? 'No one else is online right now' : `${others} other player${others === 1 ? '' : 's'} online now`}
+          </div>
+
+          {nobody ? (
+            <div className="bv-menu-panel duel-panel online-nobody">
+              <div className="duel-label">
+                {others === 0 ? 'No one else is online right now' : `Not enough players online for this (${others} other${others === 1 ? '' : 's'} online)`}
+              </div>
+              <div className="duel-note">You can still play:</div>
+              <button className="bv-menu-btn bv-menu-btn--crimson" onClick={() => onSelectMode('duels')}>
+                <span className="bv-menu-btn-stack"><span>Challenge a Friend</span><span className="bv-menu-btn-note">A duel by link, played at your own pace</span></span>
+              </button>
+              <button className="bv-menu-btn bv-menu-btn--ember" onClick={() => onSelectMode('singlePlayer')}>
+                <span className="bv-menu-btn-stack"><span>Play vs Computer</span><span className="bv-menu-btn-note">Not rated</span></span>
+              </button>
+              <div className="duel-actions">
+                <button className="bv-menu-btn bv-menu-btn-small" onClick={() => find(nobody, { anyway: true })}>Search anyway</button>
+                <button className="bv-menu-btn bv-menu-btn-small" onClick={() => setNobody(null)}>Back</button>
+              </div>
+            </div>
+          ) : null}
+
+          {!nobody && MODES.map((m) => (
             <button
               key={m.key}
               className={`bv-menu-btn bv-menu-btn--${m.tint}`}
@@ -175,12 +234,22 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
 
           <button
             className="bv-menu-btn bv-menu-btn--tide"
+            style={nobody ? { display: 'none' } : undefined}
             disabled={busy || !socket || !authed}
             onClick={() => onSelectMode('bettingOnline')}
           >
             Betting Lobbies
           </button>
 
+          {busy && longWait ? (
+            <div className="bv-menu-panel duel-panel online-nobody">
+              <div className="duel-note">Still looking. While you wait you could:</div>
+              <div className="duel-actions">
+                <button className="bv-menu-btn bv-menu-btn-small" onClick={() => { cancel(); onSelectMode('duels'); }}>Challenge a Friend</button>
+                <button className="bv-menu-btn bv-menu-btn-small" onClick={() => { cancel(); onSelectMode('singlePlayer'); }}>Play vs Computer</button>
+              </div>
+            </div>
+          ) : null}
           {busy ? <button className="bv-menu-btn bv-menu-btn-small" onClick={cancel}>Stop searching</button> : null}
           {status && !searching ? <div className="duel-note online-status">{status}</div> : null}
         </>

@@ -83,7 +83,7 @@ export const HEROES = [
   /* {
     id: 'testFireballID',
     name: 'Test Fireball',
-    image: '/images/heroes/Blacksmith cropped.jpg',
+    image: '/images/heroes/Blacksmith cropped.webp',
     health: 8,
     armor: 0,
     speed: 3,
@@ -97,7 +97,7 @@ export const HEROES = [
   {
     id: 'lancerID',
     name: 'Lancer',
-    image: '/images/heroes/Lancer.jpg',
+    image: '/images/heroes/Lancer.webp',
     health: 11,
     armor: 2,
     speed: 3,
@@ -111,7 +111,7 @@ export const HEROES = [
   {
     id: 'warriorID',
     name: 'Warrior',
-    image: '/images/heroes/Warrior.jpg',
+    image: '/images/heroes/Warrior.webp',
     health: 10,
     armor: 2,
     speed: 3,
@@ -127,7 +127,7 @@ export const HEROES = [
   {
     id: 'samuraiID',
     name: 'Samurai',
-    image: '/images/heroes/Samurai.jpg',
+    image: '/images/heroes/Samurai.webp',
     health: 10,
     armor: 2,
     speed: 3,
@@ -142,7 +142,7 @@ export const HEROES = [
   {
     id: 'riderID',
     name: 'Rider',
-    image: '/images/heroes/Rider.jpg',
+    image: '/images/heroes/Rider.webp',
     health: 8,
     armor: 2,
     speed: 3,
@@ -157,7 +157,7 @@ export const HEROES = [
   {
     id: 'elementalistID',
     name: 'Elementalist',
-    image: '/images/heroes/Elementalist.jpg',
+    image: '/images/heroes/Elementalist.webp',
     health: 9,
     armor: 0,
     speed: 2,
@@ -180,7 +180,7 @@ export const HEROES = [
   {
     id: 'blacksmithID',
     name: 'Blacksmith',
-    image: '/images/heroes/Blacksmith.jpg',
+    image: '/images/heroes/Blacksmith.webp',
     health: 7,
     armor: 2,
     speed: 3,
@@ -194,7 +194,7 @@ export const HEROES = [
   {
     id: 'arcaneMageID',
     name: 'Arcane Mage',
-    image: '/images/heroes/Arcane Mage.jpg',
+    image: '/images/heroes/Arcane Mage.webp',
     health: 8,
     armor: 1,
     speed: 2,
@@ -210,7 +210,7 @@ export const HEROES = [
   {
     id: 'angelID',
     name: 'Angel',
-    image: '/images/heroes/Angel.jpg',
+    image: '/images/heroes/Angel.webp',
     health: 9,
     armor: 2,
     speed: 3,
@@ -226,7 +226,7 @@ export const HEROES = [
   {
     id: 'specterID',
     name: 'Specter',
-    image: '/images/heroes/Spectre.jpg',
+    image: '/images/heroes/Spectre.webp',
     health: 10,
     armor: 0,
     speed: 2,
@@ -243,7 +243,7 @@ export const HEROES = [
   {
     id: 'sorceressID',
     name: 'Sorceress',
-    image: '/images/heroes/Sorceress.jpg',
+    image: '/images/heroes/Sorceress.webp',
     health: 8,
     armor: 1,
     speed: 3,
@@ -260,7 +260,7 @@ export const HEROES = [
   {
     id: 'nephilimID',
     name: 'Nephilim',
-    image: '/images/heroes/Nephilim.jpg',
+    image: '/images/heroes/Nephilim.webp',
     health: 11,
     armor: 1,
     speed: 2,
@@ -277,7 +277,7 @@ export const HEROES = [
   {
     id: 'paladinID',
     name: 'Paladin',
-    image: '/images/heroes/Paladin.jpg',
+    image: '/images/heroes/Paladin.webp',
     health: 8,
     armor: 4,
     speed: 2,
@@ -294,7 +294,7 @@ export const HEROES = [
   {
     id: 'kingID',
     name: 'King',
-    image: '/images/heroes/King.jpg',
+    image: '/images/heroes/King.webp',
     health: 11,
     armor: 3,
     speed: 3,
@@ -311,7 +311,7 @@ export const HEROES = [
   {
     id: 'queenID',
     name: 'Queen',
-    image: '/images/heroes/Queen.jpg',
+    image: '/images/heroes/Queen.webp',
     health: 9,
     armor: 0,
     speed: 4,
@@ -327,7 +327,7 @@ export const HEROES = [
   {
     id: 'reaperID',
     name: 'Reaper',
-    image: '/images/heroes/Reaper.jpg',
+    image: '/images/heroes/Reaper.webp',
     health: 5,
     armor: 2,
     speed: 2,
@@ -345,7 +345,7 @@ export const HEROES = [
   {
     id: 'princeID',
     name: 'Prince',
-    image: '/images/heroes/Prince.jpg',
+    image: '/images/heroes/Prince.webp',
     health: 11,
     armor: 0,
     speed: 3,
@@ -363,7 +363,7 @@ export const HEROES = [
   {
     id: 'monkID',
     name: 'Monk',
-    image: '/images/heroes/Monk.jpg',
+    image: '/images/heroes/Monk.webp',
     health: 10,
     armor: 1,
     speed: 2,
@@ -380,7 +380,7 @@ export const HEROES = [
   {
     id: 'fireMageID',
     name: 'Fire Mage',
-    image: '/images/heroes/Fire Mage.jpg',
+    image: '/images/heroes/Fire Mage.webp',
     health: 7,
     armor: 1,
     speed: 2,
@@ -396,7 +396,7 @@ export const HEROES = [
   {
     id: 'jesterID',
     name: 'Jester',
-    image: '/images/heroes/Jester.jpg',
+    image: '/images/heroes/Jester.webp',
     // Default stats inferred from the card: health 10 (adjust if you prefer different values)
     health: 10,
     armor: 1,
@@ -414,7 +414,7 @@ export const HEROES = [
   {
     id: 'ironGolemID',
     name: 'Iron Golem',
-    image: '/images/heroes/Iron Golem Cropped.jpg',
+    image: '/images/heroes/Iron Golem Cropped.webp',
     health: 5,
     armor: 5,
     speed: 2,
@@ -432,7 +432,7 @@ export const HEROES = [
   {
     id: 'iceMageID',
     name: 'Ice Mage',
-    image: '/images/heroes/Ice Mage.jpg',
+    image: '/images/heroes/Ice Mage.webp',
     health: 7,
     armor: 1,
     speed: 2,
@@ -449,7 +449,7 @@ export const HEROES = [
   {
     id: 'battleMageID',
     name: 'Battle Mage',
-    image: '/images/heroes/Battle Mage.jpg',
+    image: '/images/heroes/Battle Mage.webp',
     health: 10,
     armor: 3,
     speed: 2,
@@ -466,7 +466,7 @@ export const HEROES = [
   {
     id: 'berserkerID',
     name: 'Berserker',
-    image: '/images/heroes/Berserker.jpg',
+    image: '/images/heroes/Berserker.webp',
     health: 11,
     armor: 0,
     speed: 3,
@@ -484,7 +484,7 @@ export const HEROES = [
   {
     id: 'mudGolemID',
     name: 'Mud Golem',
-    image: '/images/heroes/Mud Golem Cropped.jpg',
+    image: '/images/heroes/Mud Golem Cropped.webp',
     health: 4,
     armor: 0,
     speed: 2,
@@ -503,7 +503,7 @@ export const HEROES = [
   {
     id: 'natureGolemID',
     name: 'Nature Golem',
-    image: '/images/heroes/Nature Golem Cropped.jpg',
+    image: '/images/heroes/Nature Golem Cropped.webp',
     health: 9,
     armor: 2,
     speed: 2,
@@ -521,7 +521,7 @@ export const HEROES = [
   {
     id: 'bileCreatureID',
     name: 'Bile Creature',
-    image: '/images/heroes/Bile Creature.jpg',
+    image: '/images/heroes/Bile Creature.webp',
     health: 15,
     armor: 0,
     speed: 2,
@@ -539,7 +539,7 @@ export const HEROES = [
   {
     id: 'necromancerID',
     name: 'Necromancer',
-    image: '/images/heroes/Necromancer.jpg',
+    image: '/images/heroes/Necromancer.webp',
     health: 7,
     armor: 2,
     speed: 3,
@@ -556,7 +556,7 @@ export const HEROES = [
   {
     id: 'skeletonID',
     name: 'Skeleton',
-    image: '/images/heroes/Skeleton.jpg',
+    image: '/images/heroes/Skeleton.webp',
     health: 6,
     armor: 0,
     speed: 2,
@@ -575,7 +575,7 @@ export const HEROES = [
   {
     id: 'executionerID',
     name: 'Executioner',
-    image: '/images/heroes/Executioner.jpg',
+    image: '/images/heroes/Executioner.webp',
     health: 11,
     armor: 3,
     speed: 2,
@@ -591,7 +591,7 @@ export const HEROES = [
   {
     id: 'clericID',
     name: 'Cleric',
-    image: '/images/heroes/Cleric.jpg',
+    image: '/images/heroes/Cleric.webp',
     health: 8,
     armor: 0,
     speed: 3,
@@ -607,7 +607,7 @@ export const HEROES = [
   {
     id: 'priestID',
     name: 'Priest',
-    image: '/images/heroes/Priest.jpg',
+    image: '/images/heroes/Priest.webp',
     health: 8,
     armor: 1,
     speed: 3,
@@ -624,7 +624,7 @@ export const HEROES = [
   {
     id: 'enchantressID',
     name: 'Enchantress',
-    image: '/images/heroes/enchantress.png',
+    image: '/images/heroes/enchantress.webp',
     health: 10,
     armor: 0,
     speed: 5,
@@ -640,7 +640,7 @@ export const HEROES = [
   {
     id: 'geishaID',
     name: 'Geisha',
-    image: '/images/heroes/Geisha.jpg',
+    image: '/images/heroes/Geisha.webp',
     health: 7,
     armor: 0,
     speed: 4,
@@ -655,7 +655,7 @@ export const HEROES = [
   {
     id: 'ninjaID',
     name: 'Ninja',
-    image: '/images/heroes/Ninja.jpg',
+    image: '/images/heroes/Ninja.webp',
     health: 6,
     armor: 1,
     speed: 4,
@@ -669,7 +669,7 @@ export const HEROES = [
   {
     id: 'thiefID',
     name: 'Thief',
-    image: '/images/heroes/Thief.jpg',
+    image: '/images/heroes/Thief.webp',
     health: 7,
     armor: 2,
     speed: 5,
@@ -684,7 +684,7 @@ export const HEROES = [
   {
     id: 'summonerID',
     name: 'Summoner',
-    image: '/images/heroes/Summoner.jpg',
+    image: '/images/heroes/Summoner.webp',
     health: 9,
     armor: 0,
     speed: 2,
@@ -699,7 +699,7 @@ export const HEROES = [
   {
     id: 'tetheredSpiritID',
     name: 'Tethered Spirit',
-    image: '/images/heroes/Tethered Spirit.jpg',
+    image: '/images/heroes/Tethered Spirit.webp',
     health: 9,
     armor: 1,
     speed: 1,
@@ -716,7 +716,7 @@ export const HEROES = [
   {
     id: 'nymphID',
     name: 'Nymph',
-    image: '/images/heroes/Nymph.jpg',
+    image: '/images/heroes/Nymph.webp',
     health: 10,
     armor: 0,
     speed: 2,
@@ -731,7 +731,7 @@ export const HEROES = [
   {
     id: 'lightningMageID',
     name: 'Lightning Mage',
-    image: '/images/heroes/Lightning Mage.jpg',
+    image: '/images/heroes/Lightning Mage.webp',
     health: 5,
     armor: 0,
     speed: 3,
@@ -748,7 +748,7 @@ export const HEROES = [
   {
     id: 'archerID',
     name: 'Archer',
-    image: '/images/heroes/Archer.jpg',
+    image: '/images/heroes/Archer.webp',
     health: 6,
     armor: 1,
     speed: 5,
@@ -763,7 +763,7 @@ export const HEROES = [
   {
     id: 'alchemistID',
     name: 'Alchemist',
-    image: '/images/heroes/Alchemist.jpg',
+    image: '/images/heroes/Alchemist.webp',
     health: 8,
     armor: 0,
     speed: 2,
@@ -779,7 +779,7 @@ export const HEROES = [
   {
     id: 'drunkardID',
     name: 'Drunkard',
-    image: '/images/heroes/Drunkard.jpg',
+    image: '/images/heroes/Drunkard.webp',
     health: 10,
     armor: 0,
     speed: 3,
@@ -795,7 +795,7 @@ export const HEROES = [
   {
     id: 'apothecaryID',
     name: 'Apothecary',
-    image: '/images/heroes/Apothecary.jpg',
+    image: '/images/heroes/Apothecary.webp',
     health: 9,
     armor: 0,
     speed: 2,
@@ -810,7 +810,7 @@ export const HEROES = [
   {
     id: 'poisonMageID',
     name: 'Poison Mage',
-    image: '/images/heroes/Poison Mage.jpg',
+    image: '/images/heroes/Poison Mage.webp',
     health: 6,
     armor: 1,
     speed: 4,
@@ -826,7 +826,7 @@ export const HEROES = [
   {
     id: 'innKeeperID',
     name: 'Inn Keeper',
-    image: '/images/heroes/Inn Keeper.jpg',
+    image: '/images/heroes/Inn Keeper.webp',
     health: 8,
     armor: 0,
     speed: 2,
@@ -842,7 +842,7 @@ export const HEROES = [
   {
     id: 'huntressID',
     name: 'Huntress',
-    image: '/images/heroes/Huntress.jpg',
+    image: '/images/heroes/Huntress.webp',
     health: 10,
     armor: 0,
     speed: 3,
@@ -857,7 +857,7 @@ export const HEROES = [
   {
     id: 'rogueID',
     name: 'Rogue',
-    image: '/images/heroes/Rogue.jpg',
+    image: '/images/heroes/Rogue.webp',
     health: 8,
     armor: 0,
     speed: 4,
@@ -873,7 +873,7 @@ export const HEROES = [
   {
     id: 'elderID',
     name: 'Elder',
-    image: '/images/heroes/Elder.jpg',
+    image: '/images/heroes/Elder.webp',
     health: 9,
     armor: 0,
     speed: 1,
@@ -888,7 +888,7 @@ export const HEROES = [
   {
     id: 'bloodmageID',
     name: 'Blood Mage',
-    image: '/images/heroes/Blood Mage.jpg',
+    image: '/images/heroes/Blood Mage.webp',
     health: 7,
     armor: 2,
     speed: 2,
@@ -904,7 +904,7 @@ export const HEROES = [
   {
     id: 'assassinID',
     name: 'Assassin',
-    image: '/images/heroes/Assassin.jpg',
+    image: '/images/heroes/Assassin.webp',
     health: 9,
     armor: 0,
     speed: 3,
@@ -919,7 +919,7 @@ export const HEROES = [
   {
     id: 'bountyHunterID',
     name: 'Bounty Hunter',
-    image: '/images/heroes/Bounty Hunter.jpg',
+    image: '/images/heroes/Bounty Hunter.webp',
     health: 10,
     armor: 1,
     speed: 2,
@@ -934,7 +934,7 @@ export const HEROES = [
   {
     id: 'darkKnightID',
     name: 'Dark Knight',
-    image: '/images/heroes/Dark Knight.jpg',
+    image: '/images/heroes/Dark Knight.webp',
     health: 9,
     armor: 3,
     speed: 3,
@@ -948,7 +948,7 @@ export const HEROES = [
   {
     id: 'darkMageID',
     name: 'Dark Mage',
-    image: '/images/heroes/Dark Mage.jpg',
+    image: '/images/heroes/Dark Mage.webp',
     health: 6,
     armor: 1,
     speed: 2,
@@ -962,7 +962,7 @@ export const HEROES = [
   {
     id: 'dragonID',
     name: 'Dragon',
-    image: '/images/heroes/Dragon.jpg',
+    image: '/images/heroes/Dragon.webp',
     health: 26,
     armor: 0,
     speed: 1,
@@ -980,7 +980,7 @@ export const HEROES = [
   {
     id: 'greenDragonID',
     name: 'Green Dragon',
-    image: '/images/heroes/Green Dragon Cropped.jpg',
+    image: '/images/heroes/Green Dragon Cropped.webp',
     health: 24,
     armor: 0,
     speed: 1,
@@ -996,7 +996,7 @@ export const HEROES = [
   {
     id: 'werewolfID',
     name: 'Werewolf',
-    image: '/images/heroes/Werewolf Cropped.jpg',
+    image: '/images/heroes/Werewolf Cropped.webp',
     health: 20,
     armor: 0,
     speed: 3,
@@ -1012,7 +1012,7 @@ export const HEROES = [
   {
     id: 'dragonlingID',
     name: 'Dragonling',
-    image: '/images/heroes/Dragonling Cropped.jpg',
+    image: '/images/heroes/Dragonling Cropped.webp',
     health: 9,
     armor: 0,
     speed: 2,
@@ -1028,7 +1028,7 @@ export const HEROES = [
   {
     id: 'knightID',
     name: 'Knight',
-    image: '/images/heroes/Knight.jpg',
+    image: '/images/heroes/Knight.webp',
     health: 11,
     armor: 3,
     speed: 2,
@@ -1043,7 +1043,7 @@ export const HEROES = [
   {
     id: 'druidID',
     name: 'Druid',
-    image: '/images/heroes/Druid Cropped.png',
+    image: '/images/heroes/Druid Cropped.webp',
     health: 11,
     armor: 0,
     speed: 2,
@@ -1062,7 +1062,7 @@ export const HEROES = [
   {
     id: 'bloodGolemID',
     name: 'Blood Golem',
-    image: '/images/heroes/Blood Golem.jpg',
+    image: '/images/heroes/Blood Golem.webp',
     health: 13,
     armor: 0,
     speed: 2,
@@ -1078,7 +1078,7 @@ export const HEROES = [
   {
     id: 'vampireID',
     name: 'Vampire',
-    image: '/images/heroes/Vampire.jpg',
+    image: '/images/heroes/Vampire.webp',
     health: 12,
     armor: 1,
     speed: 3,
@@ -1095,7 +1095,7 @@ export const HEROES = [
   {
     id: 'titanID',
     name: 'Titan',
-    image: '/images/heroes/Titan.jpg',
+    image: '/images/heroes/Titan.webp',
     health: 22,
     armor: 0,
     speed: 3,
@@ -1111,7 +1111,7 @@ export const HEROES = [
   {
     id: 'fireGolemID',
     name: 'Fire Golem',
-    image: '/images/heroes/Fire Golem Cropped.jpg',
+    image: '/images/heroes/Fire Golem Cropped.webp',
     health: 16,
     armor: 0,
     speed: 2,
@@ -1128,7 +1128,7 @@ export const HEROES = [
   {
     id: 'waterGolemID',
     name: 'Water Golem',
-    image: '/images/heroes/Water Golem Cropped.png',
+    image: '/images/heroes/Water Golem Cropped.webp',
     health: 24,
     armor: 0,
     speed: 2,
@@ -1144,7 +1144,7 @@ export const HEROES = [
   {
     id: 'rockGolemID',
     name: 'Rock Golem',
-    image: '/images/heroes/Rock Golem Cropped.jpg',
+    image: '/images/heroes/Rock Golem Cropped.webp',
     health: 10,
     armor: 4,
     speed: 2,
@@ -1161,7 +1161,7 @@ export const HEROES = [
   {
     id: 'giantID',
     name: 'Giant',
-    image: '/images/heroes/Giant.jpg',
+    image: '/images/heroes/Giant.webp',
     health: 19,
     armor: 0,
     speed: 3,
@@ -1177,7 +1177,7 @@ export const HEROES = [
   {
     id: 'palaceGuardID',
     name: 'Palace Guard',
-    image: '/images/heroes/Palace Guard.jpg',
+    image: '/images/heroes/Palace Guard.webp',
     health: 10,
     armor: 2,
     speed: 2,
@@ -1192,7 +1192,7 @@ export const HEROES = [
   {
     id: 'behemothID',
     name: 'Behemoth',
-    image: '/images/heroes/Behemoth.jpg',
+    image: '/images/heroes/Behemoth.webp',
     health: 16,
     armor: 3,
     speed: 2,
@@ -1208,7 +1208,7 @@ export const HEROES = [
   {
     id: 'demonID',
     name: 'Demon',
-    image: '/images/heroes/Demon.jpg',
+    image: '/images/heroes/Demon.webp',
     health: 7,
     armor: 1,
     speed: 3,
@@ -1222,7 +1222,7 @@ export const HEROES = [
   {
     id: 'witchDoctorID',
     name: 'Witch Doctor',
-    image: '/images/heroes/Witch Doctor.jpg',
+    image: '/images/heroes/Witch Doctor.webp',
     health: 9,
     armor: 1,
     speed: 2,
@@ -1237,7 +1237,7 @@ export const HEROES = [
   {
     id: 'axemanID',
     name: 'Axeman',
-    image: '/images/heroes/Axeman.jpg',
+    image: '/images/heroes/Axeman.webp',
     health: 11,
     armor: 3,
     speed: 3,
@@ -1252,7 +1252,7 @@ export const HEROES = [
   {
     id: 'prisonerID',
     name: 'Prisoner',
-    image: '/images/heroes/Prisoner.jpg',
+    image: '/images/heroes/Prisoner.webp',
     health: 10,
     armor: 0,
     speed: 2,
@@ -1267,7 +1267,7 @@ export const HEROES = [
   {
     id: 'fallenAngelID',
     name: 'Fallen Angel',
-    image: '/images/heroes/Fallen Angel.jpg',
+    image: '/images/heroes/Fallen Angel.webp',
     health: 9,
     armor: 2,
     speed: 3,
@@ -1282,7 +1282,7 @@ export const HEROES = [
   {
     id: 'stonecasedKingID',
     name: 'Stonecased King',
-    image: '/images/heroes/Stonecased King.jpg',
+    image: '/images/heroes/Stonecased King.webp',
     health: 14,
     armor: 3,
     speed: 0,
@@ -1299,7 +1299,7 @@ export const HEROES = [
   {
     id: 'shieldMaidenID',
     name: 'Shield Maiden',
-    image: '/images/heroes/Shield Maiden.jpg',
+    image: '/images/heroes/Shield Maiden.webp',
     health: 13,
     armor: 3,
     speed: 3,
@@ -1314,7 +1314,7 @@ export const HEROES = [
   {
     id: 'pyroID',
     name: 'Pyro',
-    image: '/images/heroes/Pyro.jpg',
+    image: '/images/heroes/Pyro.webp',
     health: 8,
     armor: 0,
     speed: 3,
@@ -1329,7 +1329,7 @@ export const HEROES = [
   {
     id: 'timeMageID',
     name: 'Time Mage',
-    image: '/images/heroes/Time Mage.jpg',
+    image: '/images/heroes/Time Mage.webp',
     health: 6,
     armor: 0,
     speed: 2,
@@ -1344,7 +1344,7 @@ export const HEROES = [
   {
     id: 'tinkererID',
     name: 'Tinkerer',
-    image: '/images/heroes/Tinkerer.jpg',
+    image: '/images/heroes/Tinkerer.webp',
     health: 9,
     armor: 1,
     speed: 2,
@@ -1359,7 +1359,7 @@ export const HEROES = [
   {
     id: 'trollID',
     name: 'Troll',
-    image: '/images/heroes/Troll.jpg',
+    image: '/images/heroes/Troll.webp',
     health: 18,
     armor: 0,
     speed: 2,
@@ -1375,7 +1375,7 @@ export const HEROES = [
   {
     id: 'halbrechtID',
     name: 'Halbrecht',
-    image: '/images/heroes/Halbrecht Cropped.png',
+    image: '/images/heroes/Halbrecht Cropped.webp',
     health: 12,
     armor: 3,
     speed: 2,
@@ -1391,7 +1391,7 @@ export const HEROES = [
   {
     id: 'varricID',
     name: 'Varric',
-    image: '/images/heroes/Varric Cropped.png',
+    image: '/images/heroes/Varric Cropped.webp',
     health: 11,
     armor: 2,
     speed: 3,
@@ -1407,7 +1407,7 @@ export const HEROES = [
   {
     id: 'rogueMageID',
     name: 'Rogue Mage',
-    image: '/images/heroes/Dark Mage.jpg',
+    image: '/images/heroes/Dark Mage.webp',
     health: 8,
     armor: 1,
     speed: 3,
@@ -1423,7 +1423,7 @@ export const HEROES = [
   {
     id: 'outcastAssassinID',
     name: 'Outcast Assassin',
-    image: '/images/heroes/Assassin.jpg',
+    image: '/images/heroes/Assassin.webp',
     health: 8,
     armor: 1,
     speed: 4,
@@ -1439,7 +1439,7 @@ export const HEROES = [
   {
     id: 'garrukRedID',
     name: 'Garruk the Red',
-    image: '/images/heroes/Axeman.jpg',
+    image: '/images/heroes/Axeman.webp',
     health: 13,
     armor: 2,
     speed: 2,

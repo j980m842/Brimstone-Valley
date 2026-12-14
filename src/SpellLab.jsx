@@ -30,7 +30,7 @@ function buildAnimationPreview(animationKey) {
   const cfg = SPELL_CONFIG[animationKey] || null;
   return {
     animationKey,
-    sprite: cfg && cfg.file ? cfg.file : `/images/spells/${animationKey}.png`,
+    sprite: cfg && cfg.file ? cfg.file : `/images/spells/${animationKey}.webp`,
     frames: cfg && typeof cfg.frames === 'number' ? cfg.frames : 1,
     cols: cfg && typeof cfg.cols === 'number' ? cfg.cols : 1,
     rows: cfg && typeof cfg.rows === 'number' ? cfg.rows : 1,

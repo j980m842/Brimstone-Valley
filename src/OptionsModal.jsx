@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import musicManager from './MusicManager';
 import sfxManager from './SfxManager';
 import { getExperience, setExperience } from './experience.js';
+import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
 import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED } from './playbackSettings.js';
 
@@ -447,6 +448,13 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
         >
           Close
         </button>
+        {!inGame ? (
+          <div className="opt-legal">
+            <button type="button" onClick={() => openLegal('privacy')}>Privacy Policy</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={() => openLegal('terms')}>Terms of Use</button>
+          </div>
+        ) : null}
       </div>
 
 

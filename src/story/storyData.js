@@ -117,11 +117,11 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' }
               ],
               text: 'You came fast. Good. Tell your queen these crates are collateral. The Crown owes more than coin can repay.'
             },
@@ -129,11 +129,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' }
               ],
               text: 'Debts are argued in courts, not carved from convoy guards. Stand down and we walk away with the relics.'
             },
@@ -141,11 +141,11 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' }
               ],
               text: 'Courts? The old courts are bankrupt and afraid. Out here, ownership is measured by who can hold the line.'
             },
@@ -153,11 +153,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' }
               ],
               text: 'Then hold it, Varric. We\'ll test your claim blade to blade.'
             }
@@ -212,11 +212,11 @@ export const STORY_ARCS = {
               speaker: 'Garruk the Red',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'You\'re late, crown dogs. Halbrecht\'s walls are already sold. Varric offered him a future. I\'m here to collect the signature in blood.'
             },
@@ -224,11 +224,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'The Brave Kingdom does not yield its allies to raiders. Call off your wolves and leave the fortress standing.'
             },
@@ -236,11 +236,11 @@ export const STORY_ARCS = {
               speaker: 'Garruk the Red',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'Allies? Halbrecht is a relic in a stone box. Varric is building something real. Men follow him because he pays them to win.'
             },
@@ -248,11 +248,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'Winning one siege doesn\'t make a future, Garruk. It just proves you know how to burn what someone else built.'
             },
@@ -260,12 +260,12 @@ export const STORY_ARCS = {
               speaker: 'Halbrecht',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'If you\'ve come to save my fortress, prove it in the yard. If you\'ve come to watch it fall, get out of my sight.'
             },
@@ -273,12 +273,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'Then watch closely, Lord Halbrecht. We did not ride here to bargain over ruins. We came to keep them standing.'
             },
@@ -286,11 +286,11 @@ export const STORY_ARCS = {
               speaker: 'Garruk the Red',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'Enough speeches. Iron Wolves, break them at the gate. Let Varric hear Halbrecht scream from the plains.'
             },
@@ -298,11 +298,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.jpg' }
+                { name: 'Garruk the Red', image: '/images/heroes/Axeman Cropped.webp' }
               ],
               text: 'Come take it yourself, Garruk. We\'ll show your wolves what disciplined steel does to hired fury.'
             }
@@ -356,12 +356,12 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'Halbrecht had his chance. Now he gets my answer in flesh and iron. Stand aside and the fortress burns quickly. Stand against me and the golem feeds until dawn.'
             },
@@ -369,12 +369,12 @@ export const STORY_ARCS = {
               speaker: 'Halbrecht',
               side: 'left',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'You had your no, Varric. Here is mine again. Come for these walls if you like. My answer will still be waiting under your dead.'
             },
@@ -382,12 +382,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'right',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'You will not buy this fortress with fear. If you want Halbrecht, you come through us first.'
             },
@@ -395,12 +395,12 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'Us? Careful, Lancer. You still think the lines are clean. They aren\'t. Ask Warrior which banner he hears when the walls start shaking.'
             },
@@ -408,12 +408,12 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'Leave my name out of your mouth, Varric. If you want this breach, you earn it the hard way.'
             },
@@ -421,12 +421,12 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'Good. I was hoping you\'d choose in public. Blood Golem, open the gate.'
             },
@@ -434,12 +434,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Blood Golem', image: '/images/heroes/Blood Golem.webp' }
               ],
               text: 'Then hold the line. If the golem reaches the inner gate, the choice is made for all of us.'
             }
@@ -493,11 +493,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'right',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'Lancer... stand aside. I didn\'t come here to butcher a convoy. I came to stop a mistake before it becomes a kingdom-wide war.'
             },
@@ -505,11 +505,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'You chose Rowan\'s knife hand and you still talk about mistakes? Look around. This bridge is your answer.'
             },
@@ -517,12 +517,12 @@ export const STORY_ARCS = {
               speaker: 'Rogue Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' },
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' },
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'The fog is set, commander. One word and the bridge will kill them for us. We can leave their bodies arguing with shadows.'
             },
@@ -530,12 +530,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' },
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' },
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'Shield wall around the queen. Ignore the phantoms. Cut down anything that bleeds.'
             },
@@ -543,12 +543,12 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'right',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' },
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' },
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'I told you to stand aside. Don\'t make me prove this road has already chosen its side.'
             },
@@ -556,11 +556,11 @@ export const STORY_ARCS = {
               speaker: 'Queen Aralyn',
               side: 'left',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'My son sends assassins and illusions against his own crown. If there is mercy left on this bridge, it isn\'t coming from Rowan.'
             },
@@ -568,12 +568,12 @@ export const STORY_ARCS = {
               speaker: 'Rogue Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' },
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' },
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'Then let the queen die in mist, commander. One spell and this bridge belongs to ghosts.'
             },
@@ -581,12 +581,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Queen Aralyn', image: '/images/heroes/Queen Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' },
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' },
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' }
               ],
               text: 'Then come through me. I won\'t give you the queen, and I won\'t give you what\'s left of us without a fight.'
             }
@@ -638,11 +638,11 @@ export const STORY_ARCS = {
               speaker: 'Rogue Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'You came too late. The old oaths are already smoke, and the vault has chosen better ghosts than soldiers to keep what remains.'
             },
@@ -650,11 +650,11 @@ export const STORY_ARCS = {
               speaker: 'Halbrecht',
               side: 'left',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                  { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                  { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'If you wanted these records gone, you should have buried them under better men. Palace thieves and conjured dead won\'t be enough.'
             },
@@ -662,12 +662,12 @@ export const STORY_ARCS = {
               speaker: 'Palace Guard Captain',
               side: 'right',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Palace Guard', image: '/images/heroes/Palace Guard Cropped.jpg' },
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                { name: 'Palace Guard', image: '/images/heroes/Palace Guard Cropped.webp' },
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'The prince orders a clean succession. The queen fled. The king is stone. The future needs new records, not rotting vows from dead campaigns.'
             },
@@ -675,12 +675,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Palace Guard', image: '/images/heroes/Palace Guard Cropped.jpg' },
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                { name: 'Palace Guard', image: '/images/heroes/Palace Guard Cropped.webp' },
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'A future built on forgeries is only cowardice with a seal on it. Put down the torch and answer for who sent you.'
             },
@@ -688,11 +688,11 @@ export const STORY_ARCS = {
               speaker: 'Rogue Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'Ask the vault. It remembers every oath the crown broke. Those memories hunger, and I have taught them your names.'
             },
@@ -700,11 +700,11 @@ export const STORY_ARCS = {
               speaker: 'Halbrecht',
               side: 'left',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                  { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                  { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'Then teach them one more thing. Brave soldiers do not kneel to counterfeit princes, and my oath is not finished yet.'
             },
@@ -712,12 +712,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.png' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Halbrecht', image: '/images/heroes/Halbrecht Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Palace Guard', image: '/images/heroes/Palace Guard Cropped.jpg' },
-                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.jpg' }
+                { name: 'Palace Guard', image: '/images/heroes/Palace Guard Cropped.webp' },
+                { name: 'Rogue Mage', image: '/images/heroes/Dark Mage Cropped.webp' }
               ],
               text: 'Forward. Save the tablets, break the line, and leave Rowan nothing he can hide behind.'
             }
@@ -781,11 +781,11 @@ export const STORY_ARCS = {
               speaker: 'Battle Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'You walk through my camp or you pay. That is the only law here. The drums beat for gold, not glory. What do you offer?'
             },
@@ -793,11 +793,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'We offer nothing. This camp squats on kingdom land, blocking kingdom roads. The Contract Age doesn\'t give you ownership.'
             },
@@ -805,11 +805,11 @@ export const STORY_ARCS = {
               speaker: 'Battle Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'Ownership? I bought this ground with blood and broken promises. The academies cast me out when the Crown couldn\'t pay. Now I take what I\'m owed.'
             },
@@ -817,11 +817,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'We are not here to bargain. The relics call to those worthy of them, not those who steal passage. Stand aside or be moved.'
             },
@@ -829,11 +829,11 @@ export const STORY_ARCS = {
               speaker: 'Battle Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'Moved? I\'ve studied the ancient arts, twisted them to my will. My illusions will make you question reality itself. You think you can challenge me?'
             },
@@ -841,11 +841,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'We don\'t challenge—we conquer. Your magic bought the same way as your camp. The Contract Age ends here.'
             },
@@ -853,11 +853,11 @@ export const STORY_ARCS = {
               speaker: 'Battle Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'Good. Bargains bore me. Let the camp witness your end. My mercenaries hunger for a real fight, not another negotiation.'
             },
@@ -865,11 +865,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.jpg' }
+                { name: 'Battle Mage', image: '/images/heroes/Battle Mage Cropped.webp' }
               ],
               text: 'Then feed them. But know this—when we\'re done, this camp will remember that some debts can\'t be paid in gold.'
             }
@@ -915,11 +915,11 @@ export const STORY_ARCS = {
               speaker: 'Arcane Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Turn back. This shard is bound by contract and by blood. I claimed it when the academies abandoned me. It speaks to me of ancient powers.'
             },
@@ -927,11 +927,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Contracts do not bind the crown\'s oath. You were trained in the royal academies, sworn to serve the realm. This tower was built with kingdom stone and kingdom gold.'
             },
@@ -939,11 +939,11 @@ export const STORY_ARCS = {
               speaker: 'Arcane Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'The academies cast me out when the Crown couldn\'t pay my stipend. I found true knowledge here, in isolation. The shard shows me visions of the covenant—the ancient pact that binds all magic.'
             },
@@ -951,11 +951,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Visions? Or madness? The relics belong to the kingdom that needs them, not the hermit who hoards them. We will carry it where it can restore what\'s been lost.'
             },
@@ -963,11 +963,11 @@ export const STORY_ARCS = {
               speaker: 'Arcane Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Lost? You understand nothing. The Heart of Brimstone is one piece of five. Each kingdom pursues its shard, but only I see the pattern. The covenant was broken long ago.'
             },
@@ -975,11 +975,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Then share your knowledge. The kingdom needs saviors, not secrets. Help us understand, and we\'ll ensure the shard serves the greater good.'
             },
@@ -987,11 +987,11 @@ export const STORY_ARCS = {
               speaker: 'Arcane Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Greater good? I\'ve seen what men do with power. The mercenary lords would shatter the covenant further. No—you will leave the shard here, where it belongs.'
             },
@@ -999,11 +999,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.jpg' }
+                { name: 'Arcane Mage', image: '/images/heroes/Arcane Mage Cropped.webp' }
               ],
               text: 'Then we will take it by force. Your illusions and wards won\'t stop us. The kingdom claims what\'s rightfully ours—for the people who still believe in a future beyond contracts.'
             }
@@ -1045,11 +1045,11 @@ export const STORY_ARCS = {
               speaker: 'Iron Regent',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'You still speak of crowns and kingdoms. The era of crowns is over. I have transcended such weaknesses. The Heart showed me the truth—power is the only constant.'
             },
@@ -1057,11 +1057,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'The era ends when we let it. You were a Warrior once, sworn to protect the realm. The relic corrupted you, but it doesn\'t have to corrupt us. Step aside.'
             },
@@ -1069,11 +1069,11 @@ export const STORY_ARCS = {
               speaker: 'Iron Regent',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'Corruption? This is evolution. The Heart enhanced me, made me perfect. I see the patterns now—the five kingdoms, the shattered covenant. You are blind, clinging to outdated ideals.'
             },
@@ -1081,11 +1081,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'We came for the Heart. It belongs to the kingdom that needs it, not the machine that hoards it. Step aside or be broken. The people deserve a future beyond your metal cage.'
             },
@@ -1093,11 +1093,11 @@ export const STORY_ARCS = {
               speaker: 'Iron Regent',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'Broken? I am beyond breaking. The relic-plate makes me immortal, invincible. You will join the ranks of those who challenged me—ashes in the valley wind.'
             },
@@ -1105,11 +1105,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'Immortal? You\'re a prisoner in your own armor, a slave to the power you serve. We fight for freedom—for the kingdom and the people you\'ve forgotten.'
             },
@@ -1117,11 +1117,11 @@ export const STORY_ARCS = {
               speaker: 'Iron Regent',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'Forgotten? I remember everything. The Crown\'s betrayal, the army\'s sale, the people\'s suffering. The Heart will bring order through strength, not weakness.'
             },
@@ -1129,11 +1129,11 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'Order through tyranny? No. We\'ll take the Heart and use it to restore what was lost. For honor, for the kingdom, and for the future you\'ve denied.'
             },
@@ -1141,11 +1141,11 @@ export const STORY_ARCS = {
               speaker: 'Iron Regent',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'Then come and test the metal of your oaths. The Heart will judge you worthy or unworthy. I am its instrument—and you will break against me.'
             },
@@ -1153,11 +1153,11 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'King', image: '/images/heroes/King Cropped.jpg' }
+                { name: 'King', image: '/images/heroes/King Cropped.webp' }
               ],
               text: 'We don\'t break. We endure. For the Brave Kingdom and the people who still fight for it.'
             }
@@ -1197,12 +1197,12 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.webp' }
               ],
               text: 'You should have stayed in the valley and counted relics. Instead you dragged a starving kingdom onto my road with wagons too slow to save.'
             },
@@ -1210,12 +1210,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.webp' }
               ],
               text: 'This road belongs to the Brave Kingdom, not the carrion flock circling its grave. Turn your men around before the cliffs bury them.'
             },
@@ -1223,12 +1223,12 @@ export const STORY_ARCS = {
               speaker: 'Lightning Mage',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.jpg' },
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' }
+                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.webp' },
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' }
               ],
               text: 'No one is turning around. Rowan paid for thunder, and I intend to spend every bolt on those wagons.'
             },
@@ -1236,12 +1236,12 @@ export const STORY_ARCS = {
               speaker: 'Warrior',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.jpg' },
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' }
+                { name: 'Lightning Mage', image: '/images/heroes/Lightning Mage Cropped.webp' },
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' }
               ],
               text: 'Then spend them on me first. I\'m done watching Rowan call slaughter strategy and Varric call plunder a future.'
             },
@@ -1249,12 +1249,12 @@ export const STORY_ARCS = {
               speaker: 'Varric',
               side: 'right',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Werewolf', image: '/images/heroes/Werewolf Cropped.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Werewolf', image: '/images/heroes/Werewolf Cropped.webp' }
               ],
               text: 'There he is. The old conscience finally crawls back when the weather turns bad. Too late, Warrior. Men survive by choosing sooner than you did.'
             },
@@ -1262,12 +1262,12 @@ export const STORY_ARCS = {
               speaker: 'Lancer',
               side: 'left',
               leftPortraits: [
-                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.jpg' },
-                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.jpg' }
+                { name: 'Warrior', image: '/images/heroes/Warrior Cropped.webp' },
+                { name: 'Lancer', image: '/images/heroes/Lancer Cropped.webp' }
               ],
               rightPortraits: [
-                { name: 'Varric', image: '/images/heroes/Varric Cropped.png' },
-                { name: 'Werewolf', image: '/images/heroes/Werewolf Cropped.jpg' }
+                { name: 'Varric', image: '/images/heroes/Varric Cropped.webp' },
+                { name: 'Werewolf', image: '/images/heroes/Werewolf Cropped.webp' }
               ],
               text: 'Maybe. But he chose. And today that is enough. Wagons tight, shields up. Break this attack before the mountain breaks with it.'
             }

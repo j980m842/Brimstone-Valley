@@ -4,7 +4,7 @@
 
 /**
  * Resolves an asset path that works in both dev and production Electron builds.
- * @param {string} path - The asset path starting with / (e.g., '/images/heroes/Archer.jpg')
+ * @param {string} path - The asset path starting with / (e.g., '/images/heroes/Archer.webp')
  * @returns {string} - The resolved path
  */
 export function getAssetPath(path) {

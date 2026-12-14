@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import * as api from './asyncApi.js';
+import { openLegal } from '../legal/openLegal.js';
 
-// Sign in, create an account, recover one, or (signed in) change the
-// password and sign out. Accounts are optional: guests play the same game,
+// Sign in, create an account (13+), recover one, or (signed in) change the
+// password, sign out or delete the account. Guests can delete their player too. Accounts are optional: guests play the same game,
 // but an account carries matches from one device to another.
 export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) {
   const signedIn = !!(who && who.username);
@@ -17,6 +18,8 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
   const [note, setNote] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   const [confirmOut, setConfirmOut] = useState(false);
+  const [ageOk, setAgeOk] = useState(false);
+  const [deletePw, setDeletePw] = useState('');
 
   const go = (next) => { setMode(next); setError(''); setNote(''); setPassword(''); setPassword2(''); };
   const run = async (fn) => {
@@ -37,6 +40,7 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
   const submitCreate = (e) => {
     e.preventDefault();
     if (password !== password2) { setError('The two passwords don’t match'); return; }
+    if (!ageOk) { setError('Accounts are for players 13 and older. You can keep playing as a guest.'); return; }
     run(async () => {
       const out = await api.registerAccount(username.trim(), password);
       setRecoveryCode(out.recoveryCode);
@@ -61,6 +65,14 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
       setCurrent('');
       go('account');
       setNote('Password changed.');
+    });
+  };
+  const doDelete = (e) => {
+    if (e) e.preventDefault();
+    run(async () => {
+      await api.deletePlayer(signedIn ? deletePw : '');
+      setDeletePw('');
+      onClose();
     });
   };
   const doSignOut = () => run(async () => {
@@ -89,6 +101,7 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
             <div className="acct-links">
               <button type="button" onClick={() => go('create')}>Create an account</button>
               <button type="button" onClick={() => go('forgot')}>Forgot password?</button>
+              {who && !signedIn ? <button type="button" onClick={() => go('delete')}>Delete my guest player</button> : null}
             </div>
             <p className="acct-small">No account needed to play. Matches you start as a guest join your account when you sign in.</p>
           </form>
@@ -102,6 +115,15 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
             <div className="acct-hint">3 to 20 letters, numbers, _ or -. Used to sign in.</div>
             {field('Password', password, setPassword, { type: 'password', autoComplete: 'new-password', required: true, minLength: 6 })}
             {field('Password again', password2, setPassword2, { type: 'password', autoComplete: 'new-password', required: true, minLength: 6 })}
+            <label className="acct-check">
+              <input type="checkbox" checked={ageOk} onChange={(e) => setAgeOk(e.target.checked)} />
+              <span>
+                I’m 13 or older and I agree to the{' '}
+                <button type="button" className="acct-inline" onClick={() => openLegal('terms')}>Terms</button> and{' '}
+                <button type="button" className="acct-inline" onClick={() => openLegal('privacy')}>Privacy Policy</button>.
+              </span>
+            </label>
+            <div className="acct-hint">Under 13? You can still play everything as a guest.</div>
             {error && <div className="acct-error">{error}</div>}
             <button className="acct-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
             <div className="acct-links">
@@ -160,8 +182,27 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
                 <button className="acct-danger" type="button" onClick={() => setConfirmOut(true)}>Sign out</button>
               </>
             )}
+            <div className="acct-links">
+              <button type="button" onClick={() => go('delete')}>Delete account</button>
+            </div>
             <button className="acct-close" type="button" onClick={onClose}>Close</button>
           </div>
+        )}
+
+        {mode === 'delete' && (
+          <form onSubmit={doDelete}>
+            <h2 className="acct-title">{signedIn ? 'Delete your account?' : 'Delete your guest player?'}</h2>
+            <p className="acct-lead">
+              This removes {signedIn ? 'your account, ' : ''}your name, rating, saved games and alerts for good. It can’t be undone.
+              Unfinished duels end as a win for your opponent; finished ones stay for them under “Deleted player”.
+            </p>
+            {signedIn ? field('Password', deletePw, setDeletePw, { type: 'password', autoComplete: 'current-password', required: true }) : null}
+            {error && <div className="acct-error">{error}</div>}
+            <button className="acct-danger acct-wide" type="submit" disabled={busy}>{busy ? 'Deleting…' : 'Delete for good'}</button>
+            <div className="acct-links">
+              <button type="button" onClick={() => go(signedIn ? 'account' : 'signin')}>Keep it</button>
+            </div>
+          </form>
         )}
 
         {mode === 'password' && (

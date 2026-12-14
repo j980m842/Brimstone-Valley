@@ -3,7 +3,7 @@ import { stripBackgroundFromImageData, BG_TRANSPARENCY_TOLERANCE } from './utils
 import getAssetPath from '../utils/assetPath';
 
 // Slash animation: sprite-sheet driven, small melee swipe animation.
-export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, duration = 400, onDone, size = 64, sprite = '/images/spells/Slash_2x2_4frames.png', frames = 4, cols: propCols = 2, rows: propRows = 2, mirror, flipY = false, rotateDeg = 0, aimDeg = null, upright = false }) {
+export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, duration = 400, onDone, size = 64, sprite = '/images/spells/Slash_2x2_4frames.webp', frames = 4, cols: propCols = 2, rows: propRows = 2, mirror, flipY = false, rotateDeg = 0, aimDeg = null, upright = false }) {
   const resolvedSprite = getAssetPath(sprite);
   const [currentPos, setCurrentPos] = useState(from);
   const [visible, setVisible] = useState(true);

@@ -161,6 +161,8 @@ export function createAccounts({ app, dataDir, players, matches, savePlayers, sa
     if (password.length < PASSWORD_MIN) throw new HttpError(400, `Passwords need at least ${PASSWORD_MIN} characters`);
     if (password.length > PASSWORD_MAX) throw new HttpError(400, 'That password is too long');
     if (byUsername.has(username.toLowerCase())) throw new HttpError(409, 'That username is taken');
+    // Accounts are for players 13 and older (anyone can play as a guest).
+    if (!(req.body && req.body.ageOk === true)) throw new HttpError(400, 'Accounts are for players 13 and older. You can keep playing as a guest.');
 
     // The device's guest player becomes the account (its duels stay), or a
     // new player is made.
@@ -245,6 +247,45 @@ export function createAccounts({ app, dataDir, players, matches, savePlayers, sa
     if (password.length > PASSWORD_MAX) throw new HttpError(400, 'That password is too long');
     p.passwordHash = await hashPassword(password);
     savePlayers();
+    return { ok: true };
+  }));
+
+  // Deletes this player for good: account, name, rating, saved games and
+  // alerts. Their finished duels stay for the other player, under
+  // "Deleted player"; unfinished ones end as a win for the other player.
+  // Accounts confirm with their password; guests just ask.
+  router.post('/delete', handler(async (req) => {
+    const p = authPlayer(req);
+    if (p.username) {
+      const password = String((req.body && req.body.password) || '');
+      if (!(await checkPassword(password, p.passwordHash))) throw new HttpError(401, 'That password is wrong');
+    }
+    const now = Date.now();
+    for (const m of matches.values()) {
+      const key = playerKeyFor(m, p.id);
+      if (!key) continue;
+      const other = key === 'player1' ? 'player2' : 'player1';
+      if (m.status === 'open') {
+        m.status = 'finished';
+        m.endReason = 'deleted';
+        m.finishedAt = now;
+      } else if (m.status === 'active') {
+        m.status = 'finished';
+        m.winner = other;
+        m.endReason = 'resign';
+        m.finishedAt = now;
+        m.unrated = m.unrated || 'deleted';
+      }
+      m.players[key] = { id: `deleted-${newId(6)}`, name: 'Deleted player', deleted: true };
+      m.hiddenFor = { ...(m.hiddenFor || {}), [key]: true };
+      m.updatedAt = now;
+      saveMatch(m);
+    }
+    try { fs.unlinkSync(cloudFile(p.id)); } catch (e) { /* no saved games */ }
+    if (p.username) byUsername.delete(p.username.toLowerCase());
+    players.delete(p.id);
+    savePlayers();
+    log.log('[Accounts] Player deleted');
     return { ok: true };
   }));
 

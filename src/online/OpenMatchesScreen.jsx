@@ -8,7 +8,8 @@ import { SwipeRow, ForfeitConfirm } from './SwipeToForfeit.jsx';
 // whichever one you want to play next. At most MAX_OPEN_MATCHES at a time.
 // Swipe a game left to forfeit it (it always asks first).
 
-const DIFFICULTY_NAMES = { 'super-easy': 'Super Easy', easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+// Shown names for the computer's internal levels (see DifficultySelect).
+const DIFFICULTY_NAMES = { 'super-easy': 'Easy', easy: 'Medium', medium: 'Hard', hard: 'Extra Hard' };
 
 function LocalRow({ save, onOpen }) {
   const s = save.state || {};

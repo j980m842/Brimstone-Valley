@@ -89,7 +89,7 @@ const styles = {
   container: {
     minHeight: '100vh',
     backgroundColor: '#0d0015',
-    backgroundImage: `url(${getAssetPath('/images/background/TowerBackground.png')})`,
+    backgroundImage: `url(${getAssetPath('/images/background/TowerBackground.webp')})`,
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat'
@@ -805,7 +805,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         className="story-scene"
         style={{
           ...styles.container,
-          backgroundImage: `url(${getAssetPath('/images/background/BSVBackground.png')})`,
+          backgroundImage: `url(${getAssetPath('/images/background/BSVBackground.webp')})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center'
         }}

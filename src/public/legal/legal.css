@@ -1,0 +1,10 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #140e09; color: #ead9b8; font: 16px/1.6 Georgia, 'Palatino Linotype', serif; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-family: 'Cinzel', Georgia, serif; color: #f0d898; letter-spacing: 0.04em; margin: 0 0 4px; }
+h2 { color: #f0d898; font-size: 1.15rem; margin: 28px 0 8px; }
+.updated { color: #a8987e; font-size: 0.9rem; margin: 0 0 20px; }
+a { color: #f0c878; }
+ul { padding-left: 22px; }
+li { margin: 4px 0; }
+.back { display: inline-block; margin-top: 28px; }

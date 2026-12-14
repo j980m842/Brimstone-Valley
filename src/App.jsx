@@ -4,8 +4,10 @@ import StartScreen from "./StartScreen";
 import DifficultySelect from "./DifficultySelect";
 import DraftBoard from "./DraftBoard";
 import BattlePhase from "./BattlePhase";
-import TestBattle from "./TestBattle";
-import SpellLab from './SpellLab';
+// Developer tools (?testBattle, ?spellLab): only in local development, never
+// in the public build.
+const TestBattle = import.meta.env.DEV ? React.lazy(() => import('./TestBattle')) : null;
+const SpellLab = import.meta.env.DEV ? React.lazy(() => import('./SpellLab')) : null;
 import musicManager from "./MusicManager";
 import { createOfflineSocket, loadSinglePlayerSave, listSinglePlayerSaves, clearSinglePlayerSave, newSinglePlayerSaveId } from "./offline/LocalGameEngine";
 import OpenMatchesScreen from './online/OpenMatchesScreen.jsx';
@@ -24,6 +26,7 @@ import * as cloudSync from './online/cloudSync.js';
 import AccountModal from './online/AccountModal.jsx';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
 import { syncExperience, watchIdentityForExperience } from './experience.js';
+import UpdateBanner from './UpdateBanner.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
 // Links into the game: ?c=CODE (a duel challenge), ?match=ID (open a duel,
@@ -92,8 +95,8 @@ initializeUIScale();
 function App() {
   // If the URL contains ?testBattle, render the TestBattle harness
   const params = new URLSearchParams(window.location.search);
-  const spellLabMode = params.has('spellLab');
-  const testMode = params.has("testBattle");
+  const spellLabMode = !!SpellLab && params.has('spellLab');
+  const testMode = !!TestBattle && params.has("testBattle");
 
   const isPhoneLayout = usePhoneLayoutRoot();
   const [currentScreen, setCurrentScreen] = useState(() => ((launchParams.challenge || launchParams.match) ? 'duels' : 'start'));
@@ -851,11 +854,11 @@ function App() {
   };
 
   if (spellLabMode) {
-    return <SpellLab />;
+    return <React.Suspense fallback={null}><SpellLab /></React.Suspense>;
   }
 
   if (testMode) {
-    return <TestBattle />;
+    return <React.Suspense fallback={null}><TestBattle /></React.Suspense>;
   }
 
   const phase = gameState?.phase || null;
@@ -863,10 +866,11 @@ function App() {
 
   return (
     <div className="app-container">
+      <UpdateBanner />
       {/* Static Background Image */}
       <img
         className="video-background"
-        src={getAssetPath("/images/background/BSVBackground.png")}
+        src={getAssetPath("/images/background/BSVBackground.webp")}
         alt=""
       />
       

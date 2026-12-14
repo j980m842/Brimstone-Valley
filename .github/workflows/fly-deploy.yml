@@ -23,6 +23,7 @@ on:
       - server/ratings.js
       - shared/gameLogic.js
       - shared/statePatch.js
+      - shared/protocol.js
       - src/trial/trialHeroes.js
       - src/battleEngine.js
       - src/targeting.js

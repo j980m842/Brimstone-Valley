@@ -2,11 +2,13 @@ import React from 'react';
 import { TRIAL_NAME } from './trial/trialScript.js';
 
 export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null }) {
+  // Shown names vs the computer's internal levels: Easy = 'super-easy',
+  // Medium = 'easy', Hard = 'medium'. A stronger computer later gets a new
+  // name above Hard (e.g. Extra Hard); the ids stay so saved games still load.
   const difficulties = [
-    { id: 'super-easy', name: 'Super Easy', variant: 'jade', note: 'A gentle first skirmish' },
-    { id: 'easy', name: 'Easy', variant: 'tide', note: 'A fair contest' },
-    { id: 'medium', name: 'Medium', variant: 'ember', note: 'They fight back' },
-    { id: 'hard', name: 'Hard', variant: 'iron', note: 'Not yet forged', disabled: true },
+    { id: 'super-easy', name: 'Easy', variant: 'jade', note: 'A gentle first skirmish' },
+    { id: 'easy', name: 'Medium', variant: 'tide', note: 'A fair contest' },
+    { id: 'medium', name: 'Hard', variant: 'ember', note: 'They fight back' },
   ];
 
 

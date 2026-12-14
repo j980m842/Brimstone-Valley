@@ -1,0 +1,57 @@
+# Launch checklist
+
+What Brimstone Valley needs before it goes public. Targets: Cloudflare Pages,
+web game sites (itch.io, Newgrounds, CrazyGames, Poki, Game Jolt), all sharing
+the one duel server; then the App Store and Google Play if donations cover the
+fees. No ads or sales for now, but nothing should make adding them later hard.
+
+Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task yet)
+
+## 1. Before any public launch
+
+- [x] 1.1 Shrink the game download: 402 MB → 79 MB. Images are WebP made by `scripts/optimize_images.py` from originals in `art-source/` (365 MB → 27 MB); spell sheets also fixed to show whole frames. Images and sounds load when needed.
+  - [ ] 1.1b Music (about 37 MB of the remaining 50 MB of sound) could be re-encoded smaller; needs ffmpeg. Music streams as it plays, so it doesn't slow the first load.
+- [x] 1.2 Empty matchmaking: the online lobby shows how many players are online; with too few, it offers Challenge a Friend, Play vs Computer, or Search anyway; after 45 s of searching it suggests the same.
+- [~] 1.3 Asset rights: art made with AI (check the terms of the AI tools used). Quick web search found no "Brimstone Valley" trademark or game; a USPTO search is still worth doing.
+- [ ] 1.4 Server data backups (accounts, ratings, duels live as files on one Fly machine).
+- [ ] 1.5 Server abuse protection: limits on account creation and login attempts; filter for offensive player names.
+- [x] 1.6 Version check: each build writes version.json; the game checks it and the server's protocol (`shared/protocol.js`) every 10 minutes and shows a Reload banner. Bump PROTOCOL_VERSION when a server change breaks older copies.
+- [x] 1.7 Leftover development files removed; Spell Lab and Test Battle only load in local development.
+- [x] 1.8 Difficulty names are Easy, Medium, Hard (a harder computer later becomes "Extra Hard").
+  - [ ] 1.8b Finish Betting Lobbies, 4-Player League and Relic Hunt before launch.
+- [k] 1.9 Bug pass on real phones and desktop; clean rejoin after a dropped connection in live matches.
+
+## 2. Legal basics
+
+- [x] 2.1 Privacy Policy and Terms of Use at `legal/privacy.html` and `legal/terms.html` (linked from Options and account creation). Run by "the Brimstone Valley team"; no governing-law clause.
+  - [ ] 2.1b Replace `[CONTACT EMAIL]` in both pages before launch.
+- [x] 2.2 Account deletion in the account screen (password to confirm); guests can delete their guest player too.
+- [x] 2.3 Accounts are 13+ (checkbox when creating one, also enforced by the server); anyone can play as a guest.
+
+## 3. Web game sites
+
+- [k] 3.1 Running inside a portal's frame: guests may be wiped each visit, so tell players an account gives the best experience; notifications need the browser permission; per-site settings (share-link address, features on/off).
+- [k] 3.2 Per-site switches for outside links (donation link), portal sign-in systems, portal ad SDKs.
+- [k] 3.3 Portal review needs: load time, loading screen, works without fullscreen, sound pauses when the tab is hidden.
+- [k] 3.4 Store-page material: icon, cover, screenshots, trailer, description.
+
+## 4. App Store and Google Play (when donations cover it)
+
+- [k] 4.1 Wrap with Capacitor (not the Electron desktop app).
+- [k] 4.2 iOS: no outside donation links; tips only through Apple in-app purchase, or hide the link.
+- [k] 4.3 Native notifications (APNs / FCM) in place of web push.
+- [k] 4.4 Costs: Apple $99/year; Google $25 once, plus a 12-tester, 14-day closed test for new personal accounts.
+- [k] 4.5 Store listings: screenshots per device size, age rating, privacy details.
+
+## 5. Worth doing, not blocking
+
+- [k] 5.1 Donation button, switchable per platform (see 3.2, 4.2).
+- [k] 5.2 Crash and error reporting (e.g. Sentry free tier).
+- [k] 5.3 Privacy-friendly visit counts (Cloudflare Web Analytics, no cookies).
+- [k] 5.4 Performance on cheap Android phones; proper loading screen.
+- [k] 5.5 A `main` branch for releases, separate from `phone-test`.
+
+## Notes
+
+- The Electron desktop app (src/electron) is left alone for now.
+- Every new site's address must be added to the duel server's allowed origins (CORS_ORIGINS in server/server.js).

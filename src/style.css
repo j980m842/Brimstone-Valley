@@ -2636,3 +2636,53 @@ html.phone-portrait img { -webkit-user-drag: none; }
 }
 .online-link { margin-top: 4px; }
 .online-status { text-align: center; }
+
+/* ---------- New version banner ---------- */
+.bv-update {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 20px);
+  padding: 8px 10px 8px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3a2816 0%, #1d130a 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 230, 180, 0.12);
+  font-family: 'Cinzel', 'Trajan Pro', 'Palatino Linotype', Palatino, Georgia, serif;
+  color: #f3e6c8;
+  font-size: 0.85rem;
+  animation: forfeitFade 200ms ease-out;
+}
+.bv-update--required { background: linear-gradient(180deg, #5a1c14 0%, #2a0b07 100%); }
+.bv-update-text { line-height: 1.3; }
+.bv-update-btn {
+  flex: none;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+  color: #fbe9c4;
+  background: linear-gradient(180deg, #9a4a22 0%, #5e2410 100%);
+  cursor: pointer;
+}
+.bv-update-later {
+  flex: none;
+  border: none;
+  background: none;
+  font: inherit;
+  color: rgba(243, 230, 200, 0.7);
+  cursor: pointer;
+}
+.online-count { text-align: center; min-height: 1.2em; }
+.online-nobody { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.acct-check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.88rem; line-height: 1.35; text-align: left; margin-top: 4px; }
+.acct-check input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: #9a4a22; }
+.acct-inline { background: none; border: none; padding: 0; font: inherit; color: #f0c878; text-decoration: underline; cursor: pointer; }
+.acct-wide { width: 100%; }
+.opt-legal { display: flex; justify-content: center; gap: 10px; margin-top: 14px; color: #8a7a60; font-size: 0.85rem; }
+.opt-legal button { background: none; border: none; padding: 0; font: inherit; color: #c8b28a; text-decoration: underline; cursor: pointer; }
