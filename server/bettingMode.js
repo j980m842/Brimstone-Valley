@@ -1570,12 +1570,12 @@ export function createBettingModeManager(io) {
   const roomForLobby = (code) => `betting:${code}`;
 
   const getPlayerId = (socket) => {
-    const raw = socket?.data?.playfab?.playFabId;
+    const raw = socket?.data?.account?.accountId;
     if (!raw) return null;
     return String(raw);
   };
 
-  const getPlayerName = (socket) => String(socket?.data?.playfab?.username || 'Player');
+  const getPlayerName = (socket) => String(socket?.data?.account?.username || 'Player');
 
   const getLiveSocket = (socketId) => {
     if (!socketId) return null;
@@ -2753,7 +2753,7 @@ export function createBettingModeManager(io) {
   const onConnection = (socket) => {
     const createLobbyInternal = (visibilityRaw = 'public') => {
       pruneStaleLobbies(Date.now());
-      if (!socket.data || !socket.data.playfab) {
+      if (!socket.data || !socket.data.account) {
         socket.emit('bettingError', { message: 'You must be logged in to create a lobby.' });
         return;
       }
@@ -2831,7 +2831,7 @@ export function createBettingModeManager(io) {
 
     socket.on('joinBettingLobby', (payload = {}) => {
       pruneStaleLobbies(Date.now());
-      if (!socket.data || !socket.data.playfab) {
+      if (!socket.data || !socket.data.account) {
         socket.emit('bettingError', { message: 'You must be logged in to join a lobby.' });
         return;
       }

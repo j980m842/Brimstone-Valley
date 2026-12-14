@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import io from 'socket.io-client';
 import StartScreen from "./StartScreen";
-import { getStoredSession } from "./playfabClient";
 import DifficultySelect from "./DifficultySelect";
 import DraftBoard from "./DraftBoard";
 import BattlePhase from "./BattlePhase";
@@ -109,7 +108,8 @@ function App() {
   const [gameState, setGameState] = useState(null);
   const pendingResetRef = useRef(false);
   const [forceDraft, setForceDraft] = useState(false);
-  const [playFabUser, setPlayFabUser] = useState(null);
+  // Who the live server has signed in (a duel player record), or null.
+  const [onlineUser, setOnlineUser] = useState(null);
   const [localSide, setLocalSide] = useState(null);
   const [matchPlayers, setMatchPlayers] = useState(null); // { p1: username, p2: username, p3?: username }
   const [offlineMode, setOfflineMode] = useState(forceOffline);
@@ -181,7 +181,7 @@ function App() {
 
       localSocket.on('authResult', (payload) => {
         if (payload && payload.ok) {
-          setPlayFabUser(payload.user ? { ...payload.user, serverInstanceId: payload.serverInstanceId || null } : null);
+          setOnlineUser(payload.user ? { ...payload.user, serverInstanceId: payload.serverInstanceId || null } : null);
         }
       });
 
@@ -218,10 +218,9 @@ function App() {
       setOfflineMode(false);
       const duelToken = asyncApi.identityToken();
       if (duelToken) newSocket.emit('asyncWatch', { token: duelToken });
-      const session = getStoredSession();
-      if (session && session.sessionTicket) {
-        newSocket.emit('auth', { sessionTicket: session.sessionTicket });
-      }
+      // Live play signs in with the same player as the duels.
+      setOnlineUser(null);
+      if (duelToken) newSocket.emit('auth', { token: duelToken });
       if (pendingResetRef.current) {
         newSocket.emit('resetGame');
         pendingResetRef.current = false;
@@ -246,14 +245,10 @@ function App() {
 
     newSocket.on('authResult', (payload) => {
       if (payload && payload.ok) {
-        setPlayFabUser(payload.user ? { ...payload.user, serverInstanceId: payload.serverInstanceId || null } : null);
-        
-        // Update stored session with username from server (login response doesn't include it)
-        if (payload.user?.username) {
-          import('./playfabClient.js').then(m => m.updateSessionUsername(payload.user.username));
-        }
+        setOnlineUser(payload.user ? { ...payload.user, serverInstanceId: payload.serverInstanceId || null } : null);
       } else {
-        console.warn('[PlayFab] Server auth failed');
+        setOnlineUser(null);
+        console.warn('[Online] Server sign-in failed');
       }
     });
 
@@ -406,7 +401,14 @@ function App() {
   const [who, setWho] = useState(() => asyncApi.getIdentity());
   const [accountOpen, setAccountOpen] = useState(false);
   useEffect(() => {
-    const onId = () => setWho(asyncApi.getIdentity());
+    const onId = () => {
+      setWho(asyncApi.getIdentity());
+      // Live play follows the player: sign the socket in again as them.
+      const s = onlineSocketRef.current;
+      const token = asyncApi.identityToken();
+      setOnlineUser(null);
+      if (s && s.connected && token) s.emit('auth', { token });
+    };
     window.addEventListener(asyncApi.IDENTITY_EVENT, onId);
     return () => window.removeEventListener(asyncApi.IDENTITY_EVENT, onId);
   }, []);
@@ -724,8 +726,8 @@ function App() {
     setGameMode(payload?.gameMode || 'classic');
     setLocalSide(payload?.side || null);
     // Store player names for display - use stored session as fallback
-    const session = getStoredSession();
-    const myUsername = session?.username || playFabUser?.username || 'You';
+    const me = asyncApi.getIdentity();
+    const myUsername = onlineUser?.username || (me && (me.username || me.name)) || 'You';
 
     if (payload?.players) {
       setMatchPlayers({
@@ -859,16 +861,6 @@ function App() {
   const phase = gameState?.phase || null;
   const inBattle = !forceDraft && phase && phase !== 'draft';
 
-  const handleLoginSuccess = (data) => {
-    try {
-      setPlayFabUser(null);
-      const session = getStoredSession();
-      if (socket && socket.connected && session && session.sessionTicket) {
-        socket.emit('auth', { sessionTicket: session.sessionTicket });
-      }
-    } catch (e) {}
-  };
-
   return (
     <div className="app-container">
       {/* Static Background Image */}
@@ -892,7 +884,7 @@ function App() {
             onSignedOut={handleSignedOut}
           />
         )}
-        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onLoginSuccess={handleLoginSuccess} onMatchFound={handleMatchFound} socket={socket} playFabUser={playFabUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
+        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
         {currentScreen === 'leaderboard' && (
           <LeaderboardScreen onBack={() => setCurrentScreen('start')} onAccount={() => setAccountOpen(true)} />
         )}

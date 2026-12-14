@@ -855,5 +855,5 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   dropOldHistory();
   setInterval(dropOldHistory, 24 * 60 * 60 * 1000).unref();
 
-  return { matches, players, turnOf };
+  return { matches, players, turnOf, playerForToken, savePlayers };
 }

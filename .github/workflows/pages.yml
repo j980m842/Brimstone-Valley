@@ -36,7 +36,6 @@ jobs:
         working-directory: src
         env:
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
-          VITE_PLAYFAB_TITLE_ID: ${{ vars.VITE_PLAYFAB_TITLE_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: src/dist

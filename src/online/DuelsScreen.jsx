@@ -36,7 +36,7 @@ export const shareChallenge = async (code, name) => {
   }
 };
 
-function NameForm({ initial = '', label, onDone, busyLabel = 'Saving…', buttonLabel = 'Continue', bare = false }) {
+export function NameForm({ initial = '', label, onDone, busyLabel = 'Saving…', buttonLabel = 'Continue', bare = false }) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

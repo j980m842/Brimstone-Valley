@@ -2619,3 +2619,20 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .forfeit-buttons > .bv-menu-btn--crimson { --tint-hi: #7a1420; --tint-lo: #2e060b; }
 
 .bv-menu-subheading { margin-top: -14px; font-family: Georgia, serif; font-size: 0.95rem; letter-spacing: 0.12em; text-transform: uppercase; color: #f6dfa4; }
+
+/* ---------- Multiplayer Online lobby ---------- */
+.online-me, .online-me .duel-note { text-align: center; }
+.online-me-name { font-size: 1.05rem; color: #f3e6c8; margin-bottom: 4px; }
+.online-me-name strong { color: #ffe3a0; }
+.online-guest { margin-top: 6px; }
+.online-inline {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #ffd98a;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.online-link { margin-top: 4px; }
+.online-status { text-align: center; }

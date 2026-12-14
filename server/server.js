@@ -51,109 +51,55 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.join(__dirname, '.env') });
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const PLAYFAB_TITLE_ID = process.env.PLAYFAB_TITLE_ID || '';
-const PLAYFAB_SECRET_KEY = process.env.PLAYFAB_SECRET_KEY || '';
 const SERVER_INSTANCE_ID = process.env.FLY_ALLOC_ID || process.env.HOSTNAME || `pid:${process.pid}`;
 const REDIS_URL = process.env.REDIS_URL || '';
 const MATCH_OWNERSHIP_MODEL = 'single-process-owner';
 
-const verifyPlayFabSession = async (sessionTicket) => {
-  if (!PLAYFAB_TITLE_ID || !PLAYFAB_SECRET_KEY) return null;
-  if (!sessionTicket) return null;
+// Live (real-time) play signs players in with the same player records the
+// duels use: a guest's id and secret, or a signed-in account. `accountStore`
+// is the duel store, filled in once it has loaded (see createAsyncMatches).
+let accountStore = null;
+
+const verifyAccountToken = (token) => {
+  if (!accountStore || !token) return null;
   try {
-    const url = `https://${PLAYFAB_TITLE_ID}.playfabapi.com/Server/AuthenticateSessionTicket`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-SecretKey': PLAYFAB_SECRET_KEY
-      },
-      body: JSON.stringify({ SessionTicket: sessionTicket })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) return null;
-    return data.data;
+    return accountStore.playerForToken(String(token)) || null;
   } catch (e) {
-    console.error('PlayFab auth error:', e);
     return null;
   }
 };
 
-// Update player statistics via PlayFab Server API
-const updatePlayerStatistics = async (playFabId, statistics) => {
-  if (!PLAYFAB_TITLE_ID || !PLAYFAB_SECRET_KEY || !playFabId) {
-    console.log('[PlayFab] Cannot update stats - missing config or playFabId');
-    return false;
-  }
-  try {
-    const url = `https://${PLAYFAB_TITLE_ID}.playfabapi.com/Server/UpdatePlayerStatistics`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-SecretKey': PLAYFAB_SECRET_KEY
-      },
-      body: JSON.stringify({
-        PlayFabId: playFabId,
-        Statistics: statistics // Array of { StatisticName, Value }
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      console.error('[PlayFab] Failed to update stats:', data);
-      return false;
-    }
-    console.log('[PlayFab] Stats updated for', playFabId, statistics);
-    return true;
-  } catch (e) {
-    console.error('[PlayFab] Error updating stats:', e);
-    return false;
-  }
+// Live-play wins, losses and draws, kept on the player record as `live`.
+const LIVE_STAT_KEYS = { Wins: 'wins', Losses: 'losses', Draws: 'draws' };
+
+const getPlayerStatistics = async (accountId) => {
+  const p = accountStore && accountId ? accountStore.players.get(String(accountId)) : null;
+  if (!p) return null;
+  const live = p.live || {};
+  return { Wins: live.wins || 0, Losses: live.losses || 0, Draws: live.draws || 0 };
 };
 
-const getPlayerStatistics = async (playFabId, statisticNames = []) => {
-  if (!PLAYFAB_TITLE_ID || !PLAYFAB_SECRET_KEY || !playFabId) {
-    console.log('[PlayFab] Cannot fetch stats - missing config or playFabId');
-    return null;
-  }
-  try {
-    const url = `https://${PLAYFAB_TITLE_ID}.playfabapi.com/Server/GetPlayerStatistics`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-SecretKey': PLAYFAB_SECRET_KEY
-      },
-      body: JSON.stringify({
-        PlayFabId: playFabId,
-        StatisticNames: statisticNames
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      console.error('[PlayFab] Failed to fetch stats:', data);
-      return null;
-    }
-    const stats = {};
-    for (const stat of data.data?.Statistics || []) {
-      if (!stat?.StatisticName) continue;
-      stats[stat.StatisticName] = Number(stat.Value || 0);
-    }
-    return stats;
-  } catch (e) {
-    console.error('[PlayFab] Error fetching stats:', e);
-    return null;
-  }
+const updatePlayerStatistics = async (accountId, statistics) => {
+  const p = accountStore && accountId ? accountStore.players.get(String(accountId)) : null;
+  if (!p) return false;
+  const live = { wins: 0, losses: 0, draws: 0, ...(p.live || {}) };
+  (statistics || []).forEach((st) => {
+    const key = st && LIVE_STAT_KEYS[st.StatisticName];
+    if (key) live[key] = Math.max(0, Number(st.Value) || 0);
+  });
+  p.live = live;
+  accountStore.savePlayers();
+  return true;
 };
 
-const incrementPlayerStatistics = async (playFabId, statisticDeltas) => {
+const incrementPlayerStatistics = async (accountId, statisticDeltas) => {
   const deltas = Array.isArray(statisticDeltas)
     ? statisticDeltas.filter((entry) => entry && entry.StatisticName && Number.isFinite(Number(entry.Value)))
     : [];
   if (deltas.length === 0) return true;
 
   const statisticNames = [...new Set(deltas.map((entry) => entry.StatisticName))];
-  const currentStats = await getPlayerStatistics(playFabId, statisticNames);
+  const currentStats = await getPlayerStatistics(accountId, statisticNames);
   if (currentStats == null) return false;
 
   const nextStats = deltas.map((entry) => ({
@@ -161,52 +107,52 @@ const incrementPlayerStatistics = async (playFabId, statisticDeltas) => {
     Value: Number(currentStats[entry.StatisticName] || 0) + Number(entry.Value || 0)
   }));
 
-  return updatePlayerStatistics(playFabId, nextStats);
+  return updatePlayerStatistics(accountId, nextStats);
 };
 
 // Record match result - update wins/losses for both players
-const recordMatchResult = async (winnerPlayFabId, loserPlayFabId, isDraw = false) => {
+const recordMatchResult = async (winnerAccountId, loserAccountId, isDraw = false) => {
   if (isDraw) {
     // Both players get a draw
     const [winnerOk, loserOk] = await Promise.all([
-      incrementPlayerStatistics(winnerPlayFabId, [{ StatisticName: 'Draws', Value: 1 }]),
-      incrementPlayerStatistics(loserPlayFabId, [{ StatisticName: 'Draws', Value: 1 }])
+      incrementPlayerStatistics(winnerAccountId, [{ StatisticName: 'Draws', Value: 1 }]),
+      incrementPlayerStatistics(loserAccountId, [{ StatisticName: 'Draws', Value: 1 }])
     ]);
     if (!winnerOk || !loserOk) {
-      console.error('[PlayFab] Failed to record draw for', winnerPlayFabId, loserPlayFabId);
+      console.error('[Stats] Failed to record draw for', winnerAccountId, loserAccountId);
       return false;
     }
-    console.log('[PlayFab] Draw recorded for', winnerPlayFabId, loserPlayFabId);
+    console.log('[Stats] Draw recorded for', winnerAccountId, loserAccountId);
   } else {
     // Winner gets a win, loser gets a loss
     const [winnerOk, loserOk] = await Promise.all([
-      incrementPlayerStatistics(winnerPlayFabId, [{ StatisticName: 'Wins', Value: 1 }]),
-      incrementPlayerStatistics(loserPlayFabId, [{ StatisticName: 'Losses', Value: 1 }])
+      incrementPlayerStatistics(winnerAccountId, [{ StatisticName: 'Wins', Value: 1 }]),
+      incrementPlayerStatistics(loserAccountId, [{ StatisticName: 'Losses', Value: 1 }])
     ]);
     if (!winnerOk || !loserOk) {
-      console.error('[PlayFab] Failed to record win/loss for', winnerPlayFabId, loserPlayFabId);
+      console.error('[Stats] Failed to record win/loss for', winnerAccountId, loserAccountId);
       return false;
     }
-    console.log('[PlayFab] Win recorded for', winnerPlayFabId, ', loss for', loserPlayFabId);
+    console.log('[Stats] Win recorded for', winnerAccountId, ', loss for', loserAccountId);
   }
   return true;
 };
 
 const recordFfa3Result = async (match, winnerKey) => {
   if (!match) return;
-  const p1Id = match.p1 && match.p1.playFabId ? match.p1.playFabId : null;
-  const p2Id = match.p2 && match.p2.playFabId ? match.p2.playFabId : null;
-  const p3Id = match.p3 && match.p3.playFabId ? match.p3.playFabId : null;
+  const p1Id = match.p1 && match.p1.accountId ? match.p1.accountId : null;
+  const p2Id = match.p2 && match.p2.accountId ? match.p2.accountId : null;
+  const p3Id = match.p3 && match.p3.accountId ? match.p3.accountId : null;
   const playerIds = [p1Id, p2Id, p3Id].filter(Boolean);
   if (playerIds.length === 0) return;
 
   if (winnerKey === 'draw') {
     const results = await Promise.all(playerIds.map((id) => incrementPlayerStatistics(id, [{ StatisticName: 'Draws', Value: 1 }])));
     if (results.some((ok) => !ok)) {
-      console.error('[PlayFab] Failed to record FFA3 draw for', playerIds.join(', '));
+      console.error('[Stats] Failed to record FFA3 draw for', playerIds.join(', '));
       return false;
     }
-    console.log('[PlayFab] FFA3 draw recorded for', playerIds.join(', '));
+    console.log('[Stats] FFA3 draw recorded for', playerIds.join(', '));
     return true;
   }
 
@@ -217,10 +163,10 @@ const recordFfa3Result = async (match, winnerKey) => {
   const winnerOk = await incrementPlayerStatistics(winnerId, [{ StatisticName: 'Wins', Value: 1 }]);
   const loserResults = await Promise.all(loserIds.map((id) => incrementPlayerStatistics(id, [{ StatisticName: 'Losses', Value: 1 }])));
   if (!winnerOk || loserResults.some((ok) => !ok)) {
-    console.error('[PlayFab] Failed to record FFA3 result for', winnerId, loserIds.join(', '));
+    console.error('[Stats] Failed to record FFA3 result for', winnerId, loserIds.join(', '));
     return false;
   }
-  console.log('[PlayFab] FFA3 win recorded for', winnerId, ', losses for', loserIds.join(', '));
+  console.log('[Stats] FFA3 win recorded for', winnerId, ', losses for', loserIds.join(', '));
   return true;
 };
 
@@ -229,15 +175,15 @@ const getClassicMatchDepartureResult = (match, departingSocketId) => {
 
   if (match.p1.id === departingSocketId) {
     return {
-      winnerPlayFabId: match.p2.playFabId,
-      loserPlayFabId: match.p1.playFabId
+      winnerAccountId: match.p2.accountId,
+      loserAccountId: match.p1.accountId
     };
   }
 
   if (match.p2.id === departingSocketId) {
     return {
-      winnerPlayFabId: match.p1.playFabId,
-      loserPlayFabId: match.p2.playFabId
+      winnerAccountId: match.p1.accountId,
+      loserAccountId: match.p2.accountId
     };
   }
 
@@ -343,7 +289,7 @@ try {
 const bettingModeManager = createBettingModeManager(io);
 
 // Async challenge matches (played by turns, stored on disk).
-await createAsyncMatches({
+accountStore = await createAsyncMatches({
   app,
   io,
   dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
@@ -1063,7 +1009,7 @@ const removeFromQueues = (socketId) => {
   });
 };
 
-const getSocketPlayFabId = (socket) => String(socket?.data?.playfab?.playFabId || '');
+const getSocketAccountId = (socket) => String(socket?.data?.account?.accountId || '');
 
 const clearStaleMatchForSocket = (socket, reason = 'stale-match-reference') => {
   if (!socket?.data?.matchId) return false;
@@ -1072,7 +1018,7 @@ const clearStaleMatchForSocket = (socket, reason = 'stale-match-reference') => {
   if (hasLiveMatch) return false;
   console.warn('[Matchmaking] Clearing stale matchId', {
     socketId: socket.id,
-    playFabId: getSocketPlayFabId(socket) || 'unknown',
+    accountId: getSocketAccountId(socket) || 'unknown',
     matchId: staleMatchId,
     reason
   });
@@ -1083,8 +1029,8 @@ const clearStaleMatchForSocket = (socket, reason = 'stale-match-reference') => {
   return true;
 };
 
-const removeQueuedSocketsForPlayFabId = (playFabId, keepSocketId = null) => {
-  const normalizedId = String(playFabId || '');
+const removeQueuedSocketsForAccountId = (accountId, keepSocketId = null) => {
+  const normalizedId = String(accountId || '');
   if (!normalizedId) return false;
   let changed = false;
   Object.values(matchQueues).forEach((queue) => {
@@ -1098,7 +1044,7 @@ const removeQueuedSocketsForPlayFabId = (playFabId, keepSocketId = null) => {
         continue;
       }
       clearStaleMatchForSocket(queuedSocket, 'queue-scan');
-      if (getSocketPlayFabId(queuedSocket) !== normalizedId) continue;
+      if (getSocketAccountId(queuedSocket) !== normalizedId) continue;
       queue.splice(idx, 1);
       queuedSocket.data.queueMode = null;
       changed = true;
@@ -2149,7 +2095,7 @@ const emitQueuePositions = (gameMode) => {
     if (s) {
       clearStaleMatchForSocket(s, 'emit-queue-positions');
     }
-    return !!(s && s.data && s.data.playfab && !s.data.matchId);
+    return !!(s && s.data && s.data.account && !s.data.matchId);
   });
   validIds.forEach((id, idx) => {
     const s = io.sockets.sockets.get(id);
@@ -2188,16 +2134,16 @@ const startQueuedMatchIfReady = (gameMode) => {
   const queue = getMatchQueue(gameMode);
   const required = getRequiredPlayersForMode(gameMode);
 
-  const pullNextValidSocket = (pickedPlayFabIds = new Set()) => {
+  const pullNextValidSocket = (pickedAccountIds = new Set()) => {
     while (queue.length > 0) {
       const id = queue.shift();
       const s = io.sockets.sockets.get(id);
-      if (!s || !s.data || !s.data.playfab) continue;
+      if (!s || !s.data || !s.data.account) continue;
       clearStaleMatchForSocket(s, 'queue-pick');
       if (s.data.matchId) continue;
-      const playFabId = getSocketPlayFabId(s);
-      if (!playFabId) continue;
-      if (pickedPlayFabIds.has(playFabId)) continue;
+      const accountId = getSocketAccountId(s);
+      if (!accountId) continue;
+      if (pickedAccountIds.has(accountId)) continue;
       return s;
     }
     return null;
@@ -2205,12 +2151,12 @@ const startQueuedMatchIfReady = (gameMode) => {
 
   while (true) {
     const picked = [];
-    const pickedPlayFabIds = new Set();
+    const pickedAccountIds = new Set();
     for (let i = 0; i < required; i += 1) {
-      const s = pullNextValidSocket(pickedPlayFabIds);
+      const s = pullNextValidSocket(pickedAccountIds);
       if (!s) break;
       picked.push(s);
-      pickedPlayFabIds.add(getSocketPlayFabId(s));
+      pickedAccountIds.add(getSocketAccountId(s));
     }
 
     if (picked.length < required) {
@@ -2224,10 +2170,10 @@ const startQueuedMatchIfReady = (gameMode) => {
     const p3Socket = required >= 3 ? picked[2] : null;
     const p4Socket = required >= 4 ? picked[3] : null;
 
-    const p1 = { id: p1Socket.id, playFabId: p1Socket.data.playfab.playFabId, username: p1Socket.data.playfab.username };
-    const p2 = { id: p2Socket.id, playFabId: p2Socket.data.playfab.playFabId, username: p2Socket.data.playfab.username };
-    const p3 = p3Socket ? { id: p3Socket.id, playFabId: p3Socket.data.playfab.playFabId, username: p3Socket.data.playfab.username } : null;
-    const p4 = p4Socket ? { id: p4Socket.id, playFabId: p4Socket.data.playfab.playFabId, username: p4Socket.data.playfab.username } : null;
+    const p1 = { id: p1Socket.id, accountId: p1Socket.data.account.accountId, username: p1Socket.data.account.username };
+    const p2 = { id: p2Socket.id, accountId: p2Socket.data.account.accountId, username: p2Socket.data.account.username };
+    const p3 = p3Socket ? { id: p3Socket.id, accountId: p3Socket.data.account.accountId, username: p3Socket.data.account.username } : null;
+    const p4 = p4Socket ? { id: p4Socket.id, accountId: p4Socket.data.account.accountId, username: p4Socket.data.account.username } : null;
 
     activeMatches.set(matchId, { p1, p2, p3, p4, gameMode, createdAt: Date.now() });
 
@@ -2245,12 +2191,12 @@ const startQueuedMatchIfReady = (gameMode) => {
       ...(p4 ? { p4: p4.username || 'Player 4' } : {})
     };
 
-    p1Socket.emit('matchFound', { matchId, side: 'p1', gameMode, players: playersPayload, opponent: { playFabId: p2.playFabId, username: p2.username }, serverInstanceId: SERVER_INSTANCE_ID });
-    p2Socket.emit('matchFound', { matchId, side: 'p2', gameMode, players: playersPayload, opponent: { playFabId: p1.playFabId, username: p1.username }, serverInstanceId: SERVER_INSTANCE_ID });
-    if (p3Socket) p3Socket.emit('matchFound', { matchId, side: 'p3', gameMode, players: playersPayload, opponent: { playFabId: p1.playFabId, username: p1.username }, serverInstanceId: SERVER_INSTANCE_ID });
-    if (p4Socket) p4Socket.emit('matchFound', { matchId, side: 'p4', gameMode, players: playersPayload, opponent: { playFabId: p1.playFabId, username: p1.username }, serverInstanceId: SERVER_INSTANCE_ID });
+    p1Socket.emit('matchFound', { matchId, side: 'p1', gameMode, players: playersPayload, opponent: { accountId: p2.accountId, username: p2.username }, serverInstanceId: SERVER_INSTANCE_ID });
+    p2Socket.emit('matchFound', { matchId, side: 'p2', gameMode, players: playersPayload, opponent: { accountId: p1.accountId, username: p1.username }, serverInstanceId: SERVER_INSTANCE_ID });
+    if (p3Socket) p3Socket.emit('matchFound', { matchId, side: 'p3', gameMode, players: playersPayload, opponent: { accountId: p1.accountId, username: p1.username }, serverInstanceId: SERVER_INSTANCE_ID });
+    if (p4Socket) p4Socket.emit('matchFound', { matchId, side: 'p4', gameMode, players: playersPayload, opponent: { accountId: p1.accountId, username: p1.username }, serverInstanceId: SERVER_INSTANCE_ID });
 
-    console.log('[Matchmaking] Match found', matchId, p1.playFabId, p2.playFabId, p3 ? p3.playFabId : null, p4 ? p4.playFabId : null, 'mode', gameMode);
+    console.log('[Matchmaking] Match found', matchId, p1.accountId, p2.accountId, p3 ? p3.accountId : null, p4 ? p4.accountId : null, 'mode', gameMode);
   }
 
   emitQueuePositions(gameMode);
@@ -2528,11 +2474,11 @@ io.on('connection', (socket) => {
                 console.log(`[SERVER] Match ${matchId} ended with winner: ${winner}`);
                 if (match.gameMode !== 'ffa3') {
                   if (winner === 'draw') {
-                    saved = await recordMatchResult(match.p1.playFabId, match.p2.playFabId, true);
+                    saved = await recordMatchResult(match.p1.accountId, match.p2.accountId, true);
                   } else if (winner === 'player1') {
-                    saved = await recordMatchResult(match.p1.playFabId, match.p2.playFabId, false);
+                    saved = await recordMatchResult(match.p1.accountId, match.p2.accountId, false);
                   } else if (winner === 'player2') {
-                    saved = await recordMatchResult(match.p2.playFabId, match.p1.playFabId, false);
+                    saved = await recordMatchResult(match.p2.accountId, match.p1.accountId, false);
                   }
                 } else {
                   saved = await recordFfa3Result(match, winner);
@@ -2584,26 +2530,25 @@ io.on('connection', (socket) => {
     }
   });
 
-  // PlayFab auth
+  // Sign in for live play with a duel player token (guest or account).
   socket.on('auth', async (payload) => {
     try {
-      console.log('[Auth] Session ticket received for', socket.id);
-      const ticket = payload && payload.sessionTicket;
-      const auth = await verifyPlayFabSession(ticket);
-      if (!auth || !auth.UserInfo) {
-        socket.emit('authResult', { ok: false });
+      const player = verifyAccountToken(payload && payload.token);
+      if (!player) {
+        socket.emit('authResult', { ok: false, error: 'Unknown player' });
         return;
       }
-      socket.data.playfab = {
-        playFabId: auth.UserInfo.PlayFabId,
-        username: auth.UserInfo.Username || null
+      socket.data.account = {
+        accountId: player.id,
+        username: player.name || player.username || 'Player',
+        signedIn: !!player.username
       };
       try {
         bettingModeManager.onAuthenticated(socket);
       } catch (e) {
         console.error('[Betting] onAuthenticated failed:', e);
       }
-      socket.emit('authResult', { ok: true, user: socket.data.playfab, serverInstanceId: SERVER_INSTANCE_ID });
+      socket.emit('authResult', { ok: true, user: socket.data.account, serverInstanceId: SERVER_INSTANCE_ID });
     } catch (e) {
       socket.emit('authResult', { ok: false });
     }
@@ -2613,13 +2558,13 @@ io.on('connection', (socket) => {
     if (typeof callback !== 'function') return;
 
     try {
-      const playFabId = socket.data?.playfab?.playFabId;
-      if (!playFabId) {
+      const accountId = socket.data?.account?.accountId;
+      if (!accountId) {
         callback({ ok: false, error: 'Not authenticated' });
         return;
       }
 
-      const stats = await getPlayerStatistics(playFabId, ['Wins', 'Losses', 'Draws']);
+      const stats = await getPlayerStatistics(accountId, ['Wins', 'Losses', 'Draws']);
       if (stats == null) {
         callback({ ok: false, error: 'Could not fetch player stats' });
         return;
@@ -2634,7 +2579,7 @@ io.on('connection', (socket) => {
         }
       });
     } catch (e) {
-      console.error('[PlayFab] Socket stats fetch failed:', e);
+      console.error('[Stats] Socket stats fetch failed:', e);
       callback({ ok: false, error: 'Could not fetch player stats' });
     }
   });
@@ -3221,7 +3166,7 @@ io.on('connection', (socket) => {
           if (departureResult && otherPlayers.length === 1) {
             console.log(`[SERVER] Match ${matchId} - player disconnected, recording win for opponent`);
             if (execState) execState.resultRecorded = true;
-            const saved = await recordMatchResult(departureResult.winnerPlayFabId, departureResult.loserPlayFabId, false);
+            const saved = await recordMatchResult(departureResult.winnerAccountId, departureResult.loserAccountId, false);
             if (!saved && execState) execState.resultRecorded = false;
           } else {
             console.log(`[SERVER] Match ${matchId} - player disconnected, skipping result record for non-classic match`);
@@ -3258,8 +3203,8 @@ io.on('connection', (socket) => {
   // Matchmaking
   socket.on('findMatch', (payload = {}) => {
     const gameMode = normalizeGameMode(payload.gameMode || payload.mode);
-    console.log('[Matchmaking] findMatch', socket.id, socket.data?.playfab?.playFabId || 'no-auth', 'mode', gameMode);
-    if (!socket.data || !socket.data.playfab) {
+    console.log('[Matchmaking] findMatch', socket.id, socket.data?.account?.accountId || 'no-auth', 'mode', gameMode);
+    if (!socket.data || !socket.data.account) {
       socket.emit('matchError', { message: 'Not authenticated' });
       return;
     }
@@ -3268,8 +3213,8 @@ io.on('connection', (socket) => {
       socket.emit('matchError', { message: 'Already in match' });
       return;
     }
-    const playFabId = getSocketPlayFabId(socket);
-    const removedOtherQueuedSockets = removeQueuedSocketsForPlayFabId(playFabId, socket.id);
+    const accountId = getSocketAccountId(socket);
+    const removedOtherQueuedSockets = removeQueuedSocketsForAccountId(accountId, socket.id);
     const queue = getMatchQueue(gameMode);
     socket.data.queueMode = gameMode;
     removeFromQueues(socket.id);
@@ -3341,7 +3286,7 @@ io.on('connection', (socket) => {
         if (departureResult && otherPlayers.length === 1) {
           console.log(`[SERVER] Match ${matchId} - player left, recording win for opponent`);
           if (execState) execState.resultRecorded = true;
-          const saved = await recordMatchResult(departureResult.winnerPlayFabId, departureResult.loserPlayFabId, false);
+          const saved = await recordMatchResult(departureResult.winnerAccountId, departureResult.loserAccountId, false);
           if (!saved && execState) execState.resultRecorded = false;
         } else {
           console.log(`[SERVER] Match ${matchId} - player left, skipping result record for non-classic match`);
