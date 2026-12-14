@@ -13,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import express from 'express';
+import { makeRate, ipOf, limit, isBadName, BAD_NAME_MESSAGE } from './moderation.js';
 
 const USERNAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
 const PASSWORD_MIN = 6;
@@ -48,23 +49,7 @@ const checkPassword = async (password, stored) => {
 };
 
 // Slows down password guessing: a few tries per name and per address.
-const makeLimiter = (max, windowMs) => {
-  const hits = new Map();
-  return {
-    blocked(key) {
-      const h = hits.get(key);
-      if (!h) return false;
-      if (Date.now() - h.start > windowMs) { hits.delete(key); return false; }
-      return h.count >= max;
-    },
-    fail(key) {
-      const h = hits.get(key);
-      if (!h || Date.now() - h.start > windowMs) hits.set(key, { start: Date.now(), count: 1 });
-      else h.count += 1;
-    },
-    clear(key) { hits.delete(key); },
-  };
-};
+const makeLimiter = makeRate;
 
 export function createAccounts({ app, dataDir, players, matches, savePlayers, saveMatch, hashSecret, newId, cleanName, authPlayer, playerKeyFor, handler, HttpError, log = console }) {
   const cloudDir = path.join(dataDir, 'async-cloud');
@@ -77,7 +62,6 @@ export function createAccounts({ app, dataDir, players, matches, savePlayers, sa
 
   const nameLimiter = makeLimiter(10, 15 * 60 * 1000);
   const ipLimiter = makeLimiter(40, 15 * 60 * 1000);
-  const ipOf = (req) => String(req.headers['fly-client-ip'] || req.ip || '');
 
   // ---------- cloud files ----------
   const cloudFile = (playerId) => path.join(cloudDir, `${playerId.replace(/[^A-Za-z0-9_-]/g, '')}.json`);
@@ -154,13 +138,14 @@ export function createAccounts({ app, dataDir, players, matches, savePlayers, sa
   const router = express.Router();
   router.use(express.json({ limit: '16kb' }));
 
-  router.post('/register', handler(async (req) => {
+  router.post('/register', limit(10, 60 * 60 * 1000, 'Too many new accounts from here. Try again in an hour'), handler(async (req) => {
     const username = String((req.body && req.body.username) || '').trim();
     const password = String((req.body && req.body.password) || '');
     if (!USERNAME_RE.test(username)) throw new HttpError(400, 'Usernames are 3 to 20 letters, numbers, _ or -');
     if (password.length < PASSWORD_MIN) throw new HttpError(400, `Passwords need at least ${PASSWORD_MIN} characters`);
     if (password.length > PASSWORD_MAX) throw new HttpError(400, 'That password is too long');
     if (byUsername.has(username.toLowerCase())) throw new HttpError(409, 'That username is taken');
+    if (isBadName(username)) throw new HttpError(400, BAD_NAME_MESSAGE);
     // Accounts are for players 13 and older (anyone can play as a guest).
     if (!(req.body && req.body.ageOk === true)) throw new HttpError(400, 'Accounts are for players 13 and older. You can keep playing as a guest.');
 

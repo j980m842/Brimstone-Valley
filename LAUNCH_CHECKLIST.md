@@ -14,7 +14,9 @@ Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task ye
 - [x] 1.2 Empty matchmaking: the online lobby shows how many players are online; with too few, it offers Challenge a Friend, Play vs Computer, or Search anyway; after 45 s of searching it suggests the same.
 - [~] 1.3 Asset rights: art made with AI (check the terms of the AI tools used). Quick web search found no "Brimstone Valley" trademark or game; a USPTO search is still worth doing.
 - [ ] 1.4 Server data backups (accounts, ratings, duels live as files on one Fly machine).
-- [ ] 1.5 Server abuse protection: limits on account creation and login attempts; filter for offensive player names.
+- [x] 1.5 Server abuse protection: rate limits on new guests/accounts, challenges, name changes and live connections; filter for offensive or staff-impersonating names; admin rename and block (see `server/ADMIN.md`).
+  - [ ] 1.5b Set the `ADMIN_TOKEN` secret on Fly so the admin tools work.
+  - [k] 1.5c A "report player" button, if we ever add anything players can write besides names.
 - [x] 1.6 Version check: each build writes version.json; the game checks it and the server's protocol (`shared/protocol.js`) every 10 minutes and shows a Reload banner. Bump PROTOCOL_VERSION when a server change breaks older copies.
 - [x] 1.7 Leftover development files removed; Spell Lab and Test Battle only load in local development.
 - [x] 1.8 Difficulty names are Easy, Medium, Hard (a harder computer later becomes "Extra Hard").

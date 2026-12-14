@@ -21,6 +21,7 @@ import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
+import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
 const DRAFT_POOL_SIZE = 30;
@@ -64,7 +65,8 @@ const otherKey = (playerKey) => (playerKey === 'player1' ? 'player2' : 'player1'
 const jsonClone = (v) => JSON.parse(JSON.stringify(cloneForWire(v)));
 const newId = (bytes = 12) => crypto.randomBytes(bytes).toString('base64url');
 const hashSecret = (secret) => crypto.createHash('sha256').update(String(secret)).digest('hex');
-const cleanName = (name) => String(name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, NAME_MAX);
+const cleanName = (name) => tidyName(name, NAME_MAX);
+const checkName = (name) => { if (isBadName(name)) throw new HttpError(400, BAD_NAME_MESSAGE); return name; };
 
 // Short, unambiguous code for links: no 0/O/1/l/I.
 const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -491,14 +493,18 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   // ---------- HTTP ----------
   const router = express.Router();
+  // Any one address: at most 10 requests a second on average.
+  router.use(limit(600, 60 * 1000));
   router.use(express.json({ limit: '32kb' }));
+  // Per-player limits (the token's player id; falls back to the address).
+  const byPlayer = (req) => String(req.headers.authorization || '').slice(7).split('.')[0] || ipOf(req);
 
   // A guest device holds the player's own secret; each device signed in to
   // an account holds a session secret of its own.
   const playerForToken = (token) => {
     const [id, secret] = String(token || '').split('.');
     const player = id ? players.get(id) : null;
-    if (!player || !secret) return null;
+    if (!player || !secret || player.blocked) return null;
     const h = hashSecret(secret);
     return (player.secretHash === h || (player.sessions || []).includes(h)) ? player : null;
   };
@@ -507,7 +513,11 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const header = String(req.headers.authorization || '');
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     const player = playerForToken(token);
-    if (!player) throw new HttpError(401, 'Unknown player');
+    if (!player) {
+      const p = players.get(token.split('.')[0] || '');
+      if (p && p.blocked) throw new HttpError(403, 'This player has been blocked');
+      throw new HttpError(401, 'Unknown player');
+    }
     return player;
   };
 
@@ -544,9 +554,10 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     }
   };
 
-  router.post('/players', handler((req) => {
+  router.post('/players', limit(20, 60 * 60 * 1000, 'Too many new players from here. Try again in an hour'), handler((req) => {
     const name = cleanName(req.body && req.body.name);
     if (!name) throw new HttpError(400, 'Choose a name');
+    checkName(name);
     const id = newId(9);
     const secret = newId(18);
     const player = { id, secretHash: hashSecret(secret), name, createdAt: Date.now(), push: [] };
@@ -561,11 +572,13 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     return { ok: true, id: p.id, name: p.name, username: p.username || null, rating: p.username ? ratingOf(p) : null, ratedGames: p.ratedGames || 0, pushCount: (p.push || []).length, experience: p.experience || null };
   }));
 
-  router.post('/me', handler((req) => {
+  const nameChanges = limit(10, 60 * 60 * 1000, 'Too many name changes. Try again in an hour', byPlayer);
+  router.post('/me', (req, res, next) => (req.body && req.body.name ? nameChanges(req, res, next) : next()), handler((req) => {
     const p = authPlayer(req);
     const name = cleanName(req.body && req.body.name);
     let changed = rememberAppUrl(p, req.body && req.body.appUrl);
     if (name && name !== p.name) {
+      checkName(name);
       p.name = name;
       changed = true;
       for (const m of matches.values()) {
@@ -626,13 +639,13 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     return { ok: true };
   }));
 
-  router.post('/push/test', handler(async (req) => {
+  router.post('/push/test', limit(5, 60 * 60 * 1000, 'Too many test alerts. Try again later', byPlayer), handler(async (req) => {
     const p = authPlayer(req);
     await sendPush(p.id, { title: 'Brimstone Valley', body: 'Turn alerts are on. You will hear from us when it is your move.', tag: 'test', url: p.appUrl || null });
     return { ok: true, sent: (p.push || []).length };
   }));
 
-  router.post('/challenges', handler((req) => {
+  router.post('/challenges', limit(30, 60 * 60 * 1000, 'Too many challenges. Try again in an hour', byPlayer), handler((req) => {
     const p = authPlayer(req);
     // The app also counts games against the computer saved on the device.
     const localOpen = Math.max(0, Math.min(MAX_OPEN_MATCHES, Number(req.body && req.body.localOpen) || 0));
@@ -658,7 +671,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     return { ok: true, match: viewFor(m, 'player1') };
   }));
 
-  router.get('/challenges/:code', handler((req) => {
+  const codeTries = limit(60, 10 * 60 * 1000, 'Too many tries. Wait a few minutes and try again');
+  router.get('/challenges/:code', codeTries, handler((req) => {
     const id = codes.get(String(req.params.code || '').toLowerCase());
     const m = id ? matches.get(id) : null;
     if (!m) throw new HttpError(404, 'This challenge link is not valid');
@@ -671,7 +685,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     };
   }));
 
-  router.post('/challenges/:code/accept', handler((req) => {
+  router.post('/challenges/:code/accept', codeTries, handler((req) => {
     const p = authPlayer(req);
     const id = codes.get(String(req.params.code || '').toLowerCase());
     if (!id) throw new HttpError(404, 'This challenge link is not valid');
@@ -835,6 +849,65 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     saveMatch(m);
     return { ok: true };
   }));
+
+  // ---------- admin (needs the ADMIN_TOKEN secret; see server/ADMIN.md) ----------
+  const requireAdmin = adminGuard(HttpError);
+  const adminView = (p) => ({ id: p.id, name: p.name, username: p.username || null, createdAt: p.createdAt, blocked: !!p.blocked, rating: p.username ? ratingOf(p) : null });
+  const findForAdmin = (req) => {
+    const p = players.get(String((req.body && req.body.id) || ''));
+    if (!p) throw new HttpError(404, 'No player with that id');
+    return p;
+  };
+  const renameEverywhere = (p, name) => {
+    p.name = name;
+    for (const m of matches.values()) {
+      const key = playerKeyFor(m, p.id);
+      if (key) { m.players[key].name = name; saveMatch(m); }
+    }
+  };
+  router.get('/admin/players', handler((req) => {
+    requireAdmin(req);
+    const q = String(req.query.q || '').toLowerCase();
+    const list = [...players.values()]
+      .filter((p) => !q || String(p.name || '').toLowerCase().includes(q) || String(p.username || '').toLowerCase().includes(q) || p.id === q)
+      .slice(0, 50)
+      .map(adminView);
+    return { ok: true, players: list };
+  }));
+  router.post('/admin/rename', handler((req) => {
+    requireAdmin(req);
+    const p = findForAdmin(req);
+    const name = cleanName(req.body.name) || 'Player';
+    renameEverywhere(p, name);
+    savePlayers();
+    log.log(`[Admin] Renamed ${p.id} to ${name}`);
+    return { ok: true, player: adminView(p) };
+  }));
+  // Blocking signs the player out everywhere and keeps them out; their name
+  // is reset so it stops showing. Unblocking lets the same player back in.
+  router.post('/admin/block', handler((req) => {
+    requireAdmin(req);
+    const p = findForAdmin(req);
+    const blocked = req.body.blocked !== false;
+    p.blocked = blocked || undefined;
+    if (blocked) {
+      p.sessions = [];
+      renameEverywhere(p, 'Player');
+      io.in(`asyncp:${p.id}`).disconnectSockets(true);
+    }
+    savePlayers();
+    log.log(`[Admin] ${blocked ? 'Blocked' : 'Unblocked'} ${p.id}`);
+    return { ok: true, player: adminView(p) };
+  }));
+
+  // Names chosen before the filter existed: reset any it would refuse.
+  {
+    let renamed = 0;
+    for (const p of players.values()) {
+      if (p.name && isBadName(p.name)) { renameEverywhere(p, 'Player'); renamed += 1; }
+    }
+    if (renamed) { savePlayers(); log.log(`[Moderation] Reset ${renamed} name(s) the filter refuses`); }
+  }
 
   createAccounts({ app, dataDir, players, matches, savePlayers, saveMatch, hashSecret, newId, cleanName, authPlayer, playerKeyFor, handler, HttpError, log });
   app.use('/async', router);

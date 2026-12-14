@@ -44,6 +44,7 @@ import { createBettingModeManager } from './bettingMode.js';
 import { createAsyncMatches } from './asyncMatches.js';
 import { PROTOCOL_VERSION } from '../shared/protocol.js';
 import { createMonthlyBudget } from './monthlyBudget.js';
+import { makeRate, socketIpOf } from './moderation.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -264,6 +265,40 @@ const io = new SocketIOServer(server, {
     clientNoContextTakeover: true
   }
 }); // WebSockets for real-time
+
+// Abuse limits for live connections: a cap on open connections from one
+// address, and on how fast one connection can send. Over the send limit,
+// messages are dropped; some actions have tighter limits of their own.
+const SOCKETS_PER_IP = 30;
+const socketsByIp = new Map();
+io.use((socket, next) => {
+  const ip = socketIpOf(socket);
+  const n = socketsByIp.get(ip) || 0;
+  if (n >= SOCKETS_PER_IP) return next(new Error('Too many connections'));
+  socketsByIp.set(ip, n + 1);
+  socket.once('disconnect', () => {
+    const left = (socketsByIp.get(ip) || 1) - 1;
+    if (left > 0) socketsByIp.set(ip, left); else socketsByIp.delete(ip);
+  });
+  const all = makeRate(1200, 60 * 1000, { track: false });
+  const strict = {
+    auth: makeRate(30, 60 * 1000, { track: false }),
+    findMatch: makeRate(30, 60 * 1000, { track: false }),
+    createBettingLobby: makeRate(10, 60 * 1000, { track: false }),
+    createBettingLobbyWithVisibility: makeRate(10, 60 * 1000, { track: false }),
+    joinBettingLobby: makeRate(30, 60 * 1000, { track: false }),
+    asyncWatch: makeRate(30, 60 * 1000, { track: false }),
+  };
+  socket.use(([event], go) => {
+    if (!all.hit('s')) return; // dropped
+    if (strict[event] && !strict[event].hit('s')) {
+      if (event === 'findMatch') socket.emit('matchError', { message: 'Too many tries. Wait a minute and try again' });
+      return;
+    }
+    go();
+  });
+  next();
+});
 
 // Monthly spending guard: stops serving players for the rest of the month
 // once the limit is reached (see monthlyBudget.js). Registered before routes.
