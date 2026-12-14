@@ -733,6 +733,8 @@ import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
+import GuidePanel from './trial/GuidePanel.jsx';
+import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
@@ -788,7 +790,12 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false }){
+  // Trial by Fire: explain rounds before the first one starts, and the first
+  // move between rounds.
+  const [trialIntroIdx, setTrialIntroIdx] = useState(0);
+  const [trialIntroDone, setTrialIntroDone] = useState(!trial);
+  const [trialMoveShown, setTrialMoveShown] = useState(!trial);
   const [menuOpen, setMenuOpen] = useState(false);
   const autoPlay = (typeof autoPlayProp === 'boolean') ? autoPlayProp : !!aiDifficulty;
   const normalizedBattleSpeed = Math.max(1, Number(battleSpeedMultiplier || 1));
@@ -3185,6 +3192,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // Trigger first round on mount
   useEffect(() => {
     if (!autoPlay || hasStartedRef.current) return;
+    if (!trialIntroDone) return; // Trial by Fire: wait until the rounds are explained
     if (!gameState || gameState.phase !== 'battle' || gameState.lastAction) return;
     
     hasStartedRef.current = true;
@@ -3202,7 +3210,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         firstRoundTimerRef.current = null;
       }
     };
-  }, [autoPlay, gameState?.phase, gameState?.lastAction]);
+  }, [autoPlay, gameState?.phase, gameState?.lastAction, trialIntroDone]);
   
   // Handle state transitions after first round
   const prevPhaseRef = useRef(null);
@@ -3753,6 +3761,24 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       <div className="bp-menu-anchor">
         <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu" title="Menu"><GearIcon /></button>
       </div>
+      {trial && !trialIntroDone && !menuOpen ? (() => {
+        const steps = [...BATTLE_INTRO, playMode === 'auto' ? BATTLE_GO_AUTO : BATTLE_GO_SWIPE];
+        const st = steps[Math.min(trialIntroIdx, steps.length - 1)];
+        return (
+          <GuidePanel
+            key={`trial-battle-${trialIntroIdx}`}
+            title={st.title}
+            text={st.text}
+            at="bottom"
+            progress={{ index: trialIntroIdx, total: steps.length }}
+            onNext={() => { if (trialIntroIdx + 1 < steps.length) setTrialIntroIdx(trialIntroIdx + 1); else setTrialIntroDone(true); }}
+          />
+        );
+      })() : null}
+      {trial && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === 'p1' || movementSide === 'player1') ? (() => {
+        const st = isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP;
+        return <GuidePanel title={st.title} text={st.text} at="top" onNext={() => setTrialMoveShown(true)} />;
+      })() : null}
       {menuOpen && (
         <OptionsModal
           inGame

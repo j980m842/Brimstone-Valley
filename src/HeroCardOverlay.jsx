@@ -83,9 +83,9 @@ function effectInfo(ef) {
   return { name, desc, duration };
 }
 
-function Stat({ label, value, color }) {
+function Stat({ label, value, color, on = false }) {
   return (
-    <div className="hc-stat">
+    <div className={`hc-stat${on ? ' hc-guide-on' : ''}`}>
       <div className="hc-stat-value" style={{ color }}>{value}</div>
       <div className="hc-stat-label">{label}</div>
     </div>
@@ -96,14 +96,22 @@ function Stat({ label, value, color }) {
 // wrapped as { hero }. Runtime values win over the hero's base values.
 // highlight: { spell, effect } names to light up, e.g. from a combat log tap.
 const normHl = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-export function HeroCardOverlay({ tile, onClose, highlight = null }) {
+// guide: Trial by Fire walking through the card. { focus } lights up one part
+// (health, armor, speed, energy, spells, cost, passive) and dims the rest;
+// the card can't be closed by tapping while guided.
+export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null }) {
   const downOnOverlay = useRef(false);
   const contentRef = useRef(null);
+  const focus = guide ? guide.focus || null : null;
   useEffect(() => {
     const el = contentRef.current && contentRef.current.querySelector('.hc-hl');
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
   }, [highlight]);
-  const handleClose = useCallback(() => { if (onClose) onClose(); }, [onClose]);
+  useEffect(() => {
+    const el = contentRef.current && contentRef.current.querySelector('.hc-guide-on');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }, [focus]);
+  const handleClose = useCallback(() => { if (onClose && !guide) onClose(); }, [onClose, guide]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') handleClose(); };
@@ -168,7 +176,7 @@ export function HeroCardOverlay({ tile, onClose, highlight = null }) {
       role="dialog"
       aria-label={`${hero.name} details`}
     >
-      <div className="hc-card" style={image ? { backgroundImage: `url("${image}")` } : undefined}>
+      <div className={`hc-card${guide ? ' hc-guided' : ''}${focus ? ' hc-guide-dimming' : ''}`} style={image ? { backgroundImage: `url("${image}")` } : undefined}>
         <div className="hc-shade" />
         <div className="hc-content" ref={contentRef}>
           <div className="hc-name">
@@ -177,14 +185,14 @@ export function HeroCardOverlay({ tile, onClose, highlight = null }) {
           </div>
           {hero.monster ? <div className="hc-monster-note">Monster: can grow past the 15 Health cap other heroes have.</div> : null}
           <div className="hc-stats">
-            <Stat label="Health" value={hp} color={STAT_COLORS.health} />
-            <Stat label="Armor" value={armor} color={STAT_COLORS.armor} />
-            <Stat label="Speed" value={speed} color={STAT_COLORS.speed} />
-            <Stat label="Energy" value={energy} color={STAT_COLORS.energy} />
+            <Stat label="Health" value={hp} color={STAT_COLORS.health} on={focus === 'health'} />
+            <Stat label="Armor" value={armor} color={STAT_COLORS.armor} on={focus === 'armor'} />
+            <Stat label="Speed" value={speed} color={STAT_COLORS.speed} on={focus === 'speed'} />
+            <Stat label="Energy" value={energy} color={STAT_COLORS.energy} on={focus === 'energy'} />
             {spellPower ? <Stat label="Spell Pwr" value={spellPower} color={STAT_COLORS.spellPower} /> : null}
           </div>
 
-          <div className="hc-section hc-spells">
+          <div className={`hc-section hc-spells${focus === 'spells' || focus === 'cost' ? ' hc-guide-on' : ''}${focus === 'cost' ? ' hc-guide-cost' : ''}`}>
             {['front', 'middle', 'back'].map((slot) => {
               const ref = hero.spells && hero.spells[slot];
               if (!ref) return null;
@@ -209,7 +217,7 @@ export function HeroCardOverlay({ tile, onClose, highlight = null }) {
           </div>
 
           {passives.length > 0 && (
-            <div className="hc-section">
+            <div className={`hc-section${focus === 'passive' ? ' hc-guide-on' : ''}`}>
               <div className="hc-section-title">Passive</div>
               {passives.map((p, i) => (
                 <div key={i} className={`hc-desc${hl(hlEffect && normHl(p.name) === hlEffect)}`}><strong>{p.name}:</strong> {p.desc}</div>
@@ -246,7 +254,7 @@ export function HeroCardOverlay({ tile, onClose, highlight = null }) {
             </div>
           ) : null}
 
-          <div className="hc-hint">Tap anywhere to close</div>
+          {guide ? null : <div className="hc-hint">Tap anywhere to close</div>}
         </div>
       </div>
     </div>

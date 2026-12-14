@@ -98,6 +98,8 @@ function App() {
   const isPhoneLayout = usePhoneLayoutRoot();
   const [currentScreen, setCurrentScreen] = useState(() => ((launchParams.challenge || launchParams.match) ? 'duels' : 'start'));
   const [aiDifficulty, setAiDifficulty] = useState(null);
+  // Trial by Fire: the guided first game against the computer.
+  const [trialMode, setTrialMode] = useState(false);
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
   const pendingResetRef = useRef(false);
@@ -560,7 +562,39 @@ function App() {
     setGameState(null);
   };
 
+  // Trial by Fire: a guided game against the easiest computer, drafting from
+  // the simplest heroes with no bans. Not saved; it's a one-sitting game.
+  const startTrial = () => {
+    setForceDraft(true);
+    setTrialMode(true);
+    setIsSinglePlayer(true);
+    isSinglePlayerRef.current = true;
+    setAiDifficulty('super-easy');
+    setGameMode('classic');
+    setLocalSide(null);
+    setMatchPlayers(null);
+    setGameState(null);
+    setAutoPlayLocal(true);
+    setCurrentSaveId(null);
+    if (localSocket) localSocket.close();
+    const engine = createOfflineSocket();
+    setLocalSocket(engine);
+    setSocket(engine);
+    engine.on('gameState', (state) => {
+      setGameState(state);
+      if (state && state.phase === 'draft') setForceDraft(false);
+    });
+    engine._emit('connect');
+    engine.emit('resetGame', { trial: true });
+    setCurrentScreen('draft');
+  };
+
   const handleSelectMode = (mode) => {
+    if (mode === 'trial') {
+      startTrial();
+      return;
+    }
+    setTrialMode(false);
     if (mode === 'leaderboard') {
       setCurrentScreen('leaderboard');
       return;
@@ -661,6 +695,7 @@ function App() {
   };
 
   const handleMatchFound = (payload) => {
+    setTrialMode(false);
     setForceDraft(true);
     setAiDifficulty(null);
     setGameMode(payload?.gameMode || 'classic');
@@ -692,6 +727,7 @@ function App() {
   };
 
   const handleSelectDifficulty = (difficulty) => {
+    setTrialMode(false);
     setForceDraft(true);
     setAiDifficulty(difficulty);
     setGameMode('classic');
@@ -726,6 +762,7 @@ function App() {
 
   // Continue a game against the computer that was saved on this device.
   const handleResumeSinglePlayer = (saveId) => {
+    setTrialMode(false);
     const save = loadSinglePlayerSave(saveId);
     if (!save) {
       setLocalSaves(listSinglePlayerSaves());
@@ -756,6 +793,7 @@ function App() {
   };
 
   const handleBackToMenu = () => {
+    setTrialMode(false);
     if (asyncActiveRef.current) {
       // A duel just waits; nothing to tell the server.
       closeAsyncMatch();
@@ -888,6 +926,7 @@ function App() {
             onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
             onForfeit={gameState && gameState.winner ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}
+            trial={trialMode}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
             disableBackgroundFastForward={true}

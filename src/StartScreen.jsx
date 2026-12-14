@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { loginWithEmail, registerWithEmail, getStoredSession, clearSession, getPlayerStatisticsFromSocket } from './playfabClient';
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
+import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
 
 export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound, socket, playFabUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [email, setEmail] = useState('');
@@ -395,6 +396,19 @@ export default function StartScreen({ onSelectMode, onLoginSuccess, onMatchFound
 
       {!showOnlineMenu && !showLocalMenu && (
         <>
+          <button
+            className="bv-menu-btn bv-menu-btn--gold bv-menu-trial"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('trial');
+            }}
+          >
+            <span className="bv-menu-btn-stack">
+              <span>{TRIAL_NAME}</span>
+              <span className="bv-menu-btn-note">{TRIAL_NOTE}</span>
+            </span>
+          </button>
+
           <button
             className="bv-menu-btn bv-menu-btn--ember"
             onClick={() => {

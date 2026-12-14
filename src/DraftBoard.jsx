@@ -10,6 +10,8 @@ import { getEffectByName } from './effects.js';
 import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
+import GuidePanel from './trial/GuidePanel.jsx';
+import { DRAFT_INTRO, DRAFT_PICK_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -500,7 +502,7 @@ function makeReserve(playerId) {
 }
 
 /* Draft action builder: extended to 14 picks (7 per player), each preceded by opponent ban */
-function buildActionQueue(gameMode = 'classic') {
+function buildActionQueue(gameMode = 'classic', { noBans = false } = {}) {
   if (gameMode === 'ffa3') {
     const actions = [];
     // One ban per player in order: P1, P2, P3
@@ -525,7 +527,7 @@ function buildActionQueue(gameMode = 'classic') {
   const actions = [];
   for (const p of picks) {
     const opponent = p === 'player1' ? 'player2' : 'player1';
-    actions.push({ type: 'ban', player: opponent });
+    if (!noBans) actions.push({ type: 'ban', player: opponent });
     actions.push({ type: 'pick', player: p });
   }
   return actions;
@@ -615,12 +617,57 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
-  const actions = useMemo(() => buildActionQueue(gameMode), [gameMode]);
+  const isTrial = !!(gameState && gameState.trial);
+  const actions = useMemo(() => buildActionQueue(gameMode, { noBans: isTrial }), [gameMode, isTrial]);
   const currentAction = actions[step] || null;
   const countPicks = (main, reserve) => main.filter(t => t.hero).length + reserve.filter(t => t.hero).length;
   const finished = gameMode === 'ffa3'
     ? (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7 && countPicks(p3Main, p3Reserve) >= 7)
     : (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7);
+
+  // Trial by Fire guide through the draft:
+  //   intro -> pick (tap a hero) -> card (its card, part by part) -> place
+  //   (combat/reserve explained) -> placeWait (tap a slot) -> after -> done
+  const [trialStage, setTrialStage] = useState('intro');
+  const [trialIdx, setTrialIdx] = useState(0);
+  const [trialHero, setTrialHero] = useState(null);
+  const myPickCount = countPicks(p1Main, p1Reserve);
+  useEffect(() => {
+    if (!isTrial) return;
+    // Placed a hero some other way (e.g. dragged on desktop): skip ahead.
+    if (myPickCount >= 1 && ['intro', 'pick', 'card', 'place', 'placeWait'].includes(trialStage)) {
+      setTrialStage('after');
+      setTrialIdx(0);
+    }
+  }, [isTrial, myPickCount, trialStage]);
+  const trialCardSteps = useMemo(() => {
+    const hasPassive = !!(trialHero && ((trialHero.passives && trialHero.passives.length) || trialHero.positionalModifiers));
+    return CARD_STEPS.filter(st => !st.onlyIfPassive || hasPassive);
+  }, [trialHero]);
+  const trialNext = (list, nextStage) => () => {
+    if (trialIdx + 1 < list.length) setTrialIdx(trialIdx + 1);
+    else { setTrialStage(nextStage); setTrialIdx(0); }
+  };
+  let trialPanel = null;
+  let trialCard = null;
+  if (isTrial && !finished) {
+    const heroName = trialHero && trialHero.name;
+    const panelFor = (list, nextStage, at) => {
+      const st = list[trialIdx] || list[0];
+      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} />;
+    };
+    if (trialStage === 'intro') trialPanel = panelFor(DRAFT_INTRO, 'pick', 'bottom');
+    else if (trialStage === 'pick') trialPanel = <GuidePanel title={DRAFT_PICK_PROMPT.title} text={DRAFT_PICK_PROMPT.text} at="bottom" />;
+    else if (trialStage === 'card' && trialHero) {
+      const st = trialCardSteps[trialIdx] || trialCardSteps[0];
+      trialCard = <HeroCardOverlay tile={{ hero: trialHero }} guide={{ focus: st.focus || null }} onClose={() => {}} />;
+      trialPanel = panelFor(trialCardSteps, 'place', 'bottom');
+    } else if (trialStage === 'place') trialPanel = panelFor(PLACE_STEPS, 'placeWait', 'bottom');
+    else if (trialStage === 'placeWait') {
+      const st = selectedHero ? PLACE_PROMPT : PLACE_PROMPT_NO_HERO;
+      trialPanel = <GuidePanel title={fill(st.title, selectedHero && selectedHero.name)} text={fill(st.text, selectedHero && selectedHero.name)} at="top" />;
+    } else if (trialStage === 'after') trialPanel = panelFor(DRAFT_AFTER, 'done', 'bottom');
+  }
 
   // Draft done: show "Let the battle begin!" and start on its own. Only one
   // client sends it (player 1's, or the only one) so online games start once.
@@ -776,6 +823,15 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   }, [availableNames, selectedHero]);
 
   const handleSelectHero = (hero) => {
+    // Trial by Fire: the first hero tapped opens its card and walks through it.
+    if (isTrial && trialStage === 'pick' && canActNow('pick')) {
+      setFocusHero(hero);
+      setSelectedHero(hero);
+      setTrialHero(hero);
+      setTrialStage('card');
+      setTrialIdx(0);
+      return;
+    }
     setFocusHero(hero);
     setSelectedHero(prev => (prev && prev.name === hero.name ? null : hero));
   };
@@ -1025,6 +1081,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           </div>
 
           {heroCardOverlay}
+          {trialCard}
+          {trialPanel}
           {menuModal}
           {battleIntro}
         </div>
@@ -1132,6 +1190,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           </div>
         </div>
         {heroCardOverlay}
+        {trialCard}
+        {trialPanel}
         {menuModal}
         {battleIntro}
       </div>

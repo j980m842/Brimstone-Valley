@@ -35,6 +35,7 @@ import { HEROES } from '../heroes.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
 import { markDirty, markDeleted } from '../online/cloudSync.js';
+import { trialHeroes, TRIAL_POOL_SIZE } from '../trial/trialHeroes.js';
 
 // The round being watched is kept beside the save (its steps stored as
 // patches to stay small), so leaving mid-round resumes at the same step.
@@ -351,11 +352,16 @@ class LocalGameEngine {
     const nextMode = payload && payload.gameMode ? payload.gameMode : this.gameMode;
     this.gameMode = nextMode || 'classic';
     const isFfa3 = this.gameMode === 'ffa3';
+    // Trial by Fire (the guided first game): a fixed pool of the simplest
+    // heroes and no bans.
+    const isTrial = !!(payload && payload.trial);
     // Sample heroes for the draft pool
-    const availableHeroes = sampleHeroes(
-      DRAFTABLE_HEROES,
-      isFfa3 ? FFA3_DRAFT_POOL_SIZE : CLASSIC_DRAFT_POOL_SIZE
-    );
+    const availableHeroes = isTrial
+      ? sampleHeroes(trialHeroes(), TRIAL_POOL_SIZE)
+      : sampleHeroes(
+        DRAFTABLE_HEROES,
+        isFfa3 ? FFA3_DRAFT_POOL_SIZE : CLASSIC_DRAFT_POOL_SIZE
+      );
 
     this.gameState = {
       phase: 'draft',
@@ -369,7 +375,8 @@ class LocalGameEngine {
       availableHeroes,
       bans: [],
       priorityPlayer: 'player1',
-      gameMode: this.gameMode
+      gameMode: this.gameMode,
+      ...(isTrial ? { trial: true } : {})
     };
 
     // Reset step queue state

@@ -1,0 +1,35 @@
+// Trial by Fire (the guided first game) drafts from the heroes with the least
+// text on their cards: spell descriptions plus passives. Worked out from the
+// live card text, so it follows any card changes.
+import { HEROES } from '../heroes.js';
+import { getSpellById } from '../spells.js';
+import { getEffectByName } from '../effects.js';
+
+export const TRIAL_POOL_SIZE = 16;
+
+const words = (s) => String(s || '').split(/\s+/).filter(Boolean).length;
+
+export function cardWordCount(hero) {
+  let n = 0;
+  ['front', 'middle', 'back'].forEach((slot) => {
+    const ref = hero.spells && hero.spells[slot];
+    if (!ref) return;
+    const sd = getSpellById(ref.id);
+    n += words(sd && (sd.description || (sd.spec && sd.spec.description)));
+  });
+  (hero.passives || []).forEach((p) => {
+    const eff = typeof p === 'string' ? getEffectByName(p) : (p && p.name ? p : getEffectByName(p && p.effect));
+    n += words((eff && eff.description) || (p && p.description));
+  });
+  if (hero.positionalModifiers) n += 6; // shown as a "Shapeshift" line
+  return n;
+}
+
+export function trialHeroes() {
+  return HEROES
+    .filter((h) => h && h.draftable !== false)
+    .map((h) => ({ h, n: cardWordCount(h) }))
+    .sort((a, b) => a.n - b.n || String(a.h.name).localeCompare(String(b.h.name)))
+    .slice(0, TRIAL_POOL_SIZE)
+    .map(({ h }) => JSON.parse(JSON.stringify(h)));
+}
