@@ -2338,10 +2338,10 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .duel-row-rating--up { color: #7fdc93; }
 .duel-row-rating--down { color: #ff9a8a; }
 
-/* ---------- First Blood (guided first game, once Trial by Fire) ---------- */
+/* ---------- Trial by Fire (guided first game) ---------- */
 .bv-menu-btn--gold { --tint-hi: #8a6420; --tint-lo: #3a2608; --glow: rgba(255, 196, 90, 0.6); }
 .bv-menu-trial .bv-menu-btn-note { color: #f6dfa4; }
-/* New players: First Blood breathes a warm glow so it reads as the place to start. */
+/* New players: Trial by Fire breathes a warm glow so it reads as the place to start. */
 .bv-menu-start-here { animation: bvStartHere 2.4s ease-in-out infinite; }
 .bv-menu-start-here .bv-menu-btn-note {
   font-size: 0.7em;

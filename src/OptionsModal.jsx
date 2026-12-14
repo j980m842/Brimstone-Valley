@@ -230,7 +230,7 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <h2 style={titleStyle}>Options</h2>
 
-        {/* Experience: 'new' highlights First Blood on the Play menu */}
+        {/* Experience: 'new' highlights Trial by Fire on the Play menu */}
         <div style={inGame ? { display: 'none' } : sectionStyle}>
           <label style={labelStyle}>🛡️ Experience</label>
           <div style={toggleContainerStyle}>

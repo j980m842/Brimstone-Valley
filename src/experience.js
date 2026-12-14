@@ -1,6 +1,6 @@
 // The player's experience level: 'new' (the default, for guests and every
-// account) or 'experienced'. While it is 'new', First Blood is highlighted on
-// the Play menu with "Start here"; finishing a First Blood game sets it to
+// account) or 'experienced'. While it is 'new', Trial by Fire is highlighted on
+// the Play menu with "Start here"; finishing a Trial by Fire game sets it to
 // 'experienced'. It can be changed back any time in Options.
 // Kept on this device, and on the player's duel-server record when they have
 // one, so a signed-in account carries it to other devices.

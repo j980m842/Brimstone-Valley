@@ -1434,7 +1434,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState, normalizedBattleSpeed]);
 
-  // Finishing a First Blood game makes the player Experienced.
+  // Finishing a Trial by Fire game makes the player Experienced.
   useEffect(() => {
     if (gameOver && trial) setExperience('experienced');
   }, [gameOver, trial]);
