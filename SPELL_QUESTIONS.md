@@ -6,6 +6,21 @@ A quick answer per item is plenty, e.g. "1: description is right" or "2: game is
 
 ---
 
+## Answers so far (from Isaac) and what changed
+
+| # | Answer | Change |
+|---|---|---|
+| 1 Harakiri | Always 14, ignoring Armor | Game fixed; text says "(ignores Armor)" |
+| 2 Slap | Hits one enemy, who loses 1 cast for its row | Game fixed (only the target loses the cast); text updated |
+| 3 Lie In Wait | Targets the caster | Text updated |
+| 4 Enchant Stamina | 7 rounds (it was changed from 10) | Text updated |
+| 5 Rejuvenate | 7 rounds | Text updated |
+| 6 Hex, Spook | Ignore Armor | Text says "(ignores Armor)" |
+| 7 Time Warp, Haste | Permanent | Effect text no longer says "for 2 rounds" |
+| 7 Bulwark Aura | A test spell that was never finished (Shieldbearer isn't draftable) | No change |
+| 8 Healing Water | Not answered yet | — |
+| 9 Moving onto a corpse | The hero and the corpse swap places | Game fixed: the corpse goes to the tile the hero left (or, when several heroes slide at once as with Gale or Table Tilt, to the nearest tile they left empty) |
+
 ## Spells
 
 **1. Harakiri (Samurai, middle row)**

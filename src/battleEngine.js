@@ -266,6 +266,72 @@ function applyHealthDelta(tile, delta) {
   maybeTriggerCrumblePassive(tile, cur, tile.currentHealth, null);
 }
 
+// A spell that moves a hero onto a corpse swaps the two: the corpse ends up on
+// the tile the hero left, instead of disappearing. Spells move heroes in many
+// places, so this works around a whole cast: note the corpses and the living
+// heroes before it, then afterwards put back any corpse a moved hero landed on.
+const SLOT_META_KEYS = new Set(['id', 'player', 'index', 'type']);
+function snapshotCorpsesForSwap(boards) {
+  return boards.map(arr => {
+    const corpses = [];
+    const heroAt = new Map();
+    (arr || []).forEach((t, i) => {
+      if (!t || !t.hero) return;
+      // Some moves copy the hero object, so heroes are told apart by instance id.
+      try { ensureHeroInstanceId(t); } catch (e) {}
+      if (t._dead) {
+        const fields = {};
+        Object.keys(t).forEach(k => { if (!SLOT_META_KEYS.has(k)) fields[k] = t[k]; });
+        corpses.push({ index: i, id: t.hero._instanceId || t.hero, fields });
+      } else {
+        heroAt.set(t.hero._instanceId || t.hero, i);
+      }
+    });
+    return { corpses, heroAt };
+  });
+}
+function restoreSwappedCorpses(boards, snapshot, addLog) {
+  boards.forEach((arr, b) => {
+    const snap = snapshot && snapshot[b];
+    if (!arr || !snap) return;
+    const displaced = [];
+    snap.corpses.forEach(c => {
+      const tile = arr[c.index];
+      // Corpse still there, revived in place, or cleared by a spell: nothing to do.
+      if (!tile || !tile.hero || (tile.hero._instanceId || tile.hero) === c.id || tile._dead) return;
+      // Only a hero that was standing elsewhere on this board moved onto it
+      // (a raised or summoned hero didn't).
+      const from = snap.heroAt.get(tile.hero._instanceId || tile.hero);
+      if (typeof from !== 'number' || from === c.index) return;
+      const dest = arr[from];
+      if (dest && !dest.hero) {
+        Object.assign(dest, c.fields);
+        addLog && addLog(`  > Corpse swapped: hero moved onto corpse at [${c.index}], corpse moved to [${from}]`);
+      } else {
+        displaced.push(c);
+      }
+    });
+    // Several heroes slid at once (Gale, Table Tilt) and the hero's old tile
+    // was taken by the next one: the corpse goes to the nearest tile the
+    // slide left empty.
+    if (!displaced.length) return;
+    const emptied = [];
+    snap.heroAt.forEach((i) => { if (arr[i] && !arr[i].hero) emptied.push(i); });
+    const rc = (i) => [Math.floor(i / 3), i % 3];
+    displaced.forEach(c => {
+      if (!emptied.length) return;
+      const [r0, c0] = rc(c.index);
+      emptied.sort((a, z) => {
+        const [ra, ca] = rc(a); const [rz, cz] = rc(z);
+        return (Math.abs(ra - r0) + Math.abs(ca - c0)) - (Math.abs(rz - r0) + Math.abs(cz - c0));
+      });
+      const to = emptied.shift();
+      Object.assign(arr[to], c.fields);
+      addLog && addLog(`  > Corpse swapped: heroes moved onto corpse at [${c.index}], corpse moved to [${to}]`);
+    });
+  });
+}
+
 // Shackle: "Prevents the affected Hero from being moved between Rounds or by any spells."
 function isMovementLocked(tile) {
   return !!(tile && Array.isArray(tile.effects) && tile.effects.some(e => e && e.preventMovement));
@@ -2567,6 +2633,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     } catch (e) {}
     const actionResults = [];
     const pendingCastChanges = [];
+    const corpsesBeforeCast = snapshotCorpsesForSwap([cP1, cP2, cP3]);
     let conditionalSecondaryQueued = false;
     let deferredConditionalSecondarySpec = null;
     let deferredConditionalSecondaryShouldQueue = false;
@@ -5024,14 +5091,18 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               }
             }
           };
-          // For each slot in the row, decrement its tile._castsRemaining for the corresponding slotKey
-          const map = (boardName === 'p1') ? [2,5,8,1,4,7,0,3,6] : (boardName === 'p2' ? [6,3,0,7,4,1,8,5,2] : [0,1,2,3,4,5,6,7,8]);
-          for (const idx of map) {
-            const r = indexToRow(idx, boardName);
-            if (r !== row) continue;
+          // Only the hero hit loses the cast, for the row it stands in (Slap).
+          for (const idx of [Number(tref.index)]) {
             const slot = boardArr[idx];
-            if (!slot || !slot.hero) continue;
-            if (!slot._castsRemaining) slot._castsRemaining = { front: 0, middle: 0, back: 0 };
+            if (!slot || !slot.hero || slot._dead) continue;
+            if (!slot._castsRemaining) {
+              const sp = slot.hero.spells || {};
+              slot._castsRemaining = {
+                front: sp.front ? (sp.front.casts || 0) : 0,
+                middle: sp.middle ? (sp.middle.casts || 0) : 0,
+                back: sp.back ? (sp.back.casts || 0) : 0,
+              };
+            }
             const before = Number(slot._castsRemaining[slotKey] || 0);
             slot._castsRemaining[slotKey] = Math.max(0, before - reduceBy);
             addLog && addLog(`  > Reduced ${boardName}[${idx}]._castsRemaining.${slotKey} ${before} -> ${slot._castsRemaining[slotKey]}`);
@@ -5258,6 +5329,9 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         }
       }
     } catch (e) {}
+
+    // A hero this cast moved onto a corpse swaps places with it.
+    try { restoreSwappedCorpses([cP1, cP2, cP3], corpsesBeforeCast, addLog); } catch (e) {}
 
     // After processing this cast, mark it processed and remove it from the caster's queued list
     try {

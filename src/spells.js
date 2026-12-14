@@ -944,7 +944,7 @@ export const SPELLS = {
   },
   harakiri: {
     id: 'harakiri', name: 'Harakiri',
-    description: 'Deals 14 damage to the caster. Also targets all allies and applies an effect: Speed up which increases Speed by 1.',
+    description: 'Deals 14 damage to the caster (ignores Armor). Also targets all allies and applies an effect: Speed up which increases Speed by 1.',
     spec: {
       targets: [
         { type: 'self' },                    // Primary target: caster for Harakiri animation
@@ -952,7 +952,7 @@ export const SPELLS = {
       ],
       formula: { type: 'fixed', value: 0 },  // Default: no damage/heal
       perTargetExtras: [
-        { action: 'damage', value: 14, effects: [] },     // Target 0 (self): 14 damage, no effects
+        { action: 'damage', value: 14, ignoreArmor: true, effects: [] },     // Target 0 (self): exactly 14 damage, Armor ignored
         { action: null, effects: [EFFECTS.SpeedUp] }      // Target 1 (board): no damage, apply Speed up
       ],
       animationMs: 1200
@@ -1901,7 +1901,7 @@ export const SPELLS = {
 
   enchantStamina: {
     id: 'enchantStamina', name: 'Enchant Stamina',
-    description: 'Targets the ally with least effects and applies Regen (heals 1 at the beginning of each round for 10 rounds).',
+    description: 'Targets the ally with least effects and applies Regen (heals 1 at the beginning of each round for 7 rounds).',
     spec: { targets: [{ type: 'leastEffects', side: 'ally', max: 1 }], effects: [EFFECTS.Regen], animationMs: 1200 },
     animation: 'Elixir_2x2_4frames',
     animationPlacement: 'inplace',
@@ -1973,7 +1973,7 @@ export const SPELLS = {
   },
   spook: {
     id: 'spook', name: 'Spook',
-    description: 'Projectile which deals 3 Attack Power and moves the Hero hit to the furthest available tile from the Caster.',
+    description: 'Projectile which deals 3 Attack Power (ignores Armor) and moves the Hero hit to the furthest available tile from the Caster.',
     spec: {
       targets: [{ type: 'projectile', side: 'enemy', max: 1 }],
       formula: { type: 'attackPower', value: 3, ignoreArmor: true },
@@ -1990,7 +1990,7 @@ export const SPELLS = {
   },
   hex: {
     id: 'hex', name: 'Hex',
-    description: 'Targets the enemy with the least effects, dealing 2 Attack Power applying an effect: Curse which decreases Spell Power by 1.',
+    description: 'Targets the enemy with the least effects, dealing 2 Attack Power (ignores Armor) and applying an effect: Curse which decreases Spell Power by 1.',
     spec: {
       targets: [{ type: 'leastEffects', side: 'enemy', max: 1 }],
       formula: { type: 'attackPower', value: 2, ignoreArmor: true },
@@ -3075,7 +3075,7 @@ export const SPELLS = {
 
   slap: {
     id: 'slap', name: 'Slap',
-    description: 'Targets the enemy with the Highest Health dealing 6 Attack Power and decreases their number of spell casts by 1 for the row the target is in.',
+    description: 'Targets the enemy with the Highest Health dealing 6 Attack Power and reducing that enemy\'s spell casts by 1 for the row it is in.',
     spec: { targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 6 }, post: { reduceRowCastsBy: 1 }, animationMs: 1200 },
     animation: 'Slap_2x2_4frames',
     animationPlacement: 'travel',
@@ -3144,7 +3144,7 @@ export const SPELLS = {
   },
   rejuvenate: {
     id: 'rejuvenate', name: 'Rejuvenate',
-    description: 'Targets the ally with the Lowest Health for a Heal Power of 1 (+spellPower) and applies Rejuvenate which heals 2 at the start of each round for 10 rounds.',
+    description: 'Targets the ally with the Lowest Health for a Heal Power of 1 (+spellPower) and applies Rejuvenate which heals 2 at the start of each round for 7 rounds.',
     spec: { targets: [{ type: 'lowestHealth', side: 'ally', max: 1 }], formula: { type: 'healPower', value: 1 }, effects: [EFFECTS.Rejuvenate], animationMs: 1200 },
     animation: 'Healing_2x2_4frames', animationPlacement: 'inplace',
     sound: '/images/sounds/Healing.mp3',

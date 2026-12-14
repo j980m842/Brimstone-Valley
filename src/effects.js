@@ -62,7 +62,7 @@ export const EFFECTS = {
   },
   Slowed: { name: 'Slowed', image: '/images/effects/Slowed.png', kind: 'debuff', duration: 'permanent', modifiers: { speed: -1 }, description: 'Reduces Speed by 1.' },
   Shielded: { name: 'Shielded', kind: 'buff', duration: 2, modifiers: { armor: 3 }, description: 'Grants +3 Armor for 2 rounds.' },
-  TimeWarp: { name: 'Time Warp', image: '/images/effects/Time Warp.png', kind: 'debuff', duration: 'permanent', modifiers: { speed: -2 }, description: 'Reduces Speed by 2 for 2 rounds.' },
+  TimeWarp: { name: 'Time Warp', image: '/images/effects/Time Warp.png', kind: 'debuff', duration: 'permanent', modifiers: { speed: -2 }, description: 'Reduces Speed by 2.' },
   // Dragon Scales: passive that allows Armor/Speed to scale with augments.
   DragonScales: {
     name: 'Dragon Scales', kind: 'passive', duration: 'permanent',
@@ -78,7 +78,7 @@ export const EFFECTS = {
     description: 'Permanent: grants +2 Spell Power and +1 Armor.'
   },
   BulwarkAura: { name: 'Bulwark Aura', kind: 'buff', duration: 'permanent', modifiers: { armor: 1, speed: 1 }, description: 'Grants +1 Armor and +1 Speed for 2 rounds.' },
-  Haste: { name: 'Haste', image: '/images/effects/Haste.png', kind: 'buff', duration: 'permanent', modifiers: { speed: 2 }, description: 'Grants +2 Speed for 2 rounds.' },
+  Haste: { name: 'Haste', image: '/images/effects/Haste.png', kind: 'buff', duration: 'permanent', modifiers: { speed: 2 }, description: 'Grants +2 Speed.' },
   SpeedUp: { name: 'Speed up', image: '/images/effects/Speed.png', kind: 'buff', duration: 'permanent', modifiers: { speed: 1 }, description: 'Increases Speed by 1.' },
   Quickness: { name: 'Quickness', image: '/images/effects/Quickness.png', kind: 'buff', duration: 'permanent', modifiers: { speed: 1, spellPower: 1 }, description: 'Increases Speed and Spell Power by 1.' },
   BlessedRegen: { name: 'Blessed Regen', kind: 'buff', duration: 7, pulse: { type: 'heal', value: 1 }, description: 'Heals 1 at the beginning of each round for up to 7 rounds.' },
@@ -309,7 +309,7 @@ export const EFFECTS = {
   }
 };
 
-// Rejuvenate: heals its host each round for 1 HP for 10 rounds
+// Rejuvenate: heals its host each round for 7 rounds
 EFFECTS.Rejuvenate = {
   name: 'Rejuvenate', image: '/images/effects/Rejuvenate.png', kind: 'buff', duration: 7,
   pulse: { type: 'heal', value: 2 },
