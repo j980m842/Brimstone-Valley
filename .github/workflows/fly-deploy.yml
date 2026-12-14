@@ -1,0 +1,60 @@
+# Deploys the duel server to Fly (app brimstone-valley-duels) whenever a push
+# to phone-test changes a file the server is built from. Pushes that only
+# change the web client leave the server, and any live matches, alone.
+# Keep the paths below in step with the COPY lines in the Dockerfile.
+# Needs the repository secret FLY_API_TOKEN (a Fly deploy token for this app).
+name: Deploy duel server to Fly
+
+on:
+  push:
+    branches: [phone-test]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - fly.toml
+      - .github/workflows/fly-deploy.yml
+      - server/package.json
+      - server/package-lock.json
+      - server/server.js
+      - server/bettingMode.js
+      - server/asyncMatches.js
+      - server/monthlyBudget.js
+      - server/accounts.js
+      - server/ratings.js
+      - shared/gameLogic.js
+      - shared/statePatch.js
+      - src/battleEngine.js
+      - src/targeting.js
+      - src/spell.js
+      - src/spells.js
+      - src/effects.js
+      - src/heroes.js
+      - src/tower/augments.js
+      - src/ai/easyAIPlusAI.js
+      - src/ai/easyAI.js
+      - src/ai/mediumAI.js
+      - src/ai/effectValue.js
+      - src/ai/effectEvaluationOverrides.js
+      - src/ai/training/easyAIPlusTeacher.js
+  workflow_dispatch:
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - name: Check the server answers
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS https://brimstone-valley-duels.fly.dev/health; then exit 0; fi
+            sleep 10
+          done
+          exit 1
