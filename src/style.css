@@ -1098,10 +1098,10 @@ button:focus-visible {
   left: -3px;
   right: -3px;
   bottom: -3px;
-  border: 1px solid rgba(200, 164, 90, 0.85);
+  border: 1.5px solid #d4b062;
   border-radius: calc(var(--tile-border-radius, 6px) + 3px);
-  background: linear-gradient(180deg, rgba(200, 164, 90, 0.22), rgba(200, 164, 90, 0.08) var(--area-header-h), rgba(200, 164, 90, 0.06));
-  box-shadow: 0 0 12px rgba(200, 164, 90, 0.35), inset 0 0 10px rgba(200, 164, 90, 0.18);
+  background: linear-gradient(180deg, rgba(200, 164, 90, 0.38), rgba(200, 164, 90, 0.16) var(--area-header-h), rgba(200, 164, 90, 0.1));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 16px 2px rgba(212, 176, 98, 0.55), inset 0 0 14px rgba(212, 176, 98, 0.3);
   pointer-events: none;
   z-index: 3;
 }
@@ -1116,8 +1116,11 @@ button:focus-visible {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #f0d898;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  color: #fbe7b0;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(180deg, rgba(20, 14, 8, 0.75), rgba(20, 14, 8, 0.55));
+  border-bottom: 1px solid rgba(212, 176, 98, 0.6);
+  border-radius: calc(var(--tile-border-radius, 6px) + 2px) calc(var(--tile-border-radius, 6px) + 2px) 0 0;
 }
 .db-area-narrow .db-area-header {
   font-size: clamp(0.5rem, calc(var(--tile-size, 120px) * 0.105), 0.8rem);
