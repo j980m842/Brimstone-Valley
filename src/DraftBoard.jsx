@@ -411,7 +411,10 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
               {tile.hero.name}
             </div>
           </>
-        ) : null}
+        ) : (tapTarget ? (
+          // While placing a hero: say what each open slot is, for new players.
+          <div className="db-slot-label">{tile.type === 'reserve' ? 'Reserve' : 'In combat'}</div>
+        ) : null)}
       </div>
 
       {/* Effects column */}
