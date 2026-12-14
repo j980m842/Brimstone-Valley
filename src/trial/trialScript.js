@@ -22,10 +22,10 @@ export const TRIAL_NOTE = 'Your first battle starts here';
 
 // Draft: before the first pick.
 export const DRAFT_INTRO = [
-  { title: TRIAL_NAME, at: 'center', text: 'Draft a team of seven heroes, then send them to war. We’ll show you how it all works as you go.' },
+  { title: TRIAL_NAME, at: 'center', text: 'Draft seven heroes straight into battle formation: each hero you pick goes onto your board, in the spot where it will fight. We’ll show you how it all works as you go.' },
   { title: 'The draft', anchor: POOL, place: 'above', text: 'You and your opponent take turns picking from these 16 heroes until each of you has seven. No bans this time.' },
 ];
-export const DRAFT_PICK_PROMPT = { title: 'Your first pick', anchor: POOL, place: 'above', text: 'Pick a hero to send into battle: tap any hero below.' };
+export const DRAFT_PICK_PROMPT = { title: 'Your first pick', anchor: POOL, place: 'above', text: 'Pick your first hero: tap any hero below.' };
 
 // The hero card, one part at a time.
 export const CARD_STEPS = [
