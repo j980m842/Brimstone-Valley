@@ -411,10 +411,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
               {tile.hero.name}
             </div>
           </>
-        ) : (tapTarget ? (
-          // While placing a hero: say what each open slot is, for new players.
-          <div className="db-slot-label">{tile.type === 'reserve' ? 'Reserve' : 'In combat'}</div>
-        ) : null)}
+        ) : null}
       </div>
 
       {/* Effects column */}
@@ -803,7 +800,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const renderMainGrid = (mainTiles, playerLabel, playerId, isPickForPlayer, mainCount, opts = {}) => (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       {!opts.hideLabel && (
-        <div style={{ fontSize: 'var(--font-lg, 0.95rem)', fontWeight: 700, color: '#bdbdbd', marginBottom: 'var(--gap-small, 4px)' }}>{playerLabel}</div>
+        <div style={{ fontSize: 'var(--font-lg, 0.95rem)', fontWeight: 700, color: '#bdbdbd', marginBottom: 'calc(var(--gap-small, 4px) + clamp(16px, calc(var(--tile-size, 120px) * 0.24), 24px))' }}>{playerLabel}</div>
       )}
       <div className={`db-team-${(playerId === (localPlayerId || 'player1') ? 'mine' : 'theirs')}`} style={{
         display: 'grid',
@@ -812,8 +809,13 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         background: isPickForPlayer ? 'linear-gradient(rgba(76, 200, 80, 0.22), rgba(76, 200, 80, 0.22)), var(--board-bg)' : 'var(--board-bg)',
         padding: 'var(--padding-small, 4px)',
         borderRadius: 'var(--tile-border-radius, 6px)',
-        transition: 'background 0.3s ease'
+        transition: 'background 0.3s ease',
+        position: 'relative'
       }}>
+        {/* While placing a hero, frame this area and name it, for new players. */}
+        {selectedHero && isPickForPlayer && mainCount < 5 ? (
+          <div className="db-area-frame"><div className="db-area-header">Combat area</div></div>
+        ) : null}
         {(opts.order || (playerId === 'player3' ? [0,1,2,3,4,5,6,7,8] : mainTiles.map((_, i) => i))).map((i) => {
           const tile = mainTiles[i];
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
@@ -834,9 +836,13 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       background: isPickForPlayer ? 'linear-gradient(rgba(76, 200, 80, 0.22), rgba(76, 200, 80, 0.22)), var(--board-bg)' : 'var(--board-bg)',
       padding: 'var(--padding-small, 4px)',
       borderRadius: 'var(--tile-border-radius, 6px)',
-      transition: 'background 0.3s ease'
+      transition: 'background 0.3s ease',
+      position: 'relative'
     }}>
-      {!opts.hideLabel && <div style={{ fontSize: 'var(--font-md, 0.9rem)', fontWeight: 700, color: 'var(--team-label)' }}>Reserve</div>}
+      {selectedHero && isPickForPlayer && reserveCount < 2 ? (
+        <div className="db-area-frame db-area-narrow"><div className="db-area-header">Reserve area</div></div>
+      ) : null}
+      {!opts.hideLabel && <div style={{ fontSize: 'var(--font-md, 0.9rem)', fontWeight: 700, color: 'var(--team-label)', visibility: (selectedHero && isPickForPlayer && reserveCount < 2) ? 'hidden' : 'visible' }}>Reserve</div>}
       {reserveTiles.map((tile, index) => {
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
