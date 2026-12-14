@@ -14,7 +14,7 @@ Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task ye
 - [x] 1.2 Empty matchmaking: the online lobby shows how many players are online; with too few, it offers Challenge a Friend, Play vs Computer, or Search anyway; after 45 s of searching it suggests the same.
 - [~] 1.3 Asset rights: art made with AI (check the terms of the AI tools used). Quick web search found no "Brimstone Valley" trademark or game; a USPTO search is still worth doing.
 - [x] 1.4 Server data backups: Fly disk snapshots daily (kept 14 days) plus an encrypted off-site copy daily from a GitHub job (kept 30 days). Restore steps in `server/ADMIN.md`.
-  - [ ] 1.4b Save `~/BrimstoneValley-backup-key.pem` in a password manager (the only key that opens the off-site copies).
+  - [x] 1.4b Second copy of `~/BrimstoneValley-backup-key.pem` kept off this Mac (the only key that opens the off-site copies).
   - [x] 1.4c Backup job is on master and runs daily at 07:23 UTC. If backup.yml changes, copy it to master too.
 - [x] 1.5 Server abuse protection: rate limits on new guests/accounts, challenges, name changes and live connections; filter for offensive or staff-impersonating names; admin rename and block (see `server/ADMIN.md`).
   - [ ] 1.5b Set the `ADMIN_TOKEN` secret on Fly so the admin tools work.
