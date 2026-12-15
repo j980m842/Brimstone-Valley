@@ -540,7 +540,9 @@ function estimateSpellValue(spell, tileIndex, isP2, enemyBoard = [], enemyReserv
       const action = extra.action === undefined ? 'formula' : extra.action;
       if (action === 'damage' || (action === 'formula' && isEligible && formula.type !== 'heal' && formula.type !== 'healPower')) {
         let damage = action === 'damage'
-          ? Number(extra.value || 0)
+          ? (typeof extra.addValue === 'number'
+            ? extra.addValue + getSpecialFormulaValue(formula, casterTile, targetRef, resolvedTargetCount, casterSpellPower, runtimeCasterHero)
+            : Number(extra.value || 0))
           : getSpecialFormulaValue(formula, casterTile, targetRef, resolvedTargetCount, casterSpellPower, runtimeCasterHero);
         const conditionalBranch = useAdvancedSpellEvaluation
           ? getConditionalDamageBranch(post, casterTile, targetRef)

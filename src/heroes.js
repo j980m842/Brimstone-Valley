@@ -338,7 +338,7 @@ export const HEROES = [
       middle: { id: 'reap', cost: 2, casts: 2 },
       back: { id: 'cleave', cost: 2, casts: 2 },
     },
-    description: 'Reaper: Reaper\'s Harvest [2] hits the backmost enemy row with heroes for 5; Reap [2] applies Reap (executes enemies at 2 or less Health); Cleave [2] hits the frontmost enemy row with heroes for 5. Passive: Lifesteal heals 1 per enemy damaged by Reaper.'
+    description: 'Reaper: Scythe\'s Harvest [2] hits the backmost enemy row with heroes for 5; Reap [2] applies Reap (executes enemies at 2 or less Health); Cleave [2] hits the frontmost enemy row with heroes for 5. Passive: Lifesteal heals 1 per enemy damaged by Reaper.'
   },
 
   // New hero: Prince (from provided card)
@@ -679,7 +679,7 @@ export const HEROES = [
       middle: { id: 'pilfer', cost: 5, casts: 3 },
       back: { id: 'coup', cost: 7, casts: 2 },
     },
-    description: 'Thief: Stab [2] targets lowest Speed for 3 Attack Power; Pilfer [5] steals the top positive effect from the enemy with the most buffs and places it on the ally with the most Health (casts at -1 priority); Coup [7] targets least Armor for 7 Attack Power.'
+    description: 'Thief: Stab [2] targets lowest Speed for 3 Attack Power; Pilfer [5] steals the top positive effect from the enemy with the most buffs and places it on Thief (casts at -1 priority); Coup [7] targets least Armor for 7 Attack Power.'
   },
   {
     id: 'summonerID',

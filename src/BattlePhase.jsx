@@ -732,12 +732,14 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
-import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
+import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
-import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange } from './playbackSettings.js';
+import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail } from './playbackSettings.js';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
+import { registerBugContext } from './bugReport/bugReport.js';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
 import GuidePanel from './trial/GuidePanel.jsx';
+import { marksFor } from './trial/boardMarks.js';
 import { setExperience } from './experience.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
@@ -832,6 +834,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // matches against another person always play automatically. Duels replay
   // each round separately for each player, so they can step by hand.
   const [playMode, setPlayModeState] = useState(getPlayMode);
+  const logDetail = useLogDetail();
   const playModeRef = useRef(playMode);
   const playSpeedRef = useRef(getPlaySpeed());
   PLAY_SPEED_NOW = playSpeedRef.current;
@@ -1107,7 +1110,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // the players are moving (later: catching up on an async game).
   const currentRoundStepsRef = useRef([]);
   const currentRoundNumberRef = useRef(1);
-  const lastRoundRef = useRef(null); // { round, steps }
+  const lastRoundRef = useRef(null); // { round, steps, startState }
+  const currentRoundStartRef = useRef(null);
   const [replayRound, setReplayRound] = useState(null); // round number offered
   const [replaying, setReplaying] = useState(false);
   const [replayAt, setReplayAt] = useState(null); // step being replayed
@@ -1117,10 +1121,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (step.seq === 1) {
       currentRoundStepsRef.current = [];
       currentRoundNumberRef.current = combatRoundRef.current;
+      // The board before the round, for bug reports.
+      currentRoundStartRef.current = latestGameStateRef.current;
     }
     currentRoundStepsRef.current.push(step);
     if (step.type === 'roundComplete') {
-      lastRoundRef.current = { round: currentRoundNumberRef.current, steps: currentRoundStepsRef.current };
+      lastRoundRef.current = { round: currentRoundNumberRef.current, steps: currentRoundStepsRef.current, startState: currentRoundStartRef.current };
       currentRoundStepsRef.current = [];
       setReplayRound(step.winner ? null : currentRoundNumberRef.current);
     }
@@ -1130,6 +1136,22 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const stopReplay = useCallback(() => { replayingRef.current = false; }, []);
   // A live update (e.g. the opponent moved) ends the replay.
   useEffect(() => { replayingRef.current = false; }, [gameState]);
+
+  // "Report a bug" during a battle sends everything below (see bugReport.js).
+  const bugSnapshotRef = useRef(null);
+  bugSnapshotRef.current = () => ({
+    screen: 'battle',
+    localSide, matchPlayers, aiDifficulty, towerLevel, asyncDuel, trial, logKey,
+    phase, priorityPlayer, gameOver, replaying,
+    round: combatRoundRef.current,
+    boards: { p1: p1Board, p2: p2Board, p3: p3Board, p1Reserve: p1ReserveBoard, p2Reserve: p2ReserveBoard, p3Reserve: p3ReserveBoard },
+    gameState: latestGameStateRef.current,
+    lastRound: lastRoundRef.current,
+    currentRoundSteps: currentRoundStepsRef.current,
+    combatLog,
+    debugLog: Array.isArray(log) ? log.slice(-200) : [],
+  });
+  useEffect(() => registerBugContext('battle', () => bugSnapshotRef.current()), []);
 
   // Log shows whole lines only: the scroller's height is snapped to a
   // multiple of the line height. Tapping the log opens it full screen.
@@ -1175,6 +1197,38 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // source, so remember who really gave them.
   const givenByRef = useRef(new Map());
   const lastCastTargetsRef = useRef([]);
+  // "Player 1" / the player's name, for priority in the detailed log.
+  const playerLabelRef = useRef(null);
+  playerLabelRef.current = (pk) => {
+    const side = String(pk || '').replace('player', 'p');
+    return (matchPlayers && matchPlayers[side]) || (String(pk).startsWith('player') ? `Player ${String(pk).slice(6)}` : String(pk));
+  };
+  // The engine's reasons for a cast (order, targets), with heroes named.
+  const castDetail = (why) => {
+    if (!why) return null;
+    const label = (pk) => playerLabelRef.current(pk);
+    const o = why.order;
+    const order = o ? {
+      energy: o.energy,
+      waiting: o.waiting,
+      lowerTierWaiting: !!o.lowerTierWaiting,
+      usedPriority: !!o.usedPriority,
+      sameEnergy: (o.sameEnergy || []).map(tokenWho),
+      tiedWith: (o.tiedWith || []).map(tokenWho),
+      priorityBefore: label(o.priorityBefore),
+      priorityAfter: label(o.priorityAfter),
+    } : null;
+    const at = (board, index) => tokenWho({ board, index });
+    const aim = ((why.aim && why.aim.targets) || []).map(a => (a ? {
+      side: a.side, label: a.label, dir: a.dir, best: a.best, forcedBy: a.forcedBy || null,
+      values: (a.values || []).map(x => ({ who: at(a.board, x.index), v: x.v })),
+      tied: (a.tied || []).map(i => at(a.board, i)),
+      skipped: (a.skipped || []).map(x => ({ who: at(a.board, x.index), why: x.why })),
+      picked: (a.picked || []).map(t => at(t.board, t.index)),
+    } : null));
+    const redirects = ((why.aim && why.aim.redirects) || []).map(r => ({ from: at(r.from.board, r.from.index), to: at(r.to.board, r.to.index), by: r.by || null }));
+    return { order, aim, redirects };
+  };
   const appendCombatEntriesForAction = useCallback((action) => {
     if (!action || !(showCombatLog || usePortrait)) return;
     if (action.state) combatStepStateRef.current = action.state;
@@ -1183,7 +1237,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       if (action.seq === 1 && !(seen.size === 1 && seen.has(1))) {
         seen.clear();
         afterCastRef.current = false;
-        logCombat({ type: 'round', round: combatRoundRef.current });
+        const pk = action.state && action.state.priorityPlayer;
+        logCombat({ type: 'round', round: combatRoundRef.current, priority: pk ? playerLabelRef.current(pk) : null });
       } else if (seen.has(action.seq)) {
         return;
       }
@@ -1257,6 +1312,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         spell: spellDef?.name || action.spellId || 'a spell',
         aim: aimPhrase(spellDef?.spec?.targets?.[0]),
         note: moveKey ? MOVE_NOTES[moveKey] : null,
+        detail: castDetail(action.why),
         targets: results.filter(r => r && r.target).map(r => {
           const t = snapTile(r.target);
           const armor = t ? (t.currentArmor != null ? t.currentArmor : t.hero?.armor) : undefined;
@@ -1298,7 +1354,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         cause = { who: tokenWho(action.source), name: action.effectName };
       }
       const from = cause ? null : effectFrom(action.target, action.effectName, action.effectIndex);
-      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount, cause, from, reaction });
+      logCombat({ type: 'pulse', who: tokenWho(action.target), effect: action.effectName || 'Effect', action: action.action, amount: action.amount, cause, from, reaction, why: action.why });
     } else if (action.type === 'effectPulse' && action.target && action.action === 'energy' && castOpenRef.current && (!action.effectName || action.effectName === 'Spell')) {
       // Energy a spell gives or takes (Brimberry Leaves: +2).
       logCombat({ type: 'castEnergy', who: tokenWho(action.target), amount: action.amount });
@@ -3585,6 +3641,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     }
   };
   const renderLogLines = () => (
+    <LogDetailContext.Provider value={logDetail === 'robust'}>
     <LogTapContext.Provider value={replaying ? null : openCardFromLog}>
       {combatLog.length === 0 ? (
         <div className="cl-line cl-quiet">The battle log appears here. Tap or hold a hero to see its card.</div>
@@ -3599,7 +3656,16 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           ▶ Replay round {replayRound}?
         </button>
       )}
+      {canOfferReplay && logDetail !== 'robust' && (
+        <button
+          className="cl-line cl-replay"
+          onClick={(e) => { e.stopPropagation(); setLogFull(false); setLogDetail('robust'); runReplay(); }}
+        >
+          ▶ Replay round {replayRound} with Robust detail
+        </button>
+      )}
     </LogTapContext.Provider>
+    </LogDetailContext.Provider>
   );
 
   // Phone held upright: opponent's board on top, yours at the bottom, front
@@ -3807,6 +3873,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             place={st.place || 'auto'}
             ring={st.ring !== false}
             progress={{ index: trialIntroIdx, total: steps.length }}
+            scene={st.scene || null}
+            marks={st.marks ? marksFor(st.marks, { side: localSide === 'p2' ? 'p2' : 'p1', board: localSide === 'p2' ? p2Board : p1Board }) : null}
             onNext={() => { if (trialIntroIdx + 1 < steps.length) setTrialIntroIdx(trialIntroIdx + 1); else setTrialIntroDone(true); }}
           />
         );

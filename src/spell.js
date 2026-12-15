@@ -88,6 +88,28 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
     (casterRef && casterRef.tile && casterRef.tile.hero && casterRef.tile.hero._towerIgnoreArmor)
     || casterEffectsAndPassives.some(e => e && (e.casterSpellsIgnoreArmor === true || e.name === 'Field Upgrade' || e.name === 'Ghost'))
   );
+  // Where the caster's Spell Power comes from, for the detailed combat log.
+  // Each part: { l: label, v: amount }.
+  const spellPowerParts = (() => {
+    if (!casterSpellPower) return [];
+    const parts = [];
+    let counted = 0;
+    casterEffectsAndPassives.forEach(e => {
+      const v = Number((e && e.modifiers && e.modifiers.spellPower) || 0);
+      if (!v || (e && e._hidden)) return;
+      parts.push({ l: e.name || 'effect', v });
+      counted += v;
+    });
+    if (bonusSpellPower) { parts.push({ l: 'Tower bonus', v: bonusSpellPower }); counted += bonusSpellPower; }
+    if (casterSpellPower - counted) parts.push({ l: parts.length ? 'other Spell Power' : 'Spell Power', v: casterSpellPower - counted });
+    return parts;
+  })();
+  const ignoreArmorWhy = (() => {
+    if (!casterIgnoresArmor) return null;
+    if (casterRef && casterRef.tile && casterRef.tile.hero && casterRef.tile.hero._towerIgnoreArmor) return 'Tower upgrade';
+    const e = casterEffectsAndPassives.find(x => x && (x.casterSpellsIgnoreArmor === true || x.name === 'Field Upgrade' || x.name === 'Ghost'));
+    return (e && e.name) || 'caster';
+  })();
   const spellPowerVsMonster = casterEffectsAndPassives.reduce((sum, effect) => {
     return sum + Number((effect && effect.spellPowerVsMonster) || 0);
   }, 0);
@@ -112,7 +134,8 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
     const targetTile = getTargetTile(targetToken);
     const isMonsterTarget = !!(targetTile && targetTile.hero && targetTile.hero.monster === true);
     if (!isMonsterTarget) return frag;
-    return { ...frag, value: Number(frag.value || 0) + Number(spellPowerVsMonster) };
+    const slayer = casterEffectsAndPassives.find(e => e && e.spellPowerVsMonster);
+    return { ...frag, value: Number(frag.value || 0) + Number(spellPowerVsMonster), why: [...(frag.why || []), { l: `${(slayer && slayer.name) || 'bonus'} vs monster`, v: Number(spellPowerVsMonster) }] };
   };
 
   // Build canonical attack/heal payload fragments to be used per-target
@@ -121,6 +144,9 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
     if (useSpec.formula.type === 'attackPower') {
       let baseVal = useSpec.formula.value || 0;
       let val = (useSpec.formula && useSpec.formula.ignoreSpellPower) ? baseVal : (baseVal + casterSpellPower);
+      const why = [{ l: 'base', v: Number(baseVal) }];
+      if (useSpec.formula && useSpec.formula.ignoreSpellPower) { if (casterSpellPower) why.push({ l: 'Spell Power not counted', v: 0 }); }
+      else why.push(...spellPowerParts);
       // Special formula modifier: add half of caster's missing health rounded down
       if (useSpec.formula && useSpec.formula.addCasterMissingHealthHalf && casterRef && casterRef.tile) {
         try {
@@ -130,6 +156,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
           const missing = Math.max(0, maxHp - curHp);
           const add = Math.floor(missing / 2);
           val = Number(val) + Number(add);
+          if (add) why.push({ l: "half the caster's missing Health", v: add });
         } catch (err) { /* ignore and keep base val */ }
       }
       // Special formula modifier: add caster's current armor
@@ -139,11 +166,13 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
             ? Number(casterRef.tile.currentArmor)
             : (casterRef.tile.hero && typeof casterRef.tile.hero.armor === 'number' ? Number(casterRef.tile.hero.armor) : 0);
           val = Number(val) + Number(casterArmor);
+          if (casterArmor) why.push({ l: "caster's Armor", v: Number(casterArmor) });
         } catch (err) { /* ignore and keep base val */ }
       }
-      const frag = { action: 'damage', value: Number(val) + bonusDamage };
+      if (bonusDamage) why.push({ l: 'bonus damage', v: bonusDamage });
+      const frag = { action: 'damage', value: Number(val) + bonusDamage, why };
       frag.armorMultiplier = typeof useSpec.formula.armorMultiplier === 'number' ? useSpec.formula.armorMultiplier : 1;
-      if (useSpec.formula.ignoreArmor || casterIgnoresArmor) frag.ignoreArmor = true;
+      if (useSpec.formula.ignoreArmor || casterIgnoresArmor) { frag.ignoreArmor = true; frag.ignoreArmorWhy = useSpec.formula.ignoreArmor ? 'spell' : ignoreArmorWhy; }
       // Mark if we need to add target's missing health per-target (for Execute spell)
       if (useSpec.formula.addTargetMissingHealth) frag.addTargetMissingHealth = true;
       return frag;
@@ -151,7 +180,9 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
     if (useSpec.formula.type === 'damage') {
       // 'damage' type represents flat damage (like pulse effects) - ignores armor and spell power by default
       const baseVal = useSpec.formula.value || 0;
-      const frag = { action: 'damage', value: Number(baseVal) + bonusDamage, ignoreArmor: true };
+      const why = [{ l: 'flat', v: Number(baseVal) }];
+      if (bonusDamage) why.push({ l: 'bonus damage', v: bonusDamage });
+      const frag = { action: 'damage', value: Number(baseVal) + bonusDamage, ignoreArmor: true, ignoreArmorWhy: 'spell', why };
       return frag;
     }
     if (useSpec.formula.type === 'roll') {
@@ -159,10 +190,14 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
       const base = Number(useSpec.formula.base || 0);
       const roll = Math.floor(Math.random() * die) + 1;
       const val = (useSpec.formula && useSpec.formula.ignoreSpellPower) ? (base + roll) : (base + roll + casterSpellPower);
+      const why = [{ l: 'base', v: base }, { l: `d${die} roll`, v: roll }];
+      if (!(useSpec.formula && useSpec.formula.ignoreSpellPower)) why.push(...spellPowerParts);
+      if (bonusDamage) why.push({ l: 'bonus damage', v: bonusDamage });
       const frag = {
         action: 'damage',
         value: val + bonusDamage,
-        ...(casterIgnoresArmor ? { ignoreArmor: true } : {}),
+        why,
+        ...(casterIgnoresArmor ? { ignoreArmor: true, ignoreArmorWhy } : {}),
       };
       if (!(useSpec.formula.suppressRollInfo === true || useSpec.formula.showRollInfo === false)) {
         frag.rollInfo = { die, base, roll, total: val + bonusDamage };
@@ -173,12 +208,12 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
     if (useSpec.formula.type === 'healPower') {
       const baseHeal = useSpec.formula.value || 0;
       const val = baseHeal + casterSpellPower;
-      return { action: 'heal', value: val };
+      return { action: 'heal', value: val, why: [{ l: 'base', v: baseHeal }, ...spellPowerParts] };
     }
     // heal: flat healing that ignores spell power (used by effects, passives, dragonling self-heals)
     if (useSpec.formula.type === 'heal') {
       const baseHeal = useSpec.formula.value || 0;
-      return { action: 'heal', value: baseHeal };
+      return { action: 'heal', value: baseHeal, why: [{ l: 'flat', v: baseHeal }] };
     }
     return null;
   };
@@ -197,6 +232,8 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
   // Resolve all descriptors together (so 'adjacent' can find the anchor from previous descriptors),
   // but track which targets came from which descriptor for proper perTargetExtras mapping.
   payload.targets = [];
+  const aimWhy = [];
+  let aimRedirects = [];
   const descriptorIndexForTarget = []; // Track which descriptor index each target came from
   try {
     const descs = Array.isArray(payload.rawTargets) ? payload.rawTargets : (payload.rawTargets ? [payload.rawTargets] : []);
@@ -211,7 +248,13 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
         // into the targeting resolution context. We'll do this by resolving all descriptors
         // up to this point together, then taking only the new ones.
         const descsUpToNow = descs.slice(0, descIdx + 1);
-        const allTargetsUpToNow = resolveTargets(descsUpToNow, casterRef, boards, ownerRef, resolveOptions) || [];
+        const explain = [];
+        const allTargetsUpToNow = resolveTargets(descsUpToNow, casterRef, boards, ownerRef, { ...resolveOptions, explain }) || [];
+        // How this descriptor's target was chosen (the earlier ones were
+        // explained on their own turn), plus any redirects, for the log.
+        const own = explain.filter(e => e && !e.redirect);
+        if (own.length) aimWhy[descIdx] = own[own.length - 1];
+        aimRedirects = explain.filter(e => e && e.redirect).map(e => e.redirect);
         
         // New targets are those beyond what we had before
         const newTargets = allTargetsUpToNow.slice(accumulatedTargets.length);
@@ -337,7 +380,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
       // Set ignoreSpellPower: true to make a flat heal (e.g., Dragonling self-heals)
       const secAmt = Number(secondary.amount || 0);
       const addSpellPower = (secondary.ignoreSpellPower === true) ? 0 : casterSpellPower;
-      const frag = { action: 'heal', value: secAmt + addSpellPower };
+      const frag = { action: 'heal', value: secAmt + addSpellPower, why: [{ l: 'base', v: secAmt }, ...(addSpellPower ? spellPowerParts : [])] };
       payload.perTargetPayloads.push(frag);
     } else if (attackFrag) {
       const attackFragForTarget = rollPerTarget ? buildAttackFragment() : attackFrag;
@@ -356,9 +399,11 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
             const missingHp = Math.max(0, maxHp - curHp);
             const fragCopy = { ...attackFragForTarget };
             fragCopy.value = Number(fragCopy.value || 0) + missingHp;
+            fragCopy.why = [...(fragCopy.why || []), { l: "target's missing Health", v: missingHp }];
             delete fragCopy.addTargetMissingHealth; // Remove the marker
-            if (maxFormulaValue != null) {
-              fragCopy.value = Math.min(Number(fragCopy.value || 0), maxFormulaValue);
+            if (maxFormulaValue != null && fragCopy.value > maxFormulaValue) {
+              fragCopy.why.push({ l: `capped at ${maxFormulaValue}`, v: maxFormulaValue - fragCopy.value });
+              fragCopy.value = maxFormulaValue;
             }
             payload.perTargetPayloads.push(fragCopy);
           } else {
@@ -387,6 +432,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
           const targetArmor = (tile && typeof tile.currentArmor === 'number') ? Number(tile.currentArmor) : 0;
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + targetArmor;
+          if (targetArmor) fragCopy.why = [...(fragCopy.why || []), { l: "target's Armor", v: targetArmor }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -403,6 +449,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
           const added = Math.floor(Math.max(0, currentHealth) / divisor);
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + added;
+          if (added) fragCopy.why = [...(fragCopy.why || []), { l: `target's Health ÷ ${divisor}`, v: added }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -421,6 +468,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
               : 0;
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + Math.max(0, rowCastsRemaining);
+          if (rowCastsRemaining > 0) fragCopy.why = [...(fragCopy.why || []), { l: "target's casts left in its row", v: rowCastsRemaining }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -435,6 +483,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
             : (tile && tile.hero && typeof tile.hero.speed === 'number' ? Number(tile.hero.speed) : 0);
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + targetSpeed;
+          if (targetSpeed) fragCopy.why = [...(fragCopy.why || []), { l: "target's Speed", v: targetSpeed }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -452,6 +501,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
           const quotient = numerator / targetSpeed;
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = useSpec.formula.roundUp ? Math.ceil(quotient) : Math.floor(quotient);
+          fragCopy.why = [{ l: `${numerator} ÷ target's Speed ${targetSpeed}${targetSpeedRaw < 1 ? ' (minimum 1)' : ''}, rounded ${useSpec.formula.roundUp ? 'up' : 'down'}`, v: fragCopy.value }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -466,6 +516,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
           const count = (tile && tile.effects) ? tile.effects.filter(e => e && e.name === effectName).length : 0;
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + (count * mult);
+          if (count) fragCopy.why = [...(fragCopy.why || []), { l: `${count} × ${effectName}${mult !== 1 ? ` × ${mult}` : ''}`, v: count * mult }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -483,6 +534,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
             : (Array.isArray(tile && tile.hero && tile.hero.augments) ? tile.hero.augments.length : 0);
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + (Number(augmentCount || 0) * multiplier);
+          if (augmentCount) fragCopy.why = [...(fragCopy.why || []), { l: `${augmentCount} augments × ${multiplier}`, v: augmentCount * multiplier }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -495,6 +547,7 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
           const buffCount = (tile && tile.effects) ? (tile.effects.filter(e => e && e.kind === 'buff').length) : 0;
           const fragCopy = { ...attackFragForTarget };
           fragCopy.value = Number(fragCopy.value || 0) + (buffCount * Number(useSpec.formula.addTargetEffectsMultiplier || 0));
+          if (buffCount) fragCopy.why = [...(fragCopy.why || []), { l: `${buffCount} buffs × ${useSpec.formula.addTargetEffectsMultiplier}`, v: buffCount * Number(useSpec.formula.addTargetEffectsMultiplier || 0) }];
           payload.perTargetPayloads.push(fragCopy);
         } catch (e) {
           payload.perTargetPayloads.push({ ...attackFragForTarget });
@@ -530,7 +583,19 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
       const descIdx = descriptorIndexForTarget[i];
       const extra = perTargetExtras && typeof descIdx === 'number' && perTargetExtras[descIdx] ? perTargetExtras[descIdx] : null;
       if (extra && typeof extra === 'object') {
-        payload.perTargetPayloads[i] = { ...(payload.perTargetPayloads[i] || {}), ...extra };
+        const before = payload.perTargetPayloads[i] || {};
+        payload.perTargetPayloads[i] = { ...before, ...extra };
+        // addValue: this target's own base damage, added to what the formula
+        // gave (Spell Power and other bonuses still count).
+        if (typeof extra.addValue === 'number') {
+          const merged = payload.perTargetPayloads[i];
+          merged.value = Number(before.value || 0) + extra.addValue;
+          const rest = (before.why || []).filter(w => !(w.l === 'base' && !w.v));
+          merged.why = [{ l: 'base', v: extra.addValue }, ...rest];
+          delete merged.addValue;
+        }
+        // A fixed value for this target replaces the calculated one.
+        if (typeof extra.value === 'number' && extra.value !== before.value) payload.perTargetPayloads[i].why = [{ l: 'fixed for this target', v: extra.value }];
       }
     } catch (e) {}
   }
@@ -540,9 +605,18 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
       const frag = payload.perTargetPayloads[i];
       if (!frag || frag.action !== 'damage') continue;
       frag.value = Number(frag.value || 0) + (resolvedTargetCount * addResolvedTargetCountMultiplier);
+      frag.why = [...(frag.why || []), { l: `${resolvedTargetCount} targets × ${addResolvedTargetCountMultiplier}`, v: resolvedTargetCount * addResolvedTargetCountMultiplier }];
     }
   }
 
+  // Anything the breakdown missed shows as "other", so it always adds up.
+  (payload.perTargetPayloads || []).forEach(frag => {
+    if (!frag || !Array.isArray(frag.why) || typeof frag.value !== 'number') return;
+    const sum = frag.why.reduce((n, w) => n + Number(w.v || 0), 0);
+    if (sum !== frag.value) frag.why = [...frag.why, { l: 'other', v: frag.value - sum }];
+  });
+
+  payload.aimWhy = { targets: aimWhy, redirects: aimRedirects };
   payload._spec = useSpec;
   return payload;
 }

@@ -371,6 +371,19 @@ function getIncomingPostCalculationDamageBonus(tile) {
   return Math.max(0, bonus);
 }
 
+// Names behind getIncomingPostCalculationDamageBonus, for the detailed log.
+function incomingBonusParts(tile) {
+  if (!tile) return [];
+  const effects = Array.isArray(tile.effects) ? tile.effects : [];
+  const passives = Array.isArray(tile._passives) ? tile._passives : (tile.hero && Array.isArray(tile.hero.passives) ? tile.hero.passives : []);
+  const out = [];
+  [...effects, ...passives].forEach(e => {
+    const v = Number((e && (e.increaseIncomingDamageAfterCalculation ?? e.incomingDamageFlatAfterCalculation)) || 0);
+    if (v > 0) out.push({ l: `${e.name || 'effect'} on target`, v });
+  });
+  return out;
+}
+
 function getIncomingDamageMultiplier(tile) {
   if (!tile) return 1;
   const multiplier = Number((tile.hero && tile.hero._towerIncomingDamageMultiplier) || 1);
@@ -509,6 +522,13 @@ function getCastOrder(casts = [], p1Board = [], p2Board = [], p3Board = [], prio
 
   const tiers = Object.keys(byTier).map(Number).sort((a, b) => b - a);
   const ordered = [];
+  // Only the cast that goes next can use priority. Ties further down the
+  // list are sorted with a working copy, but they don't hand priority over:
+  // they will be decided when their turn comes.
+  const startPriority = priorityPlayer;
+  let nextPriority = priorityPlayer;
+  // Why the next cast goes first, for the detailed combat log.
+  let head = null;
 
   // Book-order positions based on the visual tile numbering used by the UI (tile numbers 1..9):
   // For Player 1, tile numbers 1..9 map to indices: [2,5,8,1,4,7,0,3,6]
@@ -567,8 +587,29 @@ function getCastOrder(casts = [], p1Board = [], p2Board = [], p3Board = [], prio
               if (cand) { chosen = cand; priorityPlayer = nextPriorityPlayer(player); break; }
             }
             pick = chosen || candidates[0];
-            addLog && addLog(`  > Priority used. New priority: ${priorityPlayer}`);
+            if (ordered.length === 0) {
+              nextPriority = priorityPlayer;
+              addLog && addLog(`  > Priority used. New priority: ${priorityPlayer}`);
+            }
           }
+        }
+        if (ordered.length === 0) {
+          const key = (c) => `${c.caster.boardName}:${c.caster.index}`;
+          const others = casts.filter(c => key(c) !== key(pick));
+          const sameEnergy = group.filter(g => key(g) !== key(pick));
+          const tied = sameEnergy.filter(g => getBookIndex(g.caster) === getBookIndex(pick.caster));
+          head = {
+            energy: en,
+            tier,
+            bookIndex: getBookIndex(pick.caster),
+            waiting: others.length,
+            sameEnergy: sameEnergy.map(g => ({ boardName: g.caster.boardName, index: g.caster.index })),
+            tiedWith: tied.map(g => ({ boardName: g.caster.boardName, index: g.caster.index })),
+            priorityBefore: startPriority,
+            priorityAfter: nextPriority,
+            usedPriority: tied.some(g => boardNameToPlayer(g.caster.boardName) !== boardNameToPlayer(pick.caster.boardName)),
+            lowerTierWaiting: others.some(c => getCastTier(c) < tier),
+          };
         }
         ordered.push(pick);
         const idx = group.indexOf(pick);
@@ -577,7 +618,7 @@ function getCastOrder(casts = [], p1Board = [], p2Board = [], p3Board = [], prio
     });
   });
 
-  return { ordered, priorityPlayer };
+  return { ordered, priorityPlayer: nextPriority, head };
 }
 
 export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p1Reserve = [], p2Reserve = [], p3Reserve = [], addLog, priorityPlayer = 'player1', roundNumber = 1, lastCastActionBySide = null, gameMode = null }, { castDelayMs = 700, onStep, postEffectDelayMs = 0, reactionDelayMs = 1000, postCastDelayMs = 500, quiet = false, speedMultiplier = 1, rowBasicAttackWhenSlotEmpty = true, realtimeDelays = true } = {}) {
@@ -2140,9 +2181,11 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       break;
     }
     // Order pending casts and pick the next one to resolve
+    const priorityBeforeCast = priorityPlayer;
     const go = getCastOrder(pendingCasts, cP1, cP2, cP3, priorityPlayer, addLog);
     const ordered = go.ordered;
     priorityPlayer = go.priorityPlayer;
+    const castOrderWhy = go.head ? { ...go.head, priorityBefore: priorityBeforeCast, priorityAfter: priorityPlayer } : null;
     if (!ordered || ordered.length === 0) break;
     const cast = ordered[0];
     // recentDamageEvents collects deferred damage applied during this cast
@@ -3037,7 +3080,9 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             const maxHp = Number((t && t.hero && typeof t.hero.health === 'number') ? t.hero.health : (t && typeof t.currentHealth === 'number' ? t.currentHealth : 0));
             const curHp = Number((t && typeof t.currentHealth === 'number') ? t.currentHealth : maxHp);
             if (maxHp > 0 && curHp / maxHp <= 0.7) {
-              per.value = Math.round(Number(per.value || 0) * (1 + executionerPercent));
+              const before = Number(per.value || 0);
+              per.value = Math.round(before * (1 + executionerPercent));
+              per.why = [...(per.why || [{ l: 'damage', v: before }]), { l: `Executioner +${Math.round(executionerPercent * 100)}%`, v: per.value - before }];
             }
           }
         } catch (e) {}
@@ -3047,6 +3092,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             ? src.tile.hero._towerFirstStrikePercent
             : ((src && src.tile && src.tile.hero && src.tile.hero._towerFirstStrike) ? 0.5 : 0));
           per.value = Math.max(0, Math.round(base * (1 + firstStrikePercent)));
+          if (per.value !== base) per.why = [...(per.why || [{ l: 'damage', v: base }]), { l: `First Strike +${Math.round(firstStrikePercent * 100)}%`, v: per.value - base }];
         }
         // honor optional post-condition: onlyApplyToWithEffect or onlyApplyIfHasDebuff
         const onlyIf = per.post && per.post.onlyApplyToWithEffect;
@@ -3058,8 +3104,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           } else {
             applied = applyPayloadToTarget({ ...per, source: per.source || runtimePayload.source }, tref, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
             try {
-              if (applied && applied.type === 'damage') pendingCastChanges.push({ boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: -Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), source: (per && per.source) || (runtimePayload && runtimePayload.source), spellId: (runtimePayload && runtimePayload.spellId) || (cast && cast.payload && cast.payload.spellId) || null, phase: phaseTag, voidShieldApplied: !!(applied && applied.voidShieldApplied) });
-              if (applied && applied.type === 'heal') pendingCastChanges.push({ boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), phase: phaseTag });
+              if (applied && applied.type === 'damage') pendingCastChanges.push({ why: applied.why, boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: -Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), source: (per && per.source) || (runtimePayload && runtimePayload.source), spellId: (runtimePayload && runtimePayload.spellId) || (cast && cast.payload && cast.payload.spellId) || null, phase: phaseTag, voidShieldApplied: !!(applied && applied.voidShieldApplied) });
+              if (applied && applied.type === 'heal') pendingCastChanges.push({ why: applied.why, boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), phase: phaseTag });
             } catch (e) {}
           }
         } else if (onlyIfHasDebuff) {
@@ -3069,15 +3115,15 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           } else {
             applied = applyPayloadToTarget({ ...per, source: per.source || runtimePayload.source }, tref, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
             try {
-              if (applied && applied.type === 'damage') pendingCastChanges.push({ boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: -Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), source: (per && per.source) || (runtimePayload && runtimePayload.source), spellId: (runtimePayload && runtimePayload.spellId) || (cast && cast.payload && cast.payload.spellId) || null, phase: phaseTag, voidShieldApplied: !!(applied && applied.voidShieldApplied) });
-              if (applied && applied.type === 'heal') pendingCastChanges.push({ boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), phase: phaseTag });
+              if (applied && applied.type === 'damage') pendingCastChanges.push({ why: applied.why, boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: -Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), source: (per && per.source) || (runtimePayload && runtimePayload.source), spellId: (runtimePayload && runtimePayload.spellId) || (cast && cast.payload && cast.payload.spellId) || null, phase: phaseTag, voidShieldApplied: !!(applied && applied.voidShieldApplied) });
+              if (applied && applied.type === 'heal') pendingCastChanges.push({ why: applied.why, boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), phase: phaseTag });
             } catch (e) {}
           }
           } else {
             applied = applyPayloadToTarget({ ...per, source: per.source || runtimePayload.source }, tref, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
             try {
               if (applied && applied.type === 'damage') {
-                pendingCastChanges.push({ boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: -Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), source: (per && per.source) || (runtimePayload && runtimePayload.source), spellId: (runtimePayload && runtimePayload.spellId) || (cast && cast.payload && cast.payload.spellId) || null, phase: phaseTag, voidShieldApplied: !!(applied && applied.voidShieldApplied) });
+                pendingCastChanges.push({ why: applied.why, boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: -Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), source: (per && per.source) || (runtimePayload && runtimePayload.source), spellId: (runtimePayload && runtimePayload.spellId) || (cast && cast.payload && cast.payload.spellId) || null, phase: phaseTag, voidShieldApplied: !!(applied && applied.voidShieldApplied) });
                 // Soul Link: if damage was redirected, queue the redirect damage
                 if (applied.soulLinkRedirect) {
                   const redirect = applied.soulLinkRedirect;
@@ -3124,7 +3170,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   }
                 } catch (e) {}
               }
-              if (applied && applied.type === 'heal') pendingCastChanges.push({ boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), phase: phaseTag });
+              if (applied && applied.type === 'heal') pendingCastChanges.push({ why: applied.why, boardName: tref && tref.boardName, index: tref && tref.index, deltaHealth: Number(applied.amount || 0), amount: Number(applied.amount || 0), deltaEnergy: Number(applied.deltaEnergy || 0), phase: phaseTag });
             } catch (e) {}
           }
       }
@@ -3827,8 +3873,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   const sper = (secRuntime && Array.isArray(secRuntime.perTargetPayloads) && secRuntime.perTargetPayloads[si]) ? { ...secRuntime, ...secRuntime.perTargetPayloads[si] } : secRuntime;
                   if (sper && sper.action) {
                     const applied2 = applyPayloadToTarget({ ...sper, source: sper.source || secRuntime.source }, stRef, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
-                    if (applied2 && applied2.type === 'damage') pendingCastChanges.push({ boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: -Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), source: sper && sper.source || secRuntime.source, phase: 'secondary', voidShieldApplied: !!(applied2 && applied2.voidShieldApplied) });
-                    if (applied2 && applied2.type === 'heal') pendingCastChanges.push({ boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), phase: 'secondary' });
+                    if (applied2 && applied2.type === 'damage') pendingCastChanges.push({ why: applied2.why, boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: -Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), source: sper && sper.source || secRuntime.source, phase: 'secondary', voidShieldApplied: !!(applied2 && applied2.voidShieldApplied) });
+                    if (applied2 && applied2.type === 'heal') pendingCastChanges.push({ why: applied2.why, boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), phase: 'secondary' });
                     actionResults.push({ target: stRef, applied: applied2, effectsApplied: [], phase: 'secondary' });
                   }
                 }
@@ -5183,8 +5229,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const sper = (secRuntime && Array.isArray(secRuntime.perTargetPayloads) && secRuntime.perTargetPayloads[si]) ? { ...secRuntime, ...secRuntime.perTargetPayloads[si] } : secRuntime;
           if (sper && sper.action) {
             const applied2 = applyPayloadToTarget({ ...sper, source: sper.source || secRuntime.source }, stRef, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
-            if (applied2 && applied2.type === 'damage') pendingCastChanges.push({ boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: -Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), source: sper && sper.source || secRuntime.source, phase: 'secondary', voidShieldApplied: !!(applied2 && applied2.voidShieldApplied) });
-            if (applied2 && applied2.type === 'heal') pendingCastChanges.push({ boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), phase: 'secondary' });
+            if (applied2 && applied2.type === 'damage') pendingCastChanges.push({ why: applied2.why, boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: -Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), source: sper && sper.source || secRuntime.source, phase: 'secondary', voidShieldApplied: !!(applied2 && applied2.voidShieldApplied) });
+            if (applied2 && applied2.type === 'heal') pendingCastChanges.push({ why: applied2.why, boardName: stRef && stRef.boardName, index: stRef && stRef.index, deltaHealth: Number(applied2.amount || 0), amount: Number(applied2.amount || 0), deltaEnergy: Number(applied2.deltaEnergy || 0), phase: 'secondary' });
             actionResults.push({ target: stRef, applied: applied2, effectsApplied: [], phase: 'secondary' });
           }
         }
@@ -5542,6 +5588,13 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     if (runtimePayload && runtimePayload._copiedSpellId) {
       lastAction.copiedSpellId = runtimePayload._copiedSpellId;
     }
+    // Why this cast went now and picked these targets (detailed combat log).
+    try {
+      const why = {};
+      if (castOrderWhy) why.order = castOrderWhy;
+      if (runtimePayload && runtimePayload.aimWhy) why.aim = runtimePayload.aimWhy;
+      if (why.order || why.aim) lastAction.why = why;
+    } catch (e) {}
     // Include dice roll info if any result has rollInfo (for spells like Wild Punch)
     try {
       const rollResult = actionResults.find(r => r && r.applied && r.applied.rollInfo);
@@ -5726,6 +5779,11 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             skipIncomingBonus: isBasicAttack
           });
           if (vsResult.reducedBy > 0 || vsResult.increasedBy > 0) {
+            const why = Array.isArray(ch.why) ? ch.why.slice() : [{ l: 'damage', v: dmg }];
+            if (vsResult.percentReducedBy) why.push({ l: 'damage taken changed (Tower)', v: -vsResult.percentReducedBy });
+            if (vsResult.voidShieldReducedBy) why.push({ l: 'Void Shield', v: -vsResult.voidShieldReducedBy });
+            if (vsResult.increasedBy) why.push(...incomingBonusParts(tile));
+            ch.why = why;
             ch.deltaHealth = -vsResult.damage;
             ch.amount = vsResult.damage;
             ch.voidShieldApplied = true;
@@ -5754,6 +5812,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             }
             if (action && typeof onStep === 'function') {
               const lastAction = { type: 'effectPulse', target: { boardName: aBoardName, index: idx }, effectName: 'Spell', action, amount, phase: ch && ch.phase ? ch.phase : 'primary' };
+              if (Array.isArray(ch.why) && (action === 'damage' || action === 'heal')) lastAction.why = ch.why;
               onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction });
             }
             // If there's ALSO a deltaEnergy (e.g., from Frenzy passive triggering on damage), emit a separate energyIncrement step

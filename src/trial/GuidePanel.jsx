@@ -10,6 +10,8 @@
 //            says what to do and the game stays usable underneath.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import TrialScene from './TrialScene.jsx';
+import { isPhonePortraitViewport } from '../phoneLayout.js';
 
 const GAP = 12;     // between the thing and the bubble's pointer tip
 const MARGIN = 8;   // from the screen edges
@@ -27,12 +29,40 @@ function findAnchor(anchor) {
   return null;
 }
 
-export default function GuidePanel({ title, text, onNext = null, at = 'bottom', progress = null, anchor = null, place = 'auto', ring = true }) {
+// marks: labels drawn on the real board, [{ token: 'p1:4', text, tint }]
+//   (token matches a tile's data-board-token or data-guide-slot).
+// scene: a little looping battle drawn inside the bubble (TrialScene).
+export default function GuidePanel({ title, text, onNext = null, at = 'bottom', progress = null, anchor = null, place = 'auto', ring = true, marks = null, scene = null }) {
   const onNextRef = useRef(onNext);
   onNextRef.current = onNext;
   const swipeable = !!onNext;
   const bubbleRef = useRef(null);
   const [pos, setPos] = useState(null); // { left, top, side, arrowX, ring }
+  const [markRects, setMarkRects] = useState([]);
+  const marksKey = marks ? JSON.stringify(marks) : '';
+  const [vertical, setVertical] = useState(() => isPhonePortraitViewport());
+
+  // Board labels follow their tiles too.
+  useLayoutEffect(() => {
+    if (!marks || !marks.length) { setMarkRects([]); return undefined; }
+    let frame = 0;
+    const measure = () => {
+      const out = [];
+      marks.forEach((m, n) => {
+        const el = document.querySelector(`[data-board-token="${m.token}"]`) || document.querySelector(`[data-guide-slot="${m.token}"]`);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (!r.width) return;
+        out.push({ key: `${m.token}-${n}`, left: r.left, top: r.top, width: r.width, height: r.height, text: m.text, tint: m.tint, size: m.size });
+      });
+      setMarkRects(prev => (JSON.stringify(prev) === JSON.stringify(out) ? prev : out));
+      setVertical(isPhonePortraitViewport());
+    };
+    measure();
+    const tick = () => { measure(); frame = window.setTimeout(tick, 300); };
+    frame = window.setTimeout(tick, 60);
+    return () => window.clearTimeout(frame);
+  }, [marksKey]);
 
   // Follow the anchor as the layout moves (cards animating in, resizes, scrolls).
   useLayoutEffect(() => {
@@ -73,7 +103,7 @@ export default function GuidePanel({ title, text, onNext = null, at = 'bottom', 
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [anchor, place, title, text]);
+  }, [anchor, place, title, text, scene ? JSON.stringify(scene) : '']);
 
   useEffect(() => {
     if (!swipeable) return undefined;
@@ -117,10 +147,16 @@ export default function GuidePanel({ title, text, onNext = null, at = 'bottom', 
     <>
       {swipeable ? <div className="tg-blocker" /> : null}
       {anchored && ring ? <div className="tg-ring" style={pos.ring} /> : null}
+      {markRects.map(m => (
+        <div key={m.key} className={`tg-mark${m.tint ? ` tg-mark-${m.tint}` : ''}`} style={{ left: m.left, top: m.top, width: m.width, height: m.height }}>
+          {m.text ? <span className={`tg-mark-text${m.size ? ` tg-mark-${m.size}` : ''}`}>{m.text}</span> : null}
+        </div>
+      ))}
       <div ref={bubbleRef} className={`${cls}${swipeable ? '' : ' tg-waiting'}`} style={style} role="status" aria-live="polite">
         {anchored ? <span className="tg-arrow" style={{ left: pos.arrowX }} /> : null}
         {title ? <div className="tg-title">{title}</div> : null}
         <div className="tg-text">{text}</div>
+        {scene ? <TrialScene scene={scene} vertical={vertical} /> : null}
         {swipeable ? (
           <div className="tg-foot">
             {progress && progress.total > 1 ? (

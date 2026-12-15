@@ -10,7 +10,9 @@ import { getEffectByName } from './effects.js';
 import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
+import { registerBugContext } from './bugReport/bugReport.js';
 import GuidePanel from './trial/GuidePanel.jsx';
+import { marksFor } from './trial/boardMarks.js';
 import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 
 /* --- SVG Icons --- */
@@ -286,7 +288,7 @@ function EffectsColumn({ tileId }) {
 }
 
 /* --- Droppable Tile --- */
-function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true, onShowCard = null }) {
+function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true, onShowCard = null, guideSlot = null }) {
   const longPress = useLongPress(() => { if (onShowCard && tile.hero) onShowCard(tile.hero); });
   const [{ isOver, canDrop }, drop] = useDrop({
     accept: 'HERO',
@@ -353,6 +355,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
       <div
         ref={drop}
         className={`db-tile ${occupied ? 'db-tile-occupied' : 'db-tile-empty'} ${stateClass} ${disabledClass} ${tapTarget ? 'db-tile-tap-target' : ''}`}
+        data-guide-slot={guideSlot || undefined}
         title={occupied ? tile.hero.name : undefined}
         style={{ ...baseStyle, ...highlightStyle, cursor: (occupied || tapTarget) ? 'pointer' : 'default' }}
         onMouseEnter={() => occupied && onHover && onHover(tile)}
@@ -547,6 +550,10 @@ function sampleHeroes(source, n) {
 
 /* --- Main component --- */
 export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match' }) {
+  // "Report a bug" during the draft sends the draft as it stands.
+  const bugDraftRef = React.useRef(null);
+  bugDraftRef.current = { screen: 'draft', aiDifficulty, localSide, matchPlayers, gameState };
+  React.useEffect(() => registerBugContext('draft', () => bugDraftRef.current), []);
   const [menuOpen, setMenuOpen] = useState(false);
   // Use gameState from server, with defaults if not set
   const gameMode = gameState?.gameMode || 'classic';
@@ -656,7 +663,9 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     const heroName = trialHero && trialHero.name;
     const panelFor = (list, nextStage, at) => {
       const st = list[trialIdx] || list[0];
-      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} />;
+      const scene = typeof st.scene === 'function' ? st.scene(trialHero) : (st.scene || null);
+      const marks = st.marks ? marksFor(st.marks, { side: localPlayerId || 'player1' }) : null;
+      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} scene={scene} marks={marks} />;
     };
     if (trialStage === 'intro') trialPanel = panelFor(DRAFT_INTRO, 'pick', 'bottom');
     else if (trialStage === 'pick') {
@@ -882,7 +891,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
           const highlightFor = isPickForPlayer ? playerId : null;
           const tapTarget = !!selectedHero && !disabled;
-          return <Tile key={tile.id} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
+          return <Tile key={tile.id} tile={tile} guideSlot={playerId === 'player1' ? `p1:${i}` : (playerId === 'player2' ? `p2:${i}` : null)} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
         })}
       </div>
     </div>

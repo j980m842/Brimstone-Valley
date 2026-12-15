@@ -4,7 +4,8 @@ import sfxManager from './SfxManager';
 import { getExperience, setExperience } from './experience.js';
 import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
-import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED } from './playbackSettings.js';
+import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail } from './playbackSettings.js';
+import BugReportModal from './bugReport/BugReportModal.jsx';
 
 // UI Scale options
 const UI_SCALE_OPTIONS = [
@@ -80,6 +81,8 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   const [playMode, setPlayModeState] = useState(getPlayMode());
   const [playSpeed, setPlaySpeedState] = useState(getPlaySpeed());
   const [experience, setExperienceState] = useState(getExperience());
+  const [logDetail, setLogDetailState] = useState(getLogDetail());
+  const [showBugReport, setShowBugReport] = useState(false);
   const chooseExperience = (v) => { setExperienceState(v); setExperience(v); };
 
   // Update music manager when settings change
@@ -416,6 +419,29 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
           <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>
             Show or hide the status-impact combat log under the hero readout.
           </div>
+          <div style={{ ...toggleContainerStyle, marginTop: '12px' }}>
+            {[{ value: 'simple', label: 'Simple' }, { value: 'robust', label: 'Robust' }].map((o) => (
+              <button key={o.value} style={toggleButtonStyle(logDetail === o.value)} onClick={() => { setLogDetailState(o.value); setLogDetail(o.value); }}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>
+            {logDetail === 'simple'
+              ? 'One short line for each thing that happens.'
+              : 'Also shows why: the damage math, how each target and tie was decided, and when priority changes. Switch here and replay a round to see it again in detail.'}
+          </div>
+        </div>
+
+        {/* Report a bug */}
+        <div style={sectionStyle}>
+          <label style={labelStyle}>🐞 Report a Bug</label>
+          <button style={toggleButtonStyle(false)} onClick={() => setShowBugReport(true)}>
+            {inGame ? 'Report a bug in this game' : 'Report a bug'}
+          </button>
+          <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>
+            {inGame ? 'Sends what you write plus everything about this game, so we can see exactly what happened.' : 'Tell us what went wrong.'}
+          </div>
         </div>
 
         {inGame && onForfeit ? (
@@ -457,6 +483,8 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
         ) : null}
       </div>
 
+
+      {showBugReport ? <BugReportModal onClose={() => setShowBugReport(false)} /> : null}
 
       {/* Custom styles for range input thumb */}
       <style>{`

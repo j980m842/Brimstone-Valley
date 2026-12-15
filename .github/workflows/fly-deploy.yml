@@ -17,6 +17,7 @@ on:
       - server/package-lock.json
       - server/server.js
       - server/moderation.js
+      - server/bugReports.js
       - server/bettingMode.js
       - server/asyncMatches.js
       - server/monthlyBudget.js

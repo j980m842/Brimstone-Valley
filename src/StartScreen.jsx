@@ -5,6 +5,7 @@ import musicManager from './MusicManager';
 import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
 import { useExperience } from './experience.js';
 import HeroCompendium from './HeroCompendium.jsx';
+import BugReportModal from './bugReport/BugReportModal.jsx';
 
 export default function StartScreen({ onSelectMode, onMatchFound, onAccount, socket, onlineUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
@@ -13,6 +14,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
   const isNewPlayer = useExperience() === 'new';
   const [showCompendium, setShowCompendium] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+  const [showBugReport, setShowBugReport] = useState(false);
 
   return (
     <div
@@ -90,6 +92,10 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
             }}
           >
             Options
+          </button>
+
+          <button className="bv-menu-btn bv-menu-btn--iron" onClick={() => setShowBugReport(true)}>
+            Report a Bug
           </button>
         </>
       )}
@@ -182,6 +188,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
       {/* Options Modal */}
       {showOptions && <OptionsModal onClose={() => setShowOptions(false)} />}
       {showCompendium && <HeroCompendium onBack={() => setShowCompendium(false)} />}
+      {showBugReport && <BugReportModal onClose={() => setShowBugReport(false)} />}
     </div>
   );
 }

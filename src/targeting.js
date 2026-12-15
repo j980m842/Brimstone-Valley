@@ -392,8 +392,62 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
     else if (boardName === 'p3Board' || boardName === 'p3') out.push({ board: 'p3', index: idx });
   }; 
 
+  // options.explain: an array that gets one entry per descriptor saying how
+  // its target was chosen (for the detailed combat log).
+  const explainOut = (options && Array.isArray(options.explain)) ? options.explain : null;
+  const tokenSide = (b) => (String(b).startsWith('p1') ? 'p1' : (String(b).startsWith('p2') ? 'p2' : 'p3'));
+  const explainDescriptor = (desc, picked) => {
+    const side = desc.side || 'enemy';
+    const targetSide = resolveSide(side) || casterSide;
+    const entry = { type: desc.type || 'projectile', side, board: targetSide, picked: picked.map(t => ({ board: tokenSide(t.board), index: t.index })) };
+    const boardArr = getBoardArr(targetSide) || [];
+    const taunts = (tauntCanRedirectSingleEnemySpell && side === 'enemy' && desc.type !== 'self') ? getTauntTargets(boardArr, targetSide) : [];
+    if (taunts.length) { entry.forcedBy = 'Taunt'; return entry; }
+    if (side === 'enemy' && multiTargetRedirect && multiTargetRedirect._used && picked.some(t => t._redirectedMultiTarget)) { entry.forcedBy = 'redirect'; return entry; }
+    let type = entry.type;
+    if (!bypassTriggers && casterForcesLowestArmor && !isPotentiallyMultiTarget && type !== 'self') { type = 'leastArmor'; entry.forcedBy = 'Subjugation'; }
+    const visible = (t) => getVisibleEffects(t);
+    const armorOf = (t) => (t.currentArmor != null ? t.currentArmor : (t.hero && t.hero.armor) || 0);
+    const METRICS = {
+      highestHealth: ['Health', 'max', t => (t.currentHealth != null ? t.currentHealth : (t.hero && t.hero.health) || 0)],
+      lowestHealth: ['Health', 'min', t => (t.currentHealth != null ? t.currentHealth : (t.hero && t.hero.health) || 0)],
+      leastHealth: ['Health', 'min', t => (t.currentHealth != null ? t.currentHealth : (t.hero && t.hero.health) || 0)],
+      mostMissingHealth: ['missing Health', 'max', t => Math.max(0, Number((t.hero && t.hero.health) || 0) - Number(t.currentHealth != null ? t.currentHealth : (t.hero && t.hero.health) || 0))],
+      highestArmor: ['Armor', 'max', armorOf], mostArmor: ['Armor', 'max', armorOf], leastArmor: ['Armor', 'min', armorOf],
+      highestSpeed: ['Speed', 'max', t => (t.currentSpeed != null ? t.currentSpeed : (t.hero && t.hero.speed) || 0)],
+      lowestSpeed: ['Speed', 'min', t => (t.currentSpeed != null ? t.currentSpeed : (t.hero && t.hero.speed) || 0)],
+      highestEnergy: ['Energy', 'max', t => (t.currentEnergy != null ? t.currentEnergy : (t.hero && t.hero.energy) || 0)],
+      lowestEnergy: ['Energy', 'min', t => (t.currentEnergy != null ? t.currentEnergy : (t.hero && t.hero.energy) || 0)],
+      mostDebuffs: ['debuffs', 'max', t => visible(t).filter(e => e && e.kind === 'debuff').length],
+      mostBuffs: ['buffs', 'max', t => visible(t).filter(e => e && e.kind === 'buff').length],
+      leastEffects: ['effects', 'min', t => visible(t).length],
+      mostEffectName: [desc.effectName || desc.effect || 'stacks', 'max', t => visible(t).filter(e => e && e.name === (desc.effectName || desc.effect)).length],
+      mostBurns: ['Burns', 'max', t => visible(t).filter(e => e && e.name === 'Burn').length],
+      mostPoisonEffects: ['Poisons', 'max', t => visible(t).filter(e => e && e.name === 'Poison').length],
+    };
+    const m = METRICS[type];
+    if (!m) return entry;
+    const [label, dir, valueOf] = m;
+    const order = getBookOrder(targetSide);
+    const values = [];
+    const skipped = [];
+    order.forEach(i => {
+      const t = boardArr[i];
+      if (!isOccupiedAndAlive(t)) return;
+      if (desc.excludeSelf && targetSide === casterSide && i === casterRef.index) { skipped.push({ index: i, why: 'the caster' }); return; }
+      if (!isPotentiallyMultiTarget && !bypassTriggers && isProtectedFromSingleTarget(t)) { skipped.push({ index: i, why: 'cannot be targeted' }); return; }
+      values.push({ index: i, v: Number(valueOf(t)) || 0 });
+    });
+    if (!values.length) return entry;
+    const best = dir === 'max' ? Math.max(...values.map(x => x.v)) : Math.min(...values.map(x => x.v));
+    Object.assign(entry, { label, dir, best, values, skipped, tied: values.filter(x => x.v === best).map(x => x.index) });
+    return entry;
+  };
+
   for (const desc of targetDescriptors) {
     if (!desc) continue;
+    const explainBefore = out.length;
+    try {
     let type = desc.type || 'projectile';
     const side = desc.side || 'enemy';
 
@@ -1644,6 +1698,9 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
       out.push({ board: desc.board, index: desc.index });
       continue;
     }
+    } finally {
+      if (explainOut) { try { explainOut.push(explainDescriptor(desc, out.slice(explainBefore))); } catch (e) { /* explanation only */ } }
+    }
   }
 
   try {
@@ -1659,6 +1716,7 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
           if (!isOccupiedAndAlive(slot)) continue;
           const redirect = getSingleTargetRedirectTarget(slot, enemyBoardArr, enemySide);
           if (redirect && typeof redirect.index === 'number') {
+            if (explainOut) explainOut.push({ redirect: { from: { board: token.board, index: token.index }, to: { board: tokenSide(redirect.board), index: redirect.index }, by: redirect.effectName || redirect.name || null } });
             out[i] = { board: redirect.board, index: redirect.index };
           }
         }

@@ -188,7 +188,7 @@ export const SPELLS = {
   armorMelt: {
     id: 'armorMelt',
     name: 'Armor Melt',
-    description: 'Targets the enemy row with the highest sum of Armor applying an effect: Armor Melt which reduces Armor by 1 and deals 1 damage at the beginning of each turn.',
+    description: 'Targets the enemy row with the highest sum of Armor applying an effect: Armor Melt which reduces Armor by 1 and deals 1 damage at the beginning of each round.',
     spec: {
       targets: [{ type: 'rowWithHighestSumArmor', side: 'enemy' }],
       effects: [EFFECTS.ArmorMelt],
@@ -487,7 +487,7 @@ export const SPELLS = {
 
   heatingUp: {
     id: 'heatingUp', name: 'Heating Up',
-    description: "Targets the nearest ally and applies an effect: Heating Up which causes the effected Hero's spells to apply Burn to all targeted enemies.",
+    description: "Targets the nearest ally (not the caster) and applies an effect: Heating Up which causes the effected Hero's spells to apply Burn to all targeted enemies.",
     spec: { targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }], effects: [EFFECTS.HeatingUp], animationMs: 1200 },
     animation: 'Elixir_2x2_4frames',
     animationPlacement: 'inplace',
@@ -754,7 +754,7 @@ export const SPELLS = {
 
   battle: {
     id: 'battle', name: 'Battle',
-    description: 'A projectile dealing 3 attack power (ignores armor) to the primary target and 5 attack power to a secondary target with the highest health.',
+    description: 'A projectile dealing 3 Attack Power (ignores Armor) to the first enemy hit, then 5 Attack Power to the enemy with the highest Health (this can be the same enemy).',
     // Two targets: 0 => projectile (primary animation), 1 => highestHealth (secondary animation)
     spec: {
       targets: [
@@ -763,10 +763,10 @@ export const SPELLS = {
       ],
       // Default formula will be overridden per-target via perTargetExtras below
       formula: { type: 'attackPower', value: 0 },
-      // Provide per-target payload overrides: part 1 = 3 damage ignoring armor, part 2 = 5 damage
+      // Per-target base damage (Spell Power is added to each): part 1 = 3 ignoring armor, part 2 = 5
       perTargetExtras: [
-        { action: 'damage', value: 3, ignoreArmor: true },
-        { action: 'damage', value: 5 }
+        { action: 'damage', addValue: 3, ignoreArmor: true },
+        { action: 'damage', addValue: 5 }
       ],
       animationMs: 1200
     },
@@ -801,7 +801,7 @@ export const SPELLS = {
 
   lightningBolt: {
     id: 'lightningBolt', name: 'Lightning Bolt',
-    description: 'Targets the enemy with the highest Health dealing 7 Attack Power and applies Static Shock (adjacent damage each round).',
+    description: 'Targets the enemy with the highest Health dealing 7 Attack Power and applies Static Shock, which deals 2 damage (ignores Armor) to Heroes adjacent to the target at the beginning of each round.',
     spec: { targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 7 }, effects: [EFFECTS.StaticShock], animationMs: 1200 },
     animation: 'Lightning Bolt_2x2_4frames',
     animationPlacement: 'travel',
@@ -878,7 +878,7 @@ export const SPELLS = {
   // Iron Golem (new)
   ironHand: {
     id: 'ironHand', name: 'Iron Hand',
-    description: "Targets the enemy with the most Health and deals Attack Power equal to the caster's Armor.",
+    description: "Targets the enemy with the most Health and deals Attack Power equal to the caster's Armor (does not scale with Spell Power).",
     spec: { targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 0, addCasterArmor: true, ignoreSpellPower: true }, animationMs: 1200 },
     animation: 'Iron Hand_2x2_4frames',
     animationPlacement: 'travel',
@@ -915,7 +915,7 @@ export const SPELLS = {
   },
   bodySlam: {
     id: 'bodySlam', name: 'Body Slam',
-    description: "Targets the enemy with the lowest Speed and deals Attack Power equal to 2 + the caster's Armor.",
+    description: "Targets the enemy with the lowest Speed and deals Attack Power equal to 2 + the caster's Armor (does not scale with Spell Power).",
     spec: { targets: [{ type: 'lowestSpeed', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 2, addCasterArmor: true, ignoreSpellPower: true }, animationMs: 1200 },
     animation: 'Body Slam_2x2_4frames',
     animationPlacement: 'travel',
@@ -1010,7 +1010,7 @@ export const SPELLS = {
   },
   benevolence: {
     id: 'benevolence', name: 'Benevolence',
-    description: 'Targets nearest ally and increases their number of spell casts by 1 for their current row.',
+    description: 'Targets the nearest ally (not the caster) and increases their number of spell casts by 1 for their current row.',
     spec: {
       targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }],
       post: { increaseCastsBy: 1 },
@@ -1631,7 +1631,7 @@ export const SPELLS = {
   },
   hardFall: {
     id: 'hardFall', name: 'Hard Fall',
-    description: "Targets Giant and applies Hard Fall: upon the effected Hero's death, deals 3 Attack Power (ignores Armor) to all enemies with 2 or less Speed.",
+    description: "Targets Giant and applies Hard Fall: upon the effected Hero's death, deals 3 damage (ignores Armor) to all enemies with 2 or less Speed.",
     spec: { targets: [{ type: 'self' }], effects: [EFFECTS.HardFall], animationMs: 1200 },
     animation: 'Elixir_2x2_4frames',
     animationPlacement: 'inplace',
@@ -1645,7 +1645,7 @@ export const SPELLS = {
   // Angel
   lightPillar: {
     id: 'lightPillar', name: 'Light Pillar',
-    description: 'Column attack dealing 4 Attack Power and removing the top positive effect.',
+    description: 'Column attack dealing 4 Attack Power and removing the top positive effect from each Hero hit.',
     spec: { targets: [{ type: 'column', side: 'enemy' }], formula: { type: 'attackPower', value: 4 }, post: { removeTopPositiveEffect: true }, animationMs: 1200 },
     animation: 'Light Pillar_2x2_4frames',
     animationPlacement: 'travel',
@@ -1659,7 +1659,7 @@ export const SPELLS = {
   // Arcane Mage
   arcaneExplosion: {
     id: 'arcaneExplosion', name: 'Arcane Explosion',
-    description: '(1) Targets the enemy with the most positive effects and removes the topmost effect and deals 6 Attack Power. (2) Also hits adjacent enemies for 6 Attack Power.',
+    description: '(1) Targets the enemy with the most positive effects, removing their top positive effect and dealing 6 Attack Power. (2) Also hits adjacent enemies for 6 Attack Power.',
     spec: { targets: [{ type: 'mostBuffs', side: 'enemy', max: 1 }, { type: 'adjacent', side: 'enemy' }], formula: { type: 'attackPower', value: 6 }, post: {}, 
       perTargetExtras: [ { post: { removeTopPositiveEffect: true } }, {} ], animationMs: 1200 },
     // Use a primary animation for the main target and a secondary for adjacent targets
@@ -1853,7 +1853,7 @@ export const SPELLS = {
   },
   enrage: {
     id: 'enrage', name: 'Enrage',
-    description: 'Targets the nearest ally and applies Enraged (+2 Spell Power, takes +1 damage after calculations).',
+    description: 'Targets the nearest ally (not the caster) and applies Enraged (+2 Spell Power, takes +1 damage after calculations).',
     spec: {
       targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }],
       effects: [EFFECTS.Enraged],
@@ -1943,7 +1943,7 @@ export const SPELLS = {
   // Demon: Siphon — damage enemy and heal caster
   siphon: {
     id: 'siphon', name: 'Siphon',
-    description: 'Targets the enemy with the highest Health, dealing 4 Attack Power. Also heals the caster for 3.',
+    description: 'Targets the enemy with the highest Health, dealing 4 Attack Power. Also targets the caster with a Heal Power of 3.',
     spec: { targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 4 }, post: { secondaryHeal: { amount: 3, side: 'ally', target: 'self' } }, animationMs: 1200 },
     animation: 'Siphon_2x2_4frames', animationPlacement: 'travel', animationSecondary: 'Healing_2x2_4frames',
         sound: '/images/sounds/Blood Drain.mp3',
@@ -2204,7 +2204,7 @@ export const SPELLS = {
   // Archer
   multishot: {
     id: 'multishot', name: 'Multishot',
-    description: 'Targets (1) lowest Health, (2) highest Health, (3) lowest Armor enemy, dealing 4 Attack Power to each.',
+    description: 'Targets (1) lowest Health, (2) highest Health, (3) lowest Armor enemy, dealing 4 Attack Power to each. The same enemy can be hit more than once.',
     spec: { targets: [
       { type: 'lowestHealth', side: 'enemy' },
       { type: 'highestHealth', side: 'enemy' },
@@ -2422,7 +2422,7 @@ export const SPELLS = {
   // Inn Keeper spells
   giveAQuest: {
     id: 'giveAQuest', name: 'Give a Quest',
-    description: 'Targets the closest ally and applies Give A Quest. If they get a killing blow, they heal 2 and gain Iron Forge.',
+    description: 'Targets the closest ally (not the caster) and applies Give A Quest. If they get a killing blow, they heal 2 and gain Iron Forge.',
     spec: { targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }], effects: [EFFECTS.GiveAQuest], animationMs: 1200 },
     animation: 'Elixir_2x2_4frames',
     animationPlacement: 'inplace',
@@ -2461,7 +2461,7 @@ export const SPELLS = {
 
   assassinate: {
     id: 'assassinate', name: 'Assassinate',
-    description: 'Deals 7 Attack Power to all enemies with Mark.',
+    description: 'Targets all enemies with Marked, dealing 7 Attack Power.',
     spec: { targets: [{ type: 'board', side: 'enemy' }], formula: { type: 'attackPower', value: 7 }, post: { onlyApplyToWithEffect: 'Marked' }, animationMs: 1200 },
     animation: 'Assassinate_2x2_4frames',
     animationPlacement: 'inplace',
@@ -2540,7 +2540,7 @@ export const SPELLS = {
     soundEndTime: 1.20 },
   bombToss: {
     id: 'bombToss', name: 'Bomb Toss',
-    description: 'Throws a bomb (projectilePlus1) dealing 6 Attack Power and applying Burn (1) to affected tiles.',
+    description: 'Projectile dealing 6 Attack Power to the first enemy hit and the enemy directly behind it, applying Burn to each.',
     spec: { targets: [{ type: 'projectilePlus1', side: 'enemy' }], formula: { type: 'attackPower', value: 6 }, effects: [EFFECTS.Burn], animationMs: 1200 }, animation: 'Bomb Toss_2x2_4frames', animationPlacement: 'travel', animationSecondary: 'Bomb Toss Secondary_2x2_4frames',
     sound: '/images/sounds/Barrel Smash.mp3',
     soundVolume: 1.00,
@@ -2655,7 +2655,7 @@ export const SPELLS = {
   // Dark Mage spells
   drain: {
     id: 'drain', name: 'Drain',
-    description: "Targets the enemy with the highest Armor, dealing 5 Attack Power (ignores Armor). Also heals the caster for 5.",
+    description: "Targets the enemy with the highest Armor, dealing 5 Attack Power (ignores Armor). Also targets the caster with a Heal Power of 5.",
     spec: { targets: [{ type: 'highestArmor', side: 'enemy', max: 1 }, { type: 'self' }], formula: { type: 'attackPower', value: 5, ignoreArmor: true }, post: { secondaryHeal: { amount: 5, side: 'ally', target: 'self' } }, animationMs: 1200 },
     animation: 'Drain_2x2_4frames', animationPlacement: 'travel', animationSecondary: 'Healing_2x2_4frames',
     sound: '/images/sounds/Drain.mp3',
@@ -2775,7 +2775,7 @@ export const SPELLS = {
   poisonBreath: {
     id: 'poisonBreath', name: 'Poison Breath',
     description: 'Column attack that applies Poison which deals 2 damage at the start of each Round.',
-    spec: { targets: [{ type: 'column', side: 'enemy' }], formula: { type: 'attackPower', value: 0 }, effects: [EFFECTS.Poison], animationMs: 1200 },
+    spec: { targets: [{ type: 'column', side: 'enemy' }], effects: [EFFECTS.Poison], animationMs: 1200 },
     animation: 'Poison Breath_2x2_4frames',
     animationPlacement: 'travel',
     sound: '/images/sounds/Poison.mp3',
@@ -2788,7 +2788,7 @@ export const SPELLS = {
   // Werewolf spells
   bite: {
     id: 'bite', name: 'Bite',
-    description: 'Targets the enemy with the highest Health, dealing 4 Attack Power and applying Bleed. Also heals the caster for 1.',
+    description: 'Targets the enemy with the highest Health, dealing 4 Attack Power and applying Bleed. Also targets the caster with a Heal Power of 1.',
     spec: {
       targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }, { type: 'self' }],
       formula: { type: 'attackPower', value: 4 },
@@ -2834,7 +2834,7 @@ export const SPELLS = {
 
   maul: {
     id: 'maul', name: 'Maul',
-    description: 'Targets the enemy with the lowest Health, dealing 6 Attack Power and applying Bleed. Also heals the caster for 2.',
+    description: 'Targets the enemy with the lowest Health, dealing 6 Attack Power and applying Bleed. Also targets the caster with a Heal Power of 2.',
     spec: {
       targets: [{ type: 'lowestHealth', side: 'enemy', max: 1 }, { type: 'self' }],
       formula: { type: 'attackPower', value: 6 },
@@ -2910,7 +2910,7 @@ export const SPELLS = {
 
   summonerSummonMinion: {
     id: 'summonerSummonMinion', name: 'Summon Minion',
-    description: 'Targets the ally with the least effects and applies Minion. Minion targets the enemy with the highest Health and deals 2 damage at the beginning of each round.',
+    description: 'Targets the ally with the least effects (not the caster) and applies Minion. Minion targets the enemy with the highest Health and deals 2 damage at the beginning of each round.',
     spec: {
       targets: [{ type: 'leastEffects', side: 'ally', max: 1, excludeSelf: true }],
       effects: [EFFECTS.Minion],
@@ -2927,7 +2927,7 @@ export const SPELLS = {
 
   summonerSupportMinion: {
     id: 'summonerSupportMinion', name: 'Support Minion',
-    description: 'Targets up to two nearest ally Heroes with Minion and heals each for 2. Cannot target allies without Minion.',
+    description: 'Targets up to two nearest ally Heroes with Minion (not the caster) with a Heal Power of 2. Cannot target allies without Minion.',
     spec: {
       targets: [{ type: 'nearestWithEffect', side: 'ally', effectName: 'Minion', max: 2, excludeSelf: true }],
       formula: { type: 'healPower', value: 2 },
@@ -2963,7 +2963,7 @@ export const SPELLS = {
   helpingHand: {
     id: 'helpingHand',
     name: 'Helping Hand',
-    description: 'Targets the nearest ally, heals for 4, then moves that ally to the first open tile in reverse book order.',
+    description: 'Targets the nearest ally (not the caster) with a Heal Power of 4, then moves that ally to the first open tile in reverse book order.',
     spec: {
       targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }],
       formula: { type: 'healPower', value: 4 },
@@ -2999,7 +2999,7 @@ export const SPELLS = {
 
   swiftness: {
     id: 'swiftness', name: 'Swiftness',
-    description: 'Targets the enemy with the highest Health, dealing Attack Power equal to 18 divided by the target’s Speed, rounded up.',
+    description: 'Targets the enemy with the highest Health, dealing Attack Power equal to 18 divided by the target’s Speed (minimum 1), rounded up. Does not scale with Spell Power.',
     spec: {
       targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }],
       formula: { type: 'attackPower', value: 18, ignoreSpellPower: true, divideByTargetSpeed: true, roundUp: true },
@@ -3030,7 +3030,7 @@ export const SPELLS = {
 
   naturesWrath: {
     id: 'naturesWrath', name: "Nature's Wrath",
-    description: 'Targets the enemy with the most positive effects, removes the topmost positive effect, and deals 3 damage.',
+    description: 'Targets the enemy with the most positive effects, removes the topmost positive effect, and deals 3 damage (ignores Armor).',
     spec: {
       targets: [{ type: 'mostBuffs', side: 'enemy', max: 1 }],
       formula: { type: 'damage', value: 3 },
@@ -3337,7 +3337,7 @@ export const SPELLS = {
   // Executioner spells
   execute: {
     id: 'execute', name: 'Execute',
-    description: 'Targets the enemy with the lowest Health, dealing Attack Power equal to 2 + the target\'s missing Health.',
+    description: 'Targets the enemy with the lowest Health, dealing Attack Power equal to 2 + the target\'s missing Health (maximum 25).',
     spec: { 
       targets: [{ type: 'lowestHealth', side: 'enemy', max: 1 }], 
       formula: { type: 'attackPower', value: 2, addTargetMissingHealth: true, maxValue: 25 }, 
@@ -3619,7 +3619,7 @@ export const SPELLS = {
   // Tinkerer spells
   landMine: {
     id: 'landMine', name: 'Land Mine',
-    description: 'Targets the first available empty tile in the opposing enemy column and places a mine. If an enemy moves onto that tile, it explodes for 7 Attack Power.',
+    description: 'Targets the first available empty tile in the opposing enemy column and places a mine. At the beginning of a round, if an enemy is on that tile, it explodes for 7 damage (reduced by Armor).',
     spec: {
       targets: [{ type: 'firstEmptyInOpposingColumn', side: 'enemy', max: 1 }],
       post: {

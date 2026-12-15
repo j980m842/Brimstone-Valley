@@ -2686,3 +2686,140 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .acct-wide { width: 100%; }
 .opt-legal { display: flex; justify-content: center; gap: 10px; margin-top: 14px; color: #8a7a60; font-size: 0.85rem; }
 .opt-legal button { background: none; border: none; padding: 0; font: inherit; color: #c8b28a; text-decoration: underline; cursor: pointer; }
+
+/* Report a bug */
+.bv-bug-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: flex; align-items: center; justify-content: center; z-index: 3000; padding: 10px; }
+.bv-bug-modal {
+  width: min(480px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); overflow-y: auto; box-sizing: border-box;
+  padding: clamp(16px, 5vw, 26px); border-radius: 10px;
+  background: linear-gradient(180deg, #2a1e14 0%, #150f0a 100%);
+  border: 2px solid rgba(200, 164, 90, 0.45); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  color: #ead9b8;
+}
+.bv-bug-title { margin: 0 0 16px; text-align: center; font-size: 1.7rem; font-family: 'Cinzel', 'Trajan Pro', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: 0.08em; color: #f0d898; }
+.bv-bug-label { display: block; margin: 12px 0 6px; font-weight: 600; font-size: 1rem; }
+.bv-bug-optional { font-weight: 400; color: #9a8a70; font-size: 0.85rem; }
+.bv-bug-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: none;
+  background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+  color: #f3e6c8; font: inherit; font-size: 16px;
+}
+.bv-bug-input:focus { outline: none; background: rgba(0, 0, 0, 0.6); }
+.bv-bug-area { min-height: 120px; resize: vertical; }
+.bv-bug-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 0.9rem; color: #d8c7a6; cursor: pointer; }
+.bv-bug-check input { margin-top: 3px; width: 18px; height: 18px; accent-color: #9a4a22; flex: none; }
+.bv-bug-fine { margin: 12px 0 0; font-size: 0.8rem; color: #8a7a60; }
+.bv-bug-link { background: none; border: none; padding: 0; font: inherit; color: #c8b28a; text-decoration: underline; cursor: pointer; }
+.bv-bug-error { margin: 10px 0 0; color: #ff9b85; font-size: 0.9rem; }
+.bv-bug-text { margin: 0 0 16px; text-align: center; }
+.bv-bug-row { display: flex; gap: 14px; margin-top: 18px; }
+.bv-bug-row .bv-bug-btn { flex: 1 1 0; }
+.bv-bug-modal > .bv-bug-btn { width: 100%; }
+.bv-bug-btn.bv-menu-btn--ember { --tint-hi: #8e2c14; --tint-lo: #3d0f07; --glow: rgba(255, 110, 40, 0.55); }
+.bv-bug-btn.bv-menu-btn--iron { --tint-hi: #3d3c3a; --tint-lo: #191817; --glow: rgba(200, 200, 190, 0.3); }
+
+/* Robust combat log: the reasons under a cast */
+.cl-why { margin: 1px 0 2px 10px; font-size: 0.88em; line-height: 1.35; }
+.cl-why-line { padding-left: 8px; text-indent: -8px; }
+.cl-why-line::before { content: '· '; color: #8a7a60; }
+.cl-why-prio { color: #ffd27a; font-weight: 700; }
+.cl-round-prio { font-weight: 400; color: #d9c49a; font-size: 0.92em; }
+
+/* Trial by Fire: little battles inside the guide bubble (TrialScene.jsx) */
+.ts-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 10px; }
+.ts-stage { position: relative; }
+.ts-slot { position: absolute; border-radius: 5px; background: rgba(0, 0, 0, 0.38); }
+.ts-slot-me { background: rgba(130, 153, 168, 0.2); }
+.ts-slot-them { background: rgba(173, 126, 114, 0.2); }
+.ts-hero {
+  position: absolute; border-radius: 5px; background-size: cover; background-position: center top;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
+  transition: left 0.45s ease, top 0.45s ease, filter 0.3s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+.ts-hero-me { box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), inset 0 -3px 0 #8299a8; }
+.ts-hero-them { box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), inset 0 -3px 0 #ad7e72; }
+.ts-glow { transform: scale(1.1); z-index: 2; box-shadow: 0 0 14px 5px rgba(255, 196, 90, 0.85); }
+.ts-fallen { filter: grayscale(1) brightness(0.4); }
+.ts-x { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #ff5a4a; font-size: 22px; font-weight: 900; text-shadow: 0 1px 3px #000; }
+.ts-n {
+  position: absolute; min-width: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
+  font-size: 11px; line-height: 15px; font-weight: 800; text-align: center; color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.ts-n-hp { left: -3px; bottom: -3px; background: #a32020; }
+.ts-n-armor { right: -3px; bottom: -3px; background: #5d6670; }
+.ts-n-en { right: -3px; top: -3px; background: #2d63b0; }
+.ts-n-casts { left: -3px; top: -3px; background: #5a4380; }
+.ts-mark {
+  position: absolute; left: -7px; top: -7px; width: 19px; height: 19px; border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #c8962e); color: #2a1a06;
+  font-size: 12px; font-weight: 900; line-height: 19px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.ts-shot {
+  position: absolute; width: 11px; height: 11px; border-radius: 50%; z-index: 4; pointer-events: none;
+  transform: translate(-50%, -50%); animation: tsShot 0.42s ease-in forwards;
+  background: radial-gradient(circle, #fff 0%, #ffcf6b 45%, rgba(255, 120, 40, 0) 75%);
+  box-shadow: 0 0 10px 4px rgba(255, 160, 60, 0.7);
+}
+.ts-shot-magic { background: radial-gradient(circle, #fff 0%, #b9a3ff 45%, rgba(110, 80, 255, 0) 75%); box-shadow: 0 0 10px 4px rgba(150, 120, 255, 0.7); }
+.ts-shot-heal { background: radial-gradient(circle, #fff 0%, #9cf08a 45%, rgba(60, 200, 60, 0) 75%); box-shadow: 0 0 10px 4px rgba(90, 220, 90, 0.7); }
+@keyframes tsShot {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); opacity: 0; }
+}
+.ts-float {
+  position: absolute; z-index: 5; transform: translate(-50%, 0); white-space: nowrap; pointer-events: none;
+  font-size: 14px; font-weight: 900; text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  animation: tsFloat 1.2s ease-out both;
+}
+.ts-float-dmg { color: #ff7262; }
+.ts-float-en { color: #8cc8ff; }
+.ts-float-heal { color: #86e486; }
+.ts-float-info { color: #f3e6c8; font-size: 12px; }
+@keyframes tsFloat {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(1); }
+}
+.ts-prio {
+  position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
+  color: #f0d898; text-shadow: 0 0 6px rgba(240, 200, 120, 0.8), 0 1px 2px #000; line-height: 1;
+}
+.ts-prio b { font-size: 16px; }
+.ts-prio small { font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+.ts-big {
+  position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%);
+  font-size: 26px; font-weight: 900; color: #ffe9a8; letter-spacing: 0.04em; white-space: nowrap;
+  text-shadow: 0 0 12px rgba(255, 190, 80, 0.9), 0 2px 3px #000; animation: tsBig 0.4s ease-out both;
+}
+@keyframes tsBig { from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.ts-say { margin-top: 8px; min-height: 2.6em; font-size: 13px; line-height: 1.3; color: #e9dcc0; text-align: center; font-style: italic; }
+
+/* Trial by Fire: labels drawn on the real board (GuidePanel marks) */
+.tg-mark {
+  position: fixed; z-index: 6995; pointer-events: none; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; animation: tgMarkIn 0.3s ease-out both;
+}
+@keyframes tgMarkIn { from { opacity: 0; } to { opacity: 1; } }
+.tg-mark-row0, .tg-mark-lane0 { background: rgba(214, 92, 60, 0.4); }
+.tg-mark-row1, .tg-mark-lane1 { background: rgba(214, 178, 70, 0.36); }
+.tg-mark-row2, .tg-mark-lane2 { background: rgba(80, 140, 220, 0.4); }
+.tg-mark-lane1 { background: rgba(90, 186, 110, 0.38); }
+.tg-mark-book { background: rgba(0, 0, 0, 0.42); }
+.tg-mark-energy { background: rgba(45, 99, 176, 0.35); }
+.tg-mark-text { font-size: 26px; font-weight: 900; color: #ffe9a8; text-shadow: 0 0 8px rgba(0, 0, 0, 0.9), 0 2px 3px #000; }
+.tg-mark-energy .tg-mark-text { color: #a9d6ff; }
+.tg-mark-word {
+  font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff4d6;
+  background: rgba(0, 0, 0, 0.62); padding: 3px 7px; border-radius: 4px; text-shadow: none;
+}
+.ts-lane0 { background: rgba(214, 92, 60, 0.32); }
+.ts-lane1 { background: rgba(90, 186, 110, 0.3); }
+.ts-lane2 { background: rgba(80, 140, 220, 0.32); }
+.ts-rowlabel { position: absolute; transform: translateX(-50%); font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #b9aa98; white-space: nowrap; }
+.ts-rowlabel-v { transform: translateY(-50%); }
+.ts-prio { padding: 2px 8px 3px; border-radius: 5px; background: linear-gradient(180deg, #5a4630, #2e2418); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.ts-prio b { font-size: 18px; }
+.ts-prio small { font-size: 9px; }

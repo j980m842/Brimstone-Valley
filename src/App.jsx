@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { setBugScreen } from './bugReport/bugReport.js';
 import io from 'socket.io-client';
 import StartScreen from "./StartScreen";
 import DifficultySelect from "./DifficultySelect";
@@ -138,6 +139,11 @@ function App() {
   const [localSaves, setLocalSaves] = useState(() => listSinglePlayerSaves());
   const [currentSaveId, setCurrentSaveId] = useState(null); // the game vs computer being played
   const [matchesNotice, setMatchesNotice] = useState('');
+  // Bug reports say where the player was.
+  useEffect(() => {
+    const parts = [currentScreen, gameState && gameState.phase ? `phase ${gameState.phase}` : null, gameMode !== 'classic' ? gameMode : null, isSinglePlayer ? `vs computer${aiDifficulty ? ` (${aiDifficulty})` : ''}` : null, asyncMatchId ? `duel ${asyncMatchId}` : null, trialMode ? 'trial' : null];
+    setBugScreen(parts.filter(Boolean).join(' · '));
+  }, [currentScreen, gameState && gameState.phase, gameMode, isSinglePlayer, aiDifficulty, asyncMatchId, trialMode]);
   const [duelToast, setDuelToast] = useState(null); // { text, matchId }
   const duelToastTimerRef = useRef(null);
 

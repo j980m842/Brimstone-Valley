@@ -131,7 +131,7 @@ export function reduceCombatLog(entries, event) {
       // came back): its earlier lines are replaced, not repeated.
       const again = entries.findIndex(e => e.kind === 'round' && e.round === event.round);
       if (again >= 0) entries = entries.slice(0, again);
-      return push(entries.map(closeCast), { kind: 'round', round: event.round });
+      return push(entries.map(closeCast), { kind: 'round', round: event.round, priority: event.priority || null });
     }
 
     case 'cast': {
@@ -146,7 +146,7 @@ export function reduceCombatLog(entries, event) {
           targets.push({ who, dmg: 0, heal: 0, effects: [], held: [...new Set(effects || [])], armor });
         }
       });
-      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, note: event.note || null, targets, open: true });
+      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, note: event.note || null, detail: event.detail || null, targets, open: true });
     }
 
     case 'castDone': {
@@ -163,9 +163,12 @@ export function reduceCombatLog(entries, event) {
       const ci = event.effect === 'Spell' ? openCastIndex(entries) : -1;
       if (ci >= 0) {
         // A cost paid before the spell flies (event.pre) doesn't count as it landing.
-        return updateCastTarget(entries, ci, event.who, t => (
-          event.action === 'heal' ? { ...t, heal: t.heal + amount } : { ...t, dmg: t.dmg + amount }
-        ), !event.pre);
+        const math = Array.isArray(event.why) ? [{ action: event.action, amount, why: event.why }] : [];
+        return updateCastTarget(entries, ci, event.who, t => {
+          const next = event.action === 'heal' ? { ...t, heal: t.heal + amount } : { ...t, dmg: t.dmg + amount };
+          if (math.length) next.math = [...(t.math || []), ...math];
+          return next;
+        }, !event.pre);
       }
       const cause = event.cause || null;
       const from = event.from || null;
@@ -353,6 +356,94 @@ export function aimPhrase(target) {
   return `at an ${side}`;
 }
 
+// ---- Robust detail ----
+// Set by the battle screen: true when the player chose the Robust log.
+export const LogDetailContext = React.createContext(false);
+
+const signed = (v) => (v < 0 ? ` − ${Math.abs(v)}` : ` + ${v}`);
+// "5 base + 2 Enraged − 4 target's Armor = 3"
+function MathLine({ who, m }) {
+  const parts = m.why || [];
+  const color = m.action === 'heal' ? C.heal : C.dmg;
+  return (
+    <div className="cl-why-line">
+      <Who who={who} />{m.action === 'heal' ? ' healed' : ' took'} <span style={{ color }}>{m.amount}</span>
+      <span style={{ color: C.muted }}>{': '}
+        {parts.map((p, i) => {
+          if (!p.v && i > 0) return <span key={i}>{` (${p.l})`}</span>;
+          return <span key={i}>{i === 0 ? `${p.v} ${p.l}` : `${signed(p.v)} ${p.l}`}</span>;
+        })}
+        {` = ${m.amount}`}
+      </span>
+    </div>
+  );
+}
+const listWho = (whos) => joinWith(whos, w => <Who who={w} />);
+function OrderLine({ order }) {
+  if (!order) return null;
+  if (order.usedPriority) {
+    return (
+      <div className="cl-why-line">
+        <span style={{ color: C.muted }}>Order: tied with </span>{listWho(order.tiedWith)}
+        <span style={{ color: C.muted }}>{` (same ${order.energy} Energy, same board spot). ${order.priorityBefore} had priority, so this went first. `}</span>
+        <span className="cl-why-prio">Priority passes to {order.priorityAfter}.</span>
+      </div>
+    );
+  }
+  if (order.sameEnergy && order.sameEnergy.length) {
+    return (
+      <div className="cl-why-line">
+        <span style={{ color: C.muted }}>{`Order: same ${order.energy} Energy as `}</span>{listWho(order.sameEnergy)}
+        <span style={{ color: C.muted }}>; the one earlier in reading order goes first.</span>
+      </div>
+    );
+  }
+  if (!order.waiting) return null;
+  return (
+    <div className="cl-why-line" style={{ color: C.muted }}>
+      {order.lowerTierWaiting ? 'Order: this spell always goes before ordinary spells.' : `Order: most Energy of the spells waiting (${order.energy}).`}
+    </div>
+  );
+}
+function AimLine({ a }) {
+  if (!a) return null;
+  if (a.forcedBy === 'Taunt') return <div className="cl-why-line" style={{ color: C.muted }}>Target: forced onto {listWho(a.picked)} by Taunt.</div>;
+  if (a.forcedBy === 'redirect') return <div className="cl-why-line" style={{ color: C.muted }}>Target: pulled onto {listWho(a.picked)} (it draws spells that hit more than one hero).</div>;
+  if (!a.values || !a.values.length) return null;
+  const word = a.dir === 'max' ? (/Health|Armor|Speed|Energy/.test(a.label) ? 'highest' : 'most') : (/Health|Armor|Speed|Energy/.test(a.label) ? 'lowest' : 'fewest');
+  return (
+    <div className="cl-why-line">
+      <span style={{ color: C.muted }}>{`Target: ${a.side === 'ally' ? 'ally' : 'enemy'} with ${word} ${a.label}${a.forcedBy ? ` (forced by ${a.forcedBy})` : ''}: `}</span>
+      {joinWith(a.values, x => <><Who who={x.who} /><span style={{ color: x.v === a.best ? '#f3e6c8' : C.muted }}>{` ${x.v}`}</span></>)}
+      {a.tied && a.tied.length > 1 ? (
+        <span style={{ color: C.muted }}>{'. Tie between '}{listWho(a.tied)}{', broken by reading order: '}{listWho(a.picked.slice(0, 1))}</span>
+      ) : null}
+      {a.skipped && a.skipped.length ? (
+        <span style={{ color: C.muted }}>{'. Left out: '}{joinWith(a.skipped, x => <><Who who={x.who} />{` (${x.why})`}</>)}</span>
+      ) : null}
+    </div>
+  );
+}
+function RobustCast({ entry }) {
+  const robust = React.useContext(LogDetailContext);
+  if (!robust) return null;
+  const d = entry.detail || {};
+  const maths = entry.targets.flatMap(t => (t.math || []).map((m, i) => <MathLine key={`${t.who.side}${t.who.name}${i}`} who={t.who} m={m} />));
+  const aims = (d.aim || []).filter(Boolean);
+  const redirects = d.redirects || [];
+  if (!d.order && !aims.length && !redirects.length && !maths.length) return null;
+  return (
+    <div className="cl-why">
+      <OrderLine order={d.order} />
+      {aims.map((a, i) => <AimLine key={i} a={a} />)}
+      {redirects.map((r, i) => (
+        <div key={`r${i}`} className="cl-why-line" style={{ color: C.muted }}><Who who={r.from} /> was protected; <Who who={r.to} /> was hit instead{r.by ? ` (${r.by})` : ''}.</div>
+      ))}
+      {maths}
+    </div>
+  );
+}
+
 // The event just played, while stepping by hand: who cast what, why it
 // picked its targets (the spell's targeting rule), then the usual shorthand.
 function ExpandedEntry({ entry }) {
@@ -366,6 +457,7 @@ function ExpandedEntry({ entry }) {
         {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : ((entry.note || entry.open) ? null : <span style={{ color: C.muted }}>: no effect</span>)}
         {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
       </div>
+      <RobustCast entry={entry} />
       <Reactions entry={entry} />
     </div>
   );
@@ -382,11 +474,21 @@ export function latestEventIndex(entries) {
   return -1;
 }
 
+function RoundLine({ entry }) {
+  const robust = React.useContext(LogDetailContext);
+  return (
+    <div className="cl-round">
+      Round {entry.round}
+      {robust && entry.priority ? <span className="cl-round-prio">{` · ${entry.priority} has priority`}</span> : null}
+    </div>
+  );
+}
+
 export function CombatLogLine({ entry, expanded = false }) {
   if (expanded) return <ExpandedEntry entry={entry} />;
   switch (entry.kind) {
     case 'round':
-      return <div className="cl-round">Round {entry.round}</div>;
+      return <RoundLine entry={entry} />;
     case 'cast': {
       const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length));
       return (
@@ -395,6 +497,7 @@ export function CombatLogLine({ entry, expanded = false }) {
           {entry.aim ? <span className="cl-aim cl-aim-quiet">{` ${entry.aim}`}</span> : null}
           {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : null}
           {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
+          <RobustCast entry={entry} />
           <Reactions entry={entry} />
         </div>
       );

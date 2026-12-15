@@ -65,3 +65,6 @@ monitor-output/
 
 # Async match storage (local runs)
 data/
+
+# Bug reports downloaded by scripts/bugs.mjs (player data)
+bug-reports/

@@ -305,6 +305,8 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
   if (!payload || !payload.action) return;
   if (payload.action === 'damage') {
     let v = Number(payload.value || 0);    
+    // The damage math, step by step, for the detailed combat log.
+    const why = Array.isArray(payload.why) ? payload.why.slice() : [{ l: 'damage', v }];
     // Soul Link: resolve adjacent Soul Link ally target (split is applied after damage calculation)
     let soulLinkRedirect = null;
     let soulLinkTargetRef = null;
@@ -375,7 +377,11 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
       const armorMul = Number(payload.armorMultiplier != null ? payload.armorMultiplier : 1) || 1;
       const armor = Math.max(0, Number((tile.currentArmor != null ? tile.currentArmor : (tile.hero && tile.hero.armor) || 0) || 0));
       const reduced = Math.max(0, Math.round(v - (armor * armorMul)));
+      if (armor) why.push({ l: `target's Armor${armorMul !== 1 ? ` ${armor} × ${armorMul}` : ''}`, v: reduced - v, armor: true });
       v = reduced;
+    } else {
+      const reason = payload.ignoreArmorWhy || (sourceIgnoresArmor ? 'Tower upgrade' : 'spell');
+      why.push({ l: reason === 'spell' ? 'ignores Armor' : `ignores Armor: ${reason}`, v: 0, armor: true });
     }
     let voidShieldReducedBy = 0;
     try {
@@ -385,6 +391,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
           const before = v;
           v = Math.max(0, Number(v || 0) - vs);
           voidShieldReducedBy = Math.max(0, before - v);
+          if (voidShieldReducedBy) why.push({ l: 'Void Shield', v: -voidShieldReducedBy });
           if (voidShieldReducedBy > 0) {
             addLog && addLog(`  > Void Shield reduced damage by ${voidShieldReducedBy} (now ${v})`);
           }
@@ -436,6 +443,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
       if (!shouldBypass && soulLinkTargetRef && v > 0) {
         const redirectDamage = Math.ceil(v / 2);
         const targetDamage = Math.max(0, v - redirectDamage);
+        why.push({ l: 'half sent through Soul Link', v: -redirectDamage });
         v = targetDamage;
         soulLinkRedirect = {
           boardName: soulLinkTargetRef.boardName,
@@ -553,7 +561,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
         reactions.push(...onTargetedReactions);
       }
       // Preserve rollInfo from payload (for dice-based spells like Wild Punch)
-      const result = { type: 'damage', amount: v, reactions: reactions.length > 0 ? reactions : undefined, deferred: !applyImmediately, deltaEnergy: deferredEnergyGain };
+      const result = { type: 'damage', amount: v, why, reactions: reactions.length > 0 ? reactions : undefined, deferred: !applyImmediately, deltaEnergy: deferredEnergyGain };
       if (voidShieldReducedBy > 0) {
         result.voidShieldApplied = true;
         result.voidShieldReducedBy = voidShieldReducedBy;
@@ -563,7 +571,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
       return result;
     } catch (e) {}
     // Preserve rollInfo from payload (for dice-based spells like Wild Punch)
-    const result = { type: 'damage', amount: v, deferred: !applyImmediately, deltaEnergy: deferredEnergyGain };
+    const result = { type: 'damage', amount: v, why, deferred: !applyImmediately, deltaEnergy: deferredEnergyGain };
     if (voidShieldReducedBy > 0) {
       result.voidShieldApplied = true;
       result.voidShieldReducedBy = voidShieldReducedBy;
@@ -582,7 +590,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
     } else {
       addLog && addLog(`  > ${payload.source || 'Spell'} would heal ${v} to ${targetRef.boardName}[${targetRef.index}] (deferred)`);
     }
-    return { type: 'heal', amount: v, deferred: !applyImmediately };
+    return { type: 'heal', amount: v, why: Array.isArray(payload.why) ? payload.why : undefined, deferred: !applyImmediately };
   }
   return null;
 }

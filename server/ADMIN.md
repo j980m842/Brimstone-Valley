@@ -97,3 +97,18 @@ fly machine restart -a brimstone-valley-duels
 
 The backup download needs the `BACKUP_TOKEN` secret, set on both Fly and
 GitHub (same value). To change it, set a new random value in both places.
+
+## Bug reports
+
+Players send reports from **Report a Bug** (main menu, and Options during a
+game); the game also sends its own errors. They're saved on the server
+(`/data/bug-reports`, part of the daily backup) and deleted after 180 days.
+Reading them needs the same `ADMIN_TOKEN`. Put the token in
+`~/.brimstone-admin-token` (one line, `chmod 600`), then:
+
+```bash
+node scripts/bugs.mjs            # new reports
+node scripts/bugs.mjs all        # every report
+node scripts/bugs.mjs get <id>   # save one to bug-reports/<id>.json (not committed)
+node scripts/bugs.mjs mark <id> fixed "note"
+```

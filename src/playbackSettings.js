@@ -1,3 +1,4 @@
+import React from 'react';
 // Battle playback settings, kept in this browser.
 //   mode  'full'  : swipe to advance every event, round-start effects and energy included
 //         'smart' : round-start effects and energy play by themselves, then swipe per action
@@ -42,4 +43,30 @@ export function onPlaybackSettingsChange(cb) {
     window.removeEventListener(EVENT, handler);
     window.removeEventListener('storage', handler);
   };
+}
+
+// Combat log detail: 'simple' (one short line per event) or 'robust'
+// (also why: damage math, how targets and ties were decided, priority).
+export const LOG_DETAILS = ['simple', 'robust'];
+const LOG_EVENT = 'bv-log-detail';
+export function getLogDetail() {
+  try {
+    const v = localStorage.getItem('combatLogDetail');
+    return LOG_DETAILS.includes(v) ? v : 'simple';
+  } catch (e) { return 'simple'; }
+}
+export function setLogDetail(v) {
+  if (!LOG_DETAILS.includes(v)) return;
+  try { localStorage.setItem('combatLogDetail', v); } catch (e) { /* ignore */ }
+  window.dispatchEvent(new Event(LOG_EVENT));
+}
+export function useLogDetail() {
+  const [v, setV] = React.useState(getLogDetail);
+  React.useEffect(() => {
+    const h = () => setV(getLogDetail());
+    window.addEventListener(LOG_EVENT, h);
+    window.addEventListener('storage', h);
+    return () => { window.removeEventListener(LOG_EVENT, h); window.removeEventListener('storage', h); };
+  }, []);
+  return v;
 }

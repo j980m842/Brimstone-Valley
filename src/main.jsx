@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import AnimationLayer from './animations/AnimationLayer';
 import "./style.css";
+import ErrorBoundary from "./bugReport/ErrorBoundary.jsx";
+import { installErrorReporting } from "./bugReport/bugReport.js";
+
+installErrorReporting();
 
 const container = document.getElementById("root");
 
@@ -15,16 +19,18 @@ const container = document.getElementById("root");
   const root = createRoot(fallback);
   root.render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary><App /></ErrorBoundary>
     </React.StrictMode>
   );
   } else {
   const root = createRoot(container);
   root.render(
     <React.StrictMode>
-      <AnimationLayer>
-        <App />
-      </AnimationLayer>
+      <ErrorBoundary>
+        <AnimationLayer>
+          <App />
+        </AnimationLayer>
+      </ErrorBoundary>
     </React.StrictMode>
   );
 }

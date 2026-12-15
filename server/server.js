@@ -42,6 +42,7 @@ import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
 import { createBettingModeManager } from './bettingMode.js';
 import { createAsyncMatches } from './asyncMatches.js';
+import { createBugReports } from './bugReports.js';
 import { PROTOCOL_VERSION } from '../shared/protocol.js';
 import { createMonthlyBudget } from './monthlyBudget.js';
 import { makeRate, socketIpOf, adminGuard } from './moderation.js';
@@ -355,6 +356,9 @@ accountStore = await createAsyncMatches({
   io,
   dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
 });
+
+// Bug reports from players and errors the game sends by itself.
+createBugReports({ app, dataDir: process.env.DATA_DIR || path.join(__dirname, '../data') });
 
 // Backup download for the daily backup job (.github/workflows/backup.yml):
 // the whole data folder as a .tar.gz. Needs the BACKUP_TOKEN secret.
