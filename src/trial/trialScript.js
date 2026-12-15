@@ -10,7 +10,8 @@
 //   at     : where it sits with no anchor: 'top', 'bottom' or 'center'
 //   scene  : a little battle played in the bubble (trialScenes.js), to SHOW
 //            the rule. Can depend on the hero you picked.
-//   marks  : labels drawn on the real board: 'rows', 'lanes', 'book'
+//   marks  : labels drawn on the real board: 'rows', 'lanes', 'book', 'bookBoth',
+//            'bookPath' (an arrow numbers both boards 1-9, then fades)
 //            (book-order numbers) or 'speed' (each hero's +Energy)
 // {hero} is replaced with the hero's name. Keep the words short: the scene
 // and the board do the explaining.
@@ -50,7 +51,7 @@ export const CARD_STEPS = [
 // Placing the first hero.
 export const PLACE_STEPS = [
   { title: 'Combat area', anchor: COMBAT_FRAME, place: 'below', ring: false, marks: 'rows', text: 'Five heroes fight here, in three rows. The Front row is nearest the enemy.' },
-  { title: 'Lanes', anchor: COMBAT_FRAME, place: 'below', ring: false, marks: 'lanes', text: 'Each lane lines up with the enemy lane straight across. Some spells stay in their lane.', scene: S.LANES },
+  { title: 'Columns', anchor: COMBAT_FRAME, place: 'below', ring: false, marks: 'lanes', text: 'Each column lines up with the enemy column straight across. Some spells stay in their column.', scene: S.LANES },
   { title: 'Reserve area', anchor: RESERVE_FRAME, place: 'below', ring: false, text: 'Two more wait in Reserve. They don’t gain Energy, cast or get hit, and can come in between rounds.' },
   { title: 'Then, battle', at: 'center', text: 'Once both sides have placed all seven, the battle begins.' },
 ];
@@ -67,8 +68,8 @@ export const BATTLE_INTRO = [
   { title: 'Rounds', anchor: '.bp-portrait-round', place: 'below', at: 'center', text: 'The battle is fought in rounds. Once a round starts, it plays itself out.' },
   { title: 'Energy', anchor: MY_BOARD, place: 'above', ring: false, marks: 'speed', text: 'Each round starts with every hero in your Combat area gaining Energy equal to its Speed.' },
   { title: 'The Energy cascade', at: 'center', text: 'Then heroes cast one at a time, across both sides: most Energy first.', scene: S.CASCADE },
-  { title: 'Book order', anchor: MY_BOARD, place: 'above', ring: false, marks: 'book', text: 'Two of your heroes with the same Energy? The lower number goes first. Put the one that should act first earlier.' },
-  { title: 'Ties', anchor: '.bp-sign-slot', place: 'below', text: 'A tie with the other side, same Energy and same number? The priority arrow decides, then passes over.', scene: S.TIES },
+  { title: 'Book order', at: 'bottom', ring: false, marks: 'bookPath', text: 'Same Energy? Heroes go in book order: each side reads its own board like a book, from its own seat, Front row first.' },
+  { title: 'Ties', anchor: '.bp-sign-slot', place: 'below', text: 'Same Energy and the same number on both sides? The priority arrow decides, then passes over.', scene: S.TIES },
   { title: 'Saving up', at: 'center', text: 'Leftover Energy carries into the next round, so a costly spell may take a few rounds.', scene: S.SAVING },
   { title: 'Between rounds', anchor: MY_RESERVE, place: 'above', text: 'Between rounds you get two moves: shift heroes around or bring one in from Reserve.', scene: S.MOVING },
   { title: 'Winning', anchor: THEIR_BOARD, place: 'below', text: 'Knock out every hero in their Combat area to win.', scene: S.WINNING },

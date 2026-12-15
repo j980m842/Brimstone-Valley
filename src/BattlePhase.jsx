@@ -182,13 +182,19 @@ function BookIcon() {
    priority is decided by a coin flip (spinKey changes). */
 const SIGN_ANGLES = { right: 0, down: 90, left: 180, up: 270 };
 const SIGN_SPIN_MS = 1900;
-function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
+// tieKey changes when a tie between the two sides is broken: the sign grows
+// and glows where it points (who won the tie), then swings round to the
+// other side, so the hand-over can't be missed.
+const SIGN_TIE_HOLD_MS = 550;
+const SIGN_TIE_MS = 1700;
+function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0 }) {
   const target = SIGN_ANGLES[direction] ?? 0;
   const [angle, setAngle] = useState(target);
   const [mode, setMode] = useState('idle'); // idle | pulse | spin
   const angleRef = useRef(target);
   const spinBaseRef = useRef(null); // angle where the current spin began
   const lastSpinKeyRef = useRef(spinKey);
+  const lastTieKeyRef = useRef(tieKey);
   const timerRef = useRef(null);
   const startRef = useRef(0);
   useEffect(() => () => { clearTimeout(timerRef.current); clearTimeout(startRef.current); }, []);
@@ -197,6 +203,17 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
     let next = cur;
     let nextMode = null;
     let ms = 0;
+    if (tieKey !== lastTieKeyRef.current) {
+      lastTieKeyRef.current = tieKey;
+      const delta = ((((target - cur) % 360) + 540) % 360) - 180;
+      const turn = cur + (delta === 0 ? 360 : delta + Math.sign(delta || 1) * 360);
+      angleRef.current = turn;
+      clearTimeout(timerRef.current); clearTimeout(startRef.current);
+      setMode('tieHold');
+      startRef.current = setTimeout(() => { setAngle(turn); setMode('tie'); }, SIGN_TIE_HOLD_MS);
+      timerRef.current = setTimeout(() => setMode('idle'), SIGN_TIE_MS);
+      return;
+    }
     if (spinKey !== lastSpinKeyRef.current) {
       lastSpinKeyRef.current = spinKey;
       spinBaseRef.current = cur;
@@ -228,14 +245,19 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92 }) {
     } else {
       apply();
     }
-  }, [target, spinKey]);
-  const scale = mode === 'spin' ? 1.4 : mode === 'pulse' ? 1.22 : 1;
-  const turnTime = mode === 'spin' ? `${SIGN_SPIN_MS}ms cubic-bezier(0.12, 0.75, 0.18, 1)` : '0.55s cubic-bezier(0.3, 1.4, 0.5, 1)';
+  }, [target, spinKey, tieKey]);
+  const tie = mode === 'tieHold' || mode === 'tie';
+  const scale = mode === 'spin' ? 1.4 : tie ? 1.75 : mode === 'pulse' ? 1.22 : 1;
+  const turnTime = mode === 'spin' ? `${SIGN_SPIN_MS}ms cubic-bezier(0.12, 0.75, 0.18, 1)`
+    : mode === 'tieHold' ? '0.35s cubic-bezier(0.3, 1.6, 0.5, 1)'
+    : mode === 'tie' ? `${SIGN_TIE_MS - SIGN_TIE_HOLD_MS - 250}ms cubic-bezier(0.45, 0, 0.2, 1)`
+    : '0.55s cubic-bezier(0.3, 1.4, 0.5, 1)';
   const h = Math.round(size * 0.42);
   // Keep the painted word readable: flip it when the sign points leftward.
   const flipText = Math.cos((angle % 360) * Math.PI / 180) < -0.01;
   return (
-    <div className="bp-sign-slot" style={{ width: Math.round(size * 0.72), height: h }}>
+    <div className={`bp-sign-slot${tie ? ' bp-sign-tie' : ''}`} style={{ width: Math.round(size * 0.72), height: h }}>
+      {tie ? <span key={tieKey} className="bp-sign-tie-label">Tie! Priority used</span> : null}
       <svg
         className={`bp-sign${mode !== 'idle' ? ' bp-sign-active' : ''}`}
         width={size}
@@ -2167,6 +2189,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         }
       }
     } else if (lastAction.type === 'cast') {
+      // A tie with the other side was broken by priority: show the sign
+      // hand over before the spell plays.
+      const tieOrder = lastAction.why && lastAction.why.order;
+      if (tieOrder && tieOrder.usedPriority && tieOrder.priorityAfter) {
+        setPriorityPlayer(tieOrder.priorityAfter);
+        setPriorityTieKey(k => k + 1);
+        await sleep(scaleClientDelay(SIGN_TIE_MS));
+      }
       const casterSide = boardNameToSide(lastAction.caster && lastAction.caster.boardName || '');
       const casterKey = `${casterSide}:${lastAction.caster.index}`;
       const spellId = lastAction.spellId;
@@ -3257,6 +3287,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // Bumped when the battle starts: the priority sign spins and lands on
   // whoever won the coin flip, then the first round begins.
   const [prioritySpinKey, setPrioritySpinKey] = useState(0);
+  // Bumped when a cast wins a tie with the other side on priority.
+  const [priorityTieKey, setPriorityTieKey] = useState(0);
   const battleSpeedRef = useRef(normalizedBattleSpeed);
 
   useEffect(() => {
@@ -3703,7 +3735,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
-            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} size={84} />
+            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} size={84} />
           </div>
           {renderDiceOverlay()}
         </div>
@@ -3815,7 +3847,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         </div>
 
         <div style={{ width: 116, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} spinKey={prioritySpinKey} size={104} />
+          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} spinKey={prioritySpinKey} tieKey={priorityTieKey} size={104} />
           {renderDiceOverlay()}
         </div>
 

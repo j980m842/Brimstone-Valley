@@ -142,7 +142,8 @@ export default function TrialScene({ scene, vertical = false }) {
       ? { left: width + 24, top: 3 * (cell + gap) - gap / 2 + mid / 2 - 14 }
       : { left: 3 * (cell + gap) - gap / 2 + mid / 2, top: -34 };
     const arrow = vert ? (prio === 'me' ? '▼' : '▲') : (prio === 'me' ? '◀' : '▶');
-    prioEl = <span className={`ts-prio${vert ? ' ts-prio-v' : ''}`} style={style}><b>{arrow}</b><small>priority</small></span>;
+    const flip = !!step.prio && i > 0;
+    prioEl = <span key={`prio-${prio}-${flip ? i : 0}`} className={`ts-prio${vert ? ' ts-prio-v' : ''}${flip ? ' ts-prio-flip' : ''}`} style={style}><b>{arrow}</b><small>{flip ? 'tie: passes' : 'priority'}</small></span>;
   }
 
   return (

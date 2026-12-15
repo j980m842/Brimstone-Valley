@@ -53,7 +53,7 @@ export default function GuidePanel({ title, text, onNext = null, at = 'bottom', 
         if (!el) return;
         const r = el.getBoundingClientRect();
         if (!r.width) return;
-        out.push({ key: `${m.token}-${n}`, left: r.left, top: r.top, width: r.width, height: r.height, text: m.text, tint: m.tint, size: m.size });
+        out.push({ key: `${m.token}-${n}`, left: r.left, top: r.top, width: r.width, height: r.height, text: m.text, tint: m.tint, size: m.size, seq: m.seq, group: m.group });
       });
       setMarkRects(prev => (JSON.stringify(prev) === JSON.stringify(out) ? prev : out));
       setVertical(isPhonePortraitViewport());
@@ -143,11 +143,55 @@ export default function GuidePanel({ title, text, onNext = null, at = 'bottom', 
   const style = anchored ? { left: pos.left, top: pos.top } : undefined;
   const cls = anchored ? `tg-panel tg-bubble tg-bubble-${pos.side}` : `tg-panel tg-at-${at}`;
 
+  // Marks with `seq` are a path: an arrow travels through the tiles in that
+  // order (one path per `group`, one after another), numbering each tile as
+  // it passes, then the whole thing fades away. "Show again" replays it.
+  const [snakeRun, setSnakeRun] = useState(0);
+  const snakeMarks = markRects.filter(m => m.seq != null);
+  const plainMarks = markRects.filter(m => m.seq == null);
+  let snake = null;
+  if (snakeMarks.length) {
+    const STEP = 420; const GAP_MS = 350;
+    const groups = [...new Set(snakeMarks.map(m => m.group || 0))];
+    let at = 250;
+    const paths = []; const nums = [];
+    groups.forEach((g) => {
+      const list = snakeMarks.filter(m => (m.group || 0) === g).sort((a, b) => a.seq - b.seq);
+      const pts = list.map(m => [Math.round(m.left + m.width / 2), Math.round(m.top + m.height / 2)]);
+      let len = 0;
+      for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+      const d = pts.map((p, k) => `${k ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ');
+      const dur = Math.max(1, list.length - 1) * STEP;
+      paths.push({ g, d, len: Math.max(1, Math.round(len)), dur, delay: at });
+      list.forEach((m, k) => nums.push({ ...m, delay: at + k * STEP }));
+      at += dur + GAP_MS;
+    });
+    const fadeAt = at + 900;
+    snake = (
+      <div key={`snake-${snakeRun}`} className="tg-snake" style={{ animationDelay: `${fadeAt}ms` }}>
+        {nums.map(m => (
+          <div key={m.key} className={`tg-mark tg-snake-num${m.tint ? ` tg-mark-${m.tint}` : ''}`} style={{ left: m.left, top: m.top, width: m.width, height: m.height, animationDelay: `${m.delay}ms` }}>
+            {m.text ? <span className="tg-mark-text">{m.text}</span> : null}
+          </div>
+        ))}
+        <svg className="tg-snake-svg" width="100%" height="100%">
+          {paths.map(p => (
+            <path key={p.g} d={p.d} className="tg-snake-line" style={{ strokeDasharray: p.len, strokeDashoffset: p.len, animationDuration: `${p.dur}ms`, animationDelay: `${p.delay}ms` }} />
+          ))}
+        </svg>
+        {paths.map(p => (
+          <span key={`h-${p.g}`} className="tg-snake-head" style={{ offsetPath: `path('${p.d}')`, animationDuration: `${p.dur}ms`, animationDelay: `${p.delay}ms` }} />
+        ))}
+      </div>
+    );
+  }
+
   const panel = (
     <>
       {swipeable ? <div className="tg-blocker" /> : null}
       {anchored && ring ? <div className="tg-ring" style={pos.ring} /> : null}
-      {markRects.map(m => (
+      {snake}
+      {plainMarks.map(m => (
         <div key={m.key} className={`tg-mark${m.tint ? ` tg-mark-${m.tint}` : ''}`} style={{ left: m.left, top: m.top, width: m.width, height: m.height }}>
           {m.text ? <span className={`tg-mark-text${m.size ? ` tg-mark-${m.size}` : ''}`}>{m.text}</span> : null}
         </div>
@@ -166,7 +210,9 @@ export default function GuidePanel({ title, text, onNext = null, at = 'bottom', 
                 ))}
               </span>
             ) : <span />}
-            <span className="tg-swipe-hint">swipe left</span>
+            {snakeMarks.length ? (
+              <button type="button" className="tg-replay" onClick={(e) => { e.stopPropagation(); setSnakeRun(r => r + 1); }}>↻ Show again</button>
+            ) : <span className="tg-swipe-hint">swipe left</span>}
             <button type="button" className="tg-next" onClick={(e) => { e.stopPropagation(); if (onNextRef.current) onNextRef.current(); }}>
               Next ›
             </button>

@@ -23,7 +23,7 @@ export function laneMarks() {
   const out = [];
   ['p1', 'p2'].forEach((sk) => {
     for (let i = 0; i < 9; i++) {
-      out.push({ token: `${sk}:${i}`, tint: `lane${laneOf(i)}`, text: rowOf(sk, i) === 0 ? `Lane ${laneOf(i) + 1}` : '', size: 'word' });
+      out.push({ token: `${sk}:${i}`, tint: `lane${laneOf(i)}`, text: rowOf(sk, i) === 0 ? `Column ${laneOf(i) + 1}` : '', size: 'word' });
     }
   });
   return out;
@@ -48,6 +48,14 @@ export function marksFor(kind, { side = 'p1', board = null } = {}) {
   if (kind === 'rows') return rowMarks(side);
   if (kind === 'lanes') return laneMarks();
   if (kind === 'book') return bookMarks(side);
+  // An arrow reads your board 1 to 9, then theirs (each from its own
+  // player's seat), numbering the tiles as it goes; then it all fades.
+  if (kind === 'bookPath') {
+    const mine = sideKey(side); const theirs = mine === 'p1' ? 'p2' : 'p1';
+    return [...bookMarks(mine).map((m, n) => ({ ...m, seq: n, group: 0 })), ...bookMarks(theirs).map((m, n) => ({ ...m, seq: n, group: 1 }))];
+  }
+  // Both boards, each numbered from its own player's seat (stays on).
+  if (kind === 'bookBoth') return [...bookMarks('p1'), ...bookMarks('p2')];
   if (kind === 'speed') return speedMarks(side, board);
   return null;
 }

@@ -114,8 +114,8 @@ export const LANES = {
   },
   steps: [
     { ms: 1300, glow: ['a'], say: 'Axe Throw is a projectile.' },
-    { ms: 1900, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−3', kind: 'dmg' }], set: { b: { hp: 7 } }, say: 'It flies straight down its lane and hits the first enemy in the way.' },
-    { ms: 1700, glow: ['c', 'd'], say: 'Enemies in other lanes are out of its reach.' },
+    { ms: 1900, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−3', kind: 'dmg' }], set: { b: { hp: 7 } }, say: 'It flies straight down its column and hits the first enemy in the way.' },
+    { ms: 1700, glow: ['c', 'd'], say: 'Enemies in other columns are out of its reach.' },
   ],
 };
 
@@ -143,13 +143,13 @@ export const TIES = {
     b: { side: 'them', row: 0, lane: 0, name: 'Axeman', en: 4 },
   },
   steps: [
-    { ms: 1700, glow: ['a', 'b'], say: 'Same Energy, same spot in book order: a tie.' },
-    { ms: 1700, glow: ['a'], mark: { a: '1' }, shot: { from: 'a', to: 'b' }, say: 'The arrow points at you, so yours goes first…' },
-    { ms: 1500, prio: 'them', say: '…and the arrow passes to them.' },
-    { ms: 1300, glow: ['b'], mark: { b: '2' }, shot: { from: 'b', to: 'a' }, say: '' },
-    { ms: 1300, mark: { a: null, b: null }, say: 'Next tie…' },
-    { ms: 1700, glow: ['b'], mark: { b: '1' }, shot: { from: 'b', to: 'a' }, prio: 'them', say: '…they go first, and the arrow comes back.' },
-    { ms: 1200, prio: 'me', say: '' },
+    { ms: 1900, glow: ['a', 'b'], mark: { a: '#1', b: '#1' }, say: 'Both have 4 Energy, and both are #1 in book order: a tie.' },
+    { ms: 1700, glow: ['a'], shot: { from: 'a', to: 'b' }, say: 'The arrow points at you, so yours goes first…' },
+    { ms: 1600, prio: 'them', say: '…and the arrow passes to them.' },
+    { ms: 1300, glow: ['b'], shot: { from: 'b', to: 'a' }, say: 'Then theirs.' },
+    { ms: 1500, say: 'Next tie, they go first…' },
+    { ms: 1700, glow: ['b'], shot: { from: 'b', to: 'a' } },
+    { ms: 1600, prio: 'me', say: '…and the arrow comes back to you.' },
   ],
 };
 
