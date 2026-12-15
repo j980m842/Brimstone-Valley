@@ -182,12 +182,13 @@ function BookIcon() {
    priority is decided by a coin flip (spinKey changes). */
 const SIGN_ANGLES = { right: 0, down: 90, left: 180, up: 270 };
 const SIGN_SPIN_MS = 1900;
-// tieKey changes when a tie between the two sides is broken: the sign grows
-// and glows where it points (who won the tie), then swings round to the
-// other side, so the hand-over can't be missed.
+// tieKey changes when priority is handed over (a tie broken, or the switch
+// after each round's moves): the sign grows and glows pointing at who had
+// it (tieFrom, or where it points now), then swings round to who has it
+// now, with a label (tieLabel), so the hand-over can't be missed.
 const SIGN_TIE_HOLD_MS = 550;
 const SIGN_TIE_MS = 1700;
-function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0 }) {
+function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0, tieFrom = null, tieLabel = 'Tie! Priority used' }) {
   const target = SIGN_ANGLES[direction] ?? 0;
   const [angle, setAngle] = useState(target);
   const [mode, setMode] = useState('idle'); // idle | pulse | spin
@@ -205,10 +206,17 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0 
     let ms = 0;
     if (tieKey !== lastTieKeyRef.current) {
       lastTieKeyRef.current = tieKey;
-      const delta = ((((target - cur) % 360) + 540) % 360) - 180;
-      const turn = cur + (delta === 0 ? 360 : delta + Math.sign(delta || 1) * 360);
+      // Point at who had priority first (it may have been showing who moved).
+      let from = cur;
+      if (tieFrom && SIGN_ANGLES[tieFrom] != null) {
+        const d0 = ((((SIGN_ANGLES[tieFrom] - cur) % 360) + 540) % 360) - 180;
+        from = cur + d0;
+      }
+      const delta = ((((target - from) % 360) + 540) % 360) - 180;
+      const turn = from + (delta === 0 ? 360 : delta + Math.sign(delta || 1) * 360);
       angleRef.current = turn;
       clearTimeout(timerRef.current); clearTimeout(startRef.current);
+      setAngle(from);
       setMode('tieHold');
       startRef.current = setTimeout(() => { setAngle(turn); setMode('tie'); }, SIGN_TIE_HOLD_MS);
       timerRef.current = setTimeout(() => setMode('idle'), SIGN_TIE_MS);
@@ -257,7 +265,7 @@ function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0 
   const flipText = Math.cos((angle % 360) * Math.PI / 180) < -0.01;
   return (
     <div className={`bp-sign-slot${tie ? ' bp-sign-tie' : ''}`} style={{ width: Math.round(size * 0.72), height: h }}>
-      {tie ? <span key={tieKey} className="bp-sign-tie-label">Tie! Priority used</span> : null}
+      {tie ? <span key={tieKey} className="bp-sign-tie-label">{tieLabel}</span> : null}
       <svg
         className={`bp-sign${mode !== 'idle' ? ' bp-sign-active' : ''}`}
         width={size}
@@ -2194,7 +2202,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       const tieOrder = lastAction.why && lastAction.why.order;
       if (tieOrder && tieOrder.usedPriority && tieOrder.priorityAfter) {
         setPriorityPlayer(tieOrder.priorityAfter);
+        setPriorityHandoff({ from: null, label: 'Tie! Priority used' });
         setPriorityTieKey(k => k + 1);
+        lastHandoffAtRef.current = Date.now();
         await sleep(scaleClientDelay(SIGN_TIE_MS));
       }
       const casterSide = boardNameToSide(lastAction.caster && lastAction.caster.boardName || '');
@@ -3226,6 +3236,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (localSide && !aiDifficulty && localSide !== prioritySide) {
       return;
     }
+    // Let a priority hand-over on the sign finish before the round starts.
+    const handoffLeft = lastHandoffAtRef.current + SIGN_TIE_MS - Date.now();
+    if (handoffLeft > 0) await new Promise(r => setTimeout(r, handoffLeft));
     setPhase('running');
     addLog && addLog('Starting round...');
     if (socket) {
@@ -3289,6 +3302,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [prioritySpinKey, setPrioritySpinKey] = useState(0);
   // Bumped when a cast wins a tie with the other side on priority.
   const [priorityTieKey, setPriorityTieKey] = useState(0);
+  // What the last hand-over was: { from: side that had it, label }.
+  const [priorityHandoff, setPriorityHandoff] = useState({ from: null, label: 'Tie! Priority used' });
+  const lastHandoffAtRef = useRef(0);
   const battleSpeedRef = useRef(normalizedBattleSpeed);
 
   useEffect(() => {
@@ -3603,6 +3619,27 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const p3Eliminated = gameMode === 'ffa3' && !hasAliveOnMain(p3Board);
   const prioritySide = (priorityPlayer === 'player1' || priorityPlayer === 'p1') ? 'p1' : (priorityPlayer === 'player2' || priorityPlayer === 'p2') ? 'p2' : 'p3';
   const movementSide = movement?.movementPhase?.sequence?.[movement?.movementPhase?.index];
+  // Priority switches sides after each round's moves: when the move phase
+  // ends with priority on the other side, show the hand-over on the sign.
+  const prioBeforeMovesRef = useRef(null);
+  const inMovesNow = phase === 'movement' && !!movementSide;
+  const prioSideNow = (priorityPlayer === 'player1' || priorityPlayer === 'p1') ? 'p1' : (priorityPlayer === 'player2' || priorityPlayer === 'p2') ? 'p2' : 'p3';
+  useEffect(() => {
+    if (inMovesNow) {
+      if (prioBeforeMovesRef.current == null) prioBeforeMovesRef.current = prioSideNow;
+      return;
+    }
+    const before = prioBeforeMovesRef.current;
+    if (before == null) return;
+    if (before !== prioSideNow) {
+      prioBeforeMovesRef.current = null;
+      setPriorityHandoff({ from: before, label: 'Priority switches' });
+      setPriorityTieKey(k => k + 1);
+      lastHandoffAtRef.current = Date.now();
+    } else if (phase === 'running') {
+      prioBeforeMovesRef.current = null;
+    }
+  }, [inMovesNow, prioSideNow, phase]);
   const activeHighlightSide = phase === 'movement' ? movementSide : null;
   const arrowSide = (phase === 'movement' && movementSide) ? movementSide : prioritySide;
   const canControlRound = !localSide || localSide === prioritySide;
@@ -3735,7 +3772,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
-            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} size={84} />
+            <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} tieFrom={priorityHandoff.from ? (priorityHandoff.from === top ? 'up' : 'down') : null} tieLabel={priorityHandoff.label} size={84} />
           </div>
           {renderDiceOverlay()}
         </div>
@@ -3847,7 +3884,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         </div>
 
         <div style={{ width: 116, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} spinKey={prioritySpinKey} tieKey={priorityTieKey} size={104} />
+          <PriorityArrow direction={arrowSide === 'p1' ? 'left' : (arrowSide === 'p2' ? 'right' : 'down')} spinKey={prioritySpinKey} tieKey={priorityTieKey} tieFrom={priorityHandoff.from ? (priorityHandoff.from === 'p1' ? 'left' : (priorityHandoff.from === 'p2' ? 'right' : 'down')) : null} tieLabel={priorityHandoff.label} size={104} />
           {renderDiceOverlay()}
         </div>
 

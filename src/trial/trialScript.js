@@ -71,7 +71,7 @@ export const BATTLE_INTRO = [
   { title: 'Book order', at: 'bottom', ring: false, marks: 'bookPath', text: 'Same Energy? Heroes go in book order: each side reads its own board like a book, from its own seat, Front row first.' },
   { title: 'Ties', anchor: '.bp-sign-slot', place: 'below', text: 'Same Energy and the same number on both sides? The priority arrow decides, then passes over.', scene: S.TIES },
   { title: 'Saving up', at: 'center', text: 'Leftover Energy carries into the next round, so a costly spell may take a few rounds.', scene: S.SAVING },
-  { title: 'Between rounds', anchor: MY_RESERVE, place: 'above', text: 'Between rounds you get two moves: shift heroes around or bring one in from Reserve.', scene: S.MOVING },
+  { title: 'Between rounds', anchor: MY_RESERVE, place: 'above', text: 'Between rounds you get two moves: shift heroes around or bring one in from Reserve. After the moves, priority switches to the other side.', scene: S.MOVING },
   { title: 'Winning', anchor: THEIR_BOARD, place: 'below', text: 'Knock out every hero in their Combat area to win.', scene: S.WINNING },
 ];
 export const BATTLE_GO_SWIPE = { title: 'To battle', at: 'center', text: 'Swipe left to play the battle one action at a time (automatic play is in the ⚙ menu). Swipe to begin!' };
