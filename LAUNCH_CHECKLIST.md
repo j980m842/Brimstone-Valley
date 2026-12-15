@@ -10,9 +10,10 @@ Status: [ ] to do · [~] in progress · [x] done · [k] keep in mind (no task ye
 ## 1. Before any public launch
 
 - [x] 1.1 Shrink the game download: 402 MB → 79 MB. Images are WebP made by `scripts/optimize_images.py` from originals in `art-source/` (365 MB → 27 MB); spell sheets also fixed to show whole frames. Images and sounds load when needed.
-  - [ ] 1.1b Music (about 37 MB of the remaining 50 MB of sound) could be re-encoded smaller; needs ffmpeg. Music streams as it plays, so it doesn't slow the first load.
+  - [x] 1.1b Sounds re-encoded (52 MB → 27 MB) by `scripts/optimize_audio.sh` from originals in `art-source/sounds/`. Whole game now 56 MB.
 - [x] 1.2 Empty matchmaking: the online lobby shows how many players are online; with too few, it offers Challenge a Friend, Play vs Computer, or Search anyway; after 45 s of searching it suggests the same.
-- [~] 1.3 Asset rights: art made with AI (check the terms of the AI tools used). Quick web search found no "Brimstone Valley" trademark or game; a USPTO search is still worth doing.
+- [k] 1.3 Asset rights: art is AI-made. Keep in mind: no hero or spell should look like a known character or artist's work; answer honestly if a portal or store asks about AI content. Quick web search found no "Brimstone Valley" trademark or game.
+  - [ ] 1.3b Free name search on the USPTO trademark database (tmsearch.uspto.gov) for "Brimstone Valley".
 - [x] 1.4 Server data backups: Fly disk snapshots daily (kept 14 days) plus an encrypted off-site copy daily from a GitHub job (kept 30 days). Restore steps in `server/ADMIN.md`.
   - [x] 1.4b Second copy of `~/BrimstoneValley-backup-key.pem` kept off this Mac (the only key that opens the off-site copies).
   - [x] 1.4c Backup job is on master and runs daily at 07:23 UTC. If backup.yml changes, copy it to master too.

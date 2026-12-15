@@ -2440,44 +2440,8 @@ io.on('connection', (socket) => {
           return;
         }
 
-        if (action && action.type === 'leagueSubmitMatchResult') {
-          if (state.phase !== 'league_swap') return;
-          const opponentKey = String(action.opponentKey || '');
-          if (!opponentKey || !['player1', 'player2', 'player3', 'player4'].includes(opponentKey)) return;
-          if (opponentKey === playerKey) return;
-
-          const validPairings = getCurrentLeaguePairings(state.league4);
-          const inPairing = validPairings.some((pair) => Array.isArray(pair) && pair.includes(playerKey) && pair.includes(opponentKey));
-          if (!inPairing) return;
-
-          let winner = String(action.winner || 'draw');
-          if (!['draw', playerKey, opponentKey].includes(winner)) {
-            winner = 'draw';
-          }
-
-          const pairKey = getLeaguePairKey(playerKey, opponentKey);
-          state.league4.pendingMatchReports = state.league4.pendingMatchReports || {};
-          if (!state.league4.pendingMatchReports[pairKey]) {
-            state.league4.pendingMatchReports[pairKey] = {
-              winner,
-              reportedBy: playerKey,
-              scoreLine: String(action.scoreLine || 'played'),
-              hpDiff: Number(action.hpDiff || 0),
-              roundsPlayed: Number(action.roundsPlayed || 0),
-              remainingHealth: action.remainingHealth || {}
-            };
-          }
-
-          emitLeague4State(matchId);
-
-          const expectedReports = getCurrentLeaguePairings(state.league4).length;
-          const reportCount = Object.keys(state.league4.pendingMatchReports || {}).length;
-          const allSwapsSubmitted = ['player1', 'player2', 'player3', 'player4'].every((pk) => !!state.league4.decision.submissions[pk]);
-          if (expectedReports > 0 && reportCount >= expectedReports && allSwapsSubmitted) {
-            await finalizeLeague4Round(matchId);
-          }
-          return;
-        }
+        // League results come only from battles the server runs itself
+        // (a result sent by a player's game is ignored).
 
         if (action && action.type === 'leagueShopAction') {
           if (state.phase !== 'league_shop' || decision.type !== 'shop') return;
