@@ -2532,8 +2532,8 @@ export const SPELLS = {
   },
   elixir: {
     id: 'elixir', name: 'Elixir',
-    description: 'Removes all debuffs from an ally and grants a permanent Elixir buff (+1 Speed, +1 Armor, +1 SpellPower).',
-    spec: { targets: [{ type: 'mostDebuffs', side: 'ally' }], effects: [EFFECTS.Elixir], post: { removeDebuffs: true }, animationMs: 1200 }, animation: 'Elixir_2x2_4frames', animationPlacement: 'inplace', sound: '/images/sounds/Armor Bearer.mp3',
+    description: 'Targets the ally with the most negative effects, removes all of their negative effects and grants a permanent Elixir buff (+1 Speed, +1 Armor, +1 SpellPower).',
+    spec: { targets: [{ type: 'mostDebuffs', side: 'ally', max: 1 }], effects: [EFFECTS.Elixir], post: { removeDebuffs: true }, animationMs: 1200 }, animation: 'Elixir_2x2_4frames', animationPlacement: 'inplace', sound: '/images/sounds/Armor Bearer.mp3',
     soundVolume: 1.00,
     soundDelayMs: 300,
     soundStartTime: 0.00,
