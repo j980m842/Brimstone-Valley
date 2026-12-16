@@ -3792,7 +3792,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         <div className="bp-portrait-middle" ref={portraitMiddleRef}>
           {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
-          <MapBadge mapId={gameState?.mapId || null} inline />
+          <MapBadge mapId={gameState?.mapId || null} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} inline />
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
             <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} tieFrom={priorityHandoff.from ? (priorityHandoff.from === top ? 'up' : 'down') : null} tieLabel={priorityHandoff.label} size={84} />

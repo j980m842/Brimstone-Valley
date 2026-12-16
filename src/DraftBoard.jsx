@@ -1092,7 +1092,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           {onExitMatch || (gameMode !== 'ffa3' && !isTrial && gameState?.mapId) ? (
             <div className="db-portrait-middle">
               {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
-              <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} inline />
+              <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} round={1} inline />
             </div>
           ) : null}
           {renderPortraitSide(bottomId)}
@@ -1117,7 +1117,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   return (
     <DndProvider backend={HTML5Backend}>
-      <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} />
+      <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} round={1} />
       <div className="draft-board-root" style={{
         display: 'flex', 
         flexDirection: 'column',

@@ -3066,3 +3066,13 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .maps-market-actions { display: flex; gap: 10px; justify-content: center; position: sticky; bottom: 6px; }
 .map-badge.map-badge--inline { position: static; transform: none; padding: 1px 8px 2px; border-width: 1px; box-shadow: inset 0 0 0 2px rgba(200, 164, 90, 0.35), 0 2px 5px rgba(0, 0, 0, 0.6); }
 .map-badge--inline .map-badge-name { font-size: 0.66rem; }
+button.map-badge { cursor: pointer; font: inherit; }
+button.map-badge:hover { filter: brightness(1.15); }
+.map-badge-info { font-size: 0.8em; opacity: 0.75; margin-left: 2px; }
+.map-rules { display: flex; flex-direction: column; gap: 8px; color: #f3e6c8; }
+.map-rules-name { text-align: center; font-size: 1.3rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #f0d898; }
+.map-rules-short { text-align: center; font-weight: 700; font-size: 0.9rem; }
+.map-rules-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-family: Georgia, serif; font-size: 0.85rem; line-height: 1.4; color: #e3d3b8; }
+.map-rules-now { text-align: center; font-size: 0.85rem; font-weight: 700; padding: 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); }
+.map-rules-next { font-weight: 400; color: #b9aa98; }
+.maps-omens-round--now { box-shadow: inset 0 0 0 2px rgba(255, 214, 110, 0.9); background: rgba(90, 60, 10, 0.55); }

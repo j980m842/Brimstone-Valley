@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { OmensPattern } from './MapBadge.jsx';
 import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
@@ -7,19 +8,6 @@ import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarke
 const heroList = () => HEROES.filter((h) => h && h.draftable !== false);
 
 // The 15-round Omens pattern as a small table, so players can learn it.
-function OmensPattern() {
-  return (
-    <div className="maps-omens">
-      {OMENS_PATTERN.map(([b, c], i) => (
-        <div key={i} className="maps-omens-round">
-          <span className="maps-omens-num">{i + 1}</span>
-          <span className="maps-omens-b" title="Blessing tile">✦{b}</span>
-          <span className="maps-omens-c" title="Curse tile">☠{c}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function MarketBuilder({ onDone }) {
   const [team, setTeam] = useState(() => getMarketTeam() || []);
