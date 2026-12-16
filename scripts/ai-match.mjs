@@ -79,7 +79,7 @@ const randomPick = (pool, view) => {
 
 // ---- draft ----
 async function decideBan(level, side, s) {
-  if (isSearch(level)) return extra.chooseBan(s.availableHeroes, s, side);
+  if (isSearch(level)) return extra.chooseBan(s.availableHeroes, s, side, CFG[side]);
   return computerById(level).ai.makeBanDecision(s.availableHeroes, viewFor(s, side));
 }
 
@@ -93,13 +93,34 @@ async function decidePick(level, side, s) {
   return d;
 }
 
+// --plan "Hero:start:round2[:round3...]" (rows: front|middle|back|reserve) makes player 1
+// draft that hero first into the start row and move it to the round-2 row in
+// the first movement phase; the computer plays everything else.
+// More rows can follow (Hero:start:round2:round3...): one forced move per movement phase.
+const PLAN = args.plan ? (() => { const [hero, start, ...moves] = String(args.plan).split(':'); return { hero, start, r2: moves[0], moves }; })() : null;
+const ROWS = { front: 0, middle: 1, back: 2 };
+function slotsInRow(s, side, row) {
+  if (row === 'reserve') return s[`${side}Reserve`].map((t, i) => ({ t, i, type: 'reserve' }));
+  return s[`${side}Main`].map((t, i) => ({ t, i, type: 'main' })).filter((x) => indexToRow(x.i, side) === ROWS[row]);
+}
+
 async function runDraft(s) {
+  let planPicked = false;
   for (const action of draftActions(s.mapId)) {
     const side = action.player === 'player1' ? 'p1' : 'p2';
     const level = side === 'p1' ? P1 : P2;
     if (action.type === 'ban') {
-      const hero = await decideBan(level, side, s);
+      let hero = await decideBan(level, side, s);
+      if (PLAN && hero && hero.name === PLAN.hero) hero = s.availableHeroes.find((h) => h.name !== PLAN.hero) || null;
       if (hero) s = await processMove(s, { type: 'banHero', hero });
+    } else if (PLAN && side === 'p1' && !planPicked) {
+      planPicked = true;
+      const pick = s.availableHeroes.find((h) => h.name === PLAN.hero);
+      const open = slotsInRow(s, 'p1', PLAN.start).filter((x) => !x.t?.hero);
+      const slot = open[Math.floor(Math.random() * open.length)];
+      const hero = JSON.parse(JSON.stringify(pick));
+      if (hero.fixedPositional) hero._startingRow = PLAN.start;
+      s = await processMove(s, { type: 'draftHero', hero, player: 'player1', tileIndex: slot.i, tileType: slot.type });
     } else {
       const d = await decidePick(level, side, s);
       if (!d || !d.hero) throw new Error(`${level} made no pick`);
@@ -177,6 +198,9 @@ async function playGame() {
   };
   const mapId = MAP === 'random' ? ['grand', 'omens', 'skirmish', 'queen'][Math.floor(Math.random() * 4)] : MAP;
   if (mapId !== 'grand') applyMapToNewGame(s, mapId, {});
+  if (PLAN && !s.availableHeroes.some((h) => h.name === PLAN.hero)) {
+    s.availableHeroes[Math.floor(Math.random() * s.availableHeroes.length)] = HEROES.find((h) => h.name === PLAN.hero);
+  }
   s = await runDraft(s);
   s = await processMove(s, { type: 'startBattle' });
   snaps.push(snapshot(s, 0));
@@ -199,15 +223,39 @@ async function playGame() {
     const sequence = prio === 'p1' ? ['p1', 'p2', 'p2', 'p1'] : ['p2', 'p1', 'p1', 'p2'];
     for (let index = 0; index < sequence.length; index += 1) {
       const side = sequence[index];
-      const move = await decideMove(side === 'p1' ? P1 : P2, side, s, { sequence, index });
+      let move = null;
+      const planRow = PLAN && PLAN.moves[rounds - 1];
+      if (planRow && side === 'p1' && s._planMoved !== rounds) {
+        s = { ...s, _planMoved: rounds };
+        const all = [...s.p1Main.map((t, i) => ({ t, id: `p1:${i}` })), ...s.p1Reserve.map((t, i) => ({ t, id: `p1Reserve:${i}` }))];
+        const me = all.find((x) => x.t && x.t.hero && x.t.hero.name === PLAN.hero && isAlive(x.t));
+        const dests = slotsInRow(s, 'p1', planRow).map((x) => ({ ...x, id: x.type === 'reserve' ? `p1Reserve:${x.i}` : `p1:${x.i}` }));
+        const already = me && dests.some((d) => d.id === me.id);
+        if (me && !already) {
+          const order = [...dests.filter((d) => !d.t?.hero), ...dests.filter((d) => d.t?.hero)];
+          for (const d of order) {
+            const tried = applyMove(s, 'p1', { sourceId: me.id, destinationId: d.id });
+            if (tried !== s) { move = { sourceId: me.id, destinationId: d.id }; break; }
+          }
+        }
+      }
+      if (!move) move = await decideMove(side === 'p1' ? P1 : P2, side, s, { sequence, index });
+      if (planRow && side === 'p1' && move && move.sourceId !== move.destinationId && s._planMovedDone === rounds) {
+        // Keep the planned hero where the plan put it for round 2.
+        const at = (id) => { const [b, i] = String(id).split(':'); const t = (b === 'p1' ? s.p1Main : s.p1Reserve)[Number(i)]; return t && t.hero && t.hero.name; };
+        if (at(move.sourceId) === PLAN.hero || at(move.destinationId) === PLAN.hero) move = { sourceId: move.sourceId, destinationId: move.sourceId };
+      }
+      if (planRow && side === 'p1') s = { ...s, _planMovedDone: rounds };
       s = applyMove(s, side, move);
     }
     s = { ...s, priorityPlayer: prio === 'p1' ? 'player2' : 'player1' };
+    // Where everyone stands for the next round (after the movement phase).
+    snaps.push(snapshot(s, rounds + 0.5));
   }
   const gr = (s.lastAction && s.lastAction.gameResults) || {};
   const pick = (g) => (g ? { score: g.score, damage: g.damage, slain: g.slain, bestCast: g.bestCast ? g.bestCast.amount : 0, lost: g.lost, tieFlips: g.tieFlips } : null);
   const result = { winner: winner || 'draw', rounds, teams, mapId, stats: { p1: pick(gr.player1), p2: pick(gr.player2) } };
-  if (args.record) appendFileSync(args.record, JSON.stringify({ p1: P1, p2: P2, mapId, winner: result.winner, rounds, snaps }) + '\n');
+  if (args.record) appendFileSync(args.record, JSON.stringify({ p1: P1, p2: P2, plan: PLAN, mapId, winner: result.winner, rounds, snaps }) + '\n');
   return result;
 }
 

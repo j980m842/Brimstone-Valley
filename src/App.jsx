@@ -29,6 +29,8 @@ import AchievementsScreen from './achievements/AchievementsScreen.jsx';
 import MapsScreen from './maps/MapsScreen.jsx';
 import { chooseMapForNewGame, gameSetupForMap } from './maps/mapSettings.js';
 import DailyScreen from './daily/DailyScreen.jsx';
+import MapPick from './maps/MapPick.jsx';
+import { computerById } from './ai/computers.js';
 import { getMap } from '../shared/maps.js';
 import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
@@ -110,6 +112,9 @@ function App() {
   const [aiDifficulty, setAiDifficulty] = useState(null);
   // Set from the Daily Challenge screen: the next computer game uses this map / hero.
   const [dailySetup, setDailySetup] = useState(null);
+  // The computer chosen on the foe screen, while the player picks a map.
+  const [pendingFoe, setPendingFoe] = useState(null);
+  const [mapsBackTo, setMapsBackTo] = useState('start');
   // Trial by Fire: the guided first game against the computer.
   const [trialMode, setTrialMode] = useState(false);
   // Trial by Fire was chosen: the foe screen offers Duel a Friend too, and a
@@ -166,7 +171,7 @@ function App() {
     const phase = gameState?.phase || null;
     const battleActive = !forceDraft && phase && phase !== 'draft';
     
-    if (currentScreen === 'start' || currentScreen === 'difficulty') {
+    if (currentScreen === 'start' || currentScreen === 'difficulty' || currentScreen === 'mapPick') {
       musicPhase = 'menu';
     } else if (currentScreen === 'draft' && !battleActive) {
       musicPhase = 'draft';
@@ -788,7 +793,14 @@ function App() {
     }
   };
 
-  const handleSelectDifficulty = (difficulty) => {
+  // After choosing a computer: pick the map, unless the daily challenge sets it.
+  const handleChooseFoe = (difficulty) => {
+    if (dailySetup && dailySetup.mapId) { handleSelectDifficulty(difficulty); return; }
+    setPendingFoe(difficulty);
+    setCurrentScreen('mapPick');
+  };
+
+  const handleSelectDifficulty = (difficulty, chosenMapId = null) => {
     setTrialMode(false);
     setForceDraft(true);
     setAiDifficulty(difficulty);
@@ -817,9 +829,9 @@ function App() {
     
     // Trigger connection and reset
     newLocalSocket._emit('connect');
-    // A random map from the ones turned on in the Maps menu, or the daily
-    // challenge's map and hero.
-    let setup = chooseMapForNewGame();
+    // The map the player chose, or a random one from those turned on in the
+    // Maps menu; the daily challenge can set the map and a hero.
+    let setup = (chosenMapId && gameSetupForMap(chosenMapId)) || chooseMapForNewGame();
     if (dailySetup) {
       if (dailySetup.mapId) setup = gameSetupForMap(dailySetup.mapId) || setup;
       if (dailySetup.hero) setup = { ...setup, includeHeroes: [dailySetup.hero] };
@@ -936,7 +948,15 @@ function App() {
         )}
         {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
         {currentScreen === 'maps' && (
-          <MapsScreen onBack={() => setCurrentScreen('start')} />
+          <MapsScreen backLabel={mapsBackTo === 'mapPick' ? '← Back to Choose the Battlefield' : undefined} onBack={() => { setCurrentScreen(mapsBackTo); setMapsBackTo('start'); }} />
+        )}
+        {currentScreen === 'mapPick' && pendingFoe && (
+          <MapPick
+            foeName={computerById(pendingFoe)?.name || null}
+            onPick={(mapId) => { const foe = pendingFoe; setPendingFoe(null); handleSelectDifficulty(foe, mapId); }}
+            onOpenMaps={() => { setMapsBackTo('mapPick'); setCurrentScreen('maps'); }}
+            onBack={() => { setPendingFoe(null); setCurrentScreen('difficulty'); }}
+          />
         )}
         {currentScreen === 'daily' && (
           <DailyScreen
@@ -989,7 +1009,7 @@ function App() {
         {currentScreen === 'difficulty' && (
           <DifficultySelect
             trial={trialChoosing}
-            onSelectDifficulty={trialChoosing ? startTrial : handleSelectDifficulty}
+            onSelectDifficulty={trialChoosing ? startTrial : handleChooseFoe}
             onDuelFriend={() => handleSelectMode('trialDuel')}
             highlight={!trialChoosing && dailySetup && (dailySetup.levels || dailySetup.note) ? dailySetup : null}
             onBack={() => { setDailySetup(null); handleBackToMenu(); }}

@@ -66,7 +66,7 @@ function MarketBuilder({ onDone }) {
   );
 }
 
-export default function MapsScreen({ onBack }) {
+export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu' }) {
   const [enabled, setEnabled] = useState(getEnabledMaps);
   const [team, setTeam] = useState(getMarketTeam);
   const [building, setBuilding] = useState(false);
@@ -89,7 +89,7 @@ export default function MapsScreen({ onBack }) {
   return (
     <div className="bv-menu duel-screen maps-screen">
       <h1 className="bv-menu-heading">Maps</h1>
-      <div className="lb-small maps-note">Each game against the computer starts on a random map from the ones turned on here.</div>
+      <div className="lb-small maps-note">When you choose Random for a game against the computer, it picks from the maps turned on here. Games against other players can be on any map.</div>
       {MAPS.map((m) => {
         const on = enabled.includes(m.id);
 
@@ -107,15 +107,15 @@ export default function MapsScreen({ onBack }) {
             {m.id === 'omens' ? <OmensPattern /> : null}
             {m.id === 'market' ? (
               <div className="maps-market-summary">
-                {team ? <span>Your team: {team.join(', ')} ({teamCost(team)} gold)</span> : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up.'}</span>}
+                {team ? <span>Your team: {team.join(', ')} ({teamCost(team)} gold)</span> : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up against the computer.'}</span>}
                 <button type="button" className="bv-menu-btn bv-menu-btn--bronze maps-btn" onClick={() => setBuilding(true)}>{team ? 'Change team' : 'Hire your team'}</button>
               </div>
             ) : null}
           </div>
         );
       })}
-      {enabled.length === 0 ? <div className="bv-menu-panel duel-panel duel-note">With every map off, games use Grand Battlefield.</div> : null}
-      <button className="bv-menu-back" onClick={onBack}>← Back to Main Menu</button>
+      {enabled.length === 0 ? <div className="bv-menu-panel duel-panel duel-note">With every map off, Random uses Grand Battlefield.</div> : null}
+      <button className="bv-menu-back" onClick={onBack}>{backLabel}</button>
     </div>
   );
 }

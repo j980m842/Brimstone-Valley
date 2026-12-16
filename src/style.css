@@ -3117,3 +3117,7 @@ button.map-badge:hover { filter: brightness(1.15); }
 .daily-card-stats span { font-size: 0.7rem; color: #b9aa98; }
 .daily-card-guest { font-size: 0.78rem; color: #e8d6b4; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .bv-menu-daily-line { font-size: 0.62em; letter-spacing: 0.04em; opacity: 0.9; }
+
+/* Map choice before a game against the computer (shares the foe list look). */
+.map-pick-btn { padding-left: 20px; }
+.map-pick-btn--locked { filter: grayscale(0.5) brightness(0.8); }

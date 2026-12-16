@@ -16,6 +16,7 @@ import { deepClone, keepMapEffect, recomputeModifiers, indexToRow } from '../../
 import { omensForRound, OMEN_EFFECTS, teamSize } from '../../shared/maps.js';
 import { evaluateHeroPoints } from './easyAI.js';
 import { HERO_WIN_RATES } from './heroWinRates.js';
+import { MNEMOS_WEIGHTS } from './mnemosWeights.js';
 
 // ---- tuning ----
 const WIN_SCORE = 10000;
@@ -78,11 +79,35 @@ function sideValue(state, side) {
 
 const sideHasLivingHero = (state, side) => [...(state[`${side}Main`] || []), ...(state[`${side}Reserve`] || [])].some(isAlive);
 
-export function evaluate(state, side) {
+// Learned scoring (Mnemos): what each hero is worth alive in each row, plus
+// health, armor, minions and priority, fitted to thousands of recorded games.
+function learnedSideValue(state, side) {
+  const W = MNEMOS_WEIGHTS;
+  let total = 0;
+  const add = (tile, rowIndex) => {
+    if (!isAlive(tile)) return;
+    const hero = tile.hero;
+    if (hero.isMinion || tile._revivedExtra) { total += W.minion; return; }
+    const rows = W.rows[hero.name];
+    total += rows ? Number(rows[rowIndex] || 0) : 0;
+    total += W.health * Number(tile.currentHealth ?? hero.health ?? 0);
+    total += W.armor * Number(tile.currentArmor ?? hero.armor ?? 0);
+    if (hero._queen) total += 2; // The Throne: losing her loses the game
+  };
+  (state[`${side}Main`] || []).forEach((tile, i) => add(tile, indexToRow(i, side)));
+  (state[`${side}Reserve`] || []).forEach((tile) => add(tile, 3));
+  return total;
+}
+
+export function evaluate(state, side, cfg = null) {
   const winner = state.winner || null;
   if (winner) {
     if (winner === 'draw') return 0;
     return sideOf(winner) === side ? WIN_SCORE : -WIN_SCORE;
+  }
+  if (cfg && cfg.learned) {
+    const prio = state.priorityPlayer ? (sideOf(state.priorityPlayer) === side ? 1 : -1) : 0;
+    return learnedSideValue(state, side) - learnedSideValue(state, other(side)) + MNEMOS_WEIGHTS.priority * prio;
   }
   return sideValue(state, side) - sideValue(state, other(side));
 }
@@ -229,7 +254,7 @@ async function playRound(state) {
 // the round after it with nobody moving.
 async function scoreAfterRound(state, side, cfg = DEFAULT_SETTINGS) {
   const first = await playRound(state);
-  const firstScore = evaluate(first, side);
+  const firstScore = evaluate(first, side, cfg);
   const weight = cfg.secondRoundWeight;
   const extra = Math.max(1, Number(cfg.lookRounds || 1));
   if (first.winner || !(weight > 0)) return firstScore;
@@ -238,7 +263,7 @@ async function scoreAfterRound(state, side, cfg = DEFAULT_SETTINGS) {
   for (let i = 0; i < extra && !later.winner; i += 1) {
     later = await playRound({ ...later, priorityPlayer: later.priorityPlayer === 'player1' ? 'player2' : 'player1' });
   }
-  return (1 - weight) * firstScore + weight * evaluate(later, side);
+  return (1 - weight) * firstScore + weight * evaluate(later, side, cfg);
 }
 
 // ---- quick guess used to order moves before playing them out ----
@@ -410,12 +435,20 @@ function staticSlotScore(state, side, hero, slot) {
   }
 }
 
+// What the learned scoring says this hero is worth starting in this slot.
+function learnedSlotValue(hero, slot, side) {
+  const rows = MNEMOS_WEIGHTS.rows[hero?.name];
+  if (!rows) return 0;
+  return Number(rows[slot.type === 'reserve' ? 3 : indexToRow(slot.index, side)] || 0);
+}
+
 export async function choosePick(pool, state, side, mapId = null, options = {}) {
   const slots = validDraftSlots(state, side, mapId);
   if (!pool?.length || !slots.length) return null;
   const cfg = cfgOf(options);
   const clock = makeClock(cfg.timeLimitMs);
-  const heroes = [...pool].sort((a, b) => winRateOf(b) - winRateOf(a)).slice(0, cfg.draftHeroKeep);
+  const bestRow = (h) => Math.max(...((MNEMOS_WEIGHTS.rows[h?.name]) || [0]));
+  const heroes = [...pool].sort((a, b) => (cfg.learned ? bestRow(b) - bestRow(a) : winRateOf(b) - winRateOf(a))).slice(0, cfg.draftHeroKeep);
   const enemyPlaced = placedCount(state, other(side));
 
   let best = null;
@@ -432,9 +465,9 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
         clock.tick();
         if (inBrowser && clock.count % 3 === 0) await yieldToPage();
         value = await scoreAfterRound({ ...placed, priorityPlayer: 'player1', roundNumber: 0, mapId, winner: null }, side, cfg);
-        value += heroWorth(hero) * 0.5;
+        value += cfg.learned ? learnedSlotValue(hero, slot, side) * 0.5 : heroWorth(hero) * 0.5;
       } else {
-        value = heroWorth(hero) * 3 + score * 0.1;
+        value = cfg.learned ? learnedSlotValue(hero, slot, side) * 3 + score * 0.01 : heroWorth(hero) * 3 + score * 0.1;
       }
       if (!best || value > best.value) best = { hero, slot, value };
     }
@@ -442,9 +475,11 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
   return best ? { hero: best.hero, slotIndex: best.slot.index, slotType: best.slot.type } : null;
 }
 
-export function chooseBan(pool, state, side) {
+export function chooseBan(pool, state, side, options = {}) {
   if (!pool?.length) return null;
-  return [...pool].sort((a, b) => winRateOf(b) - winRateOf(a))[0];
+  const cfg = cfgOf(options);
+  const strength = (h) => (cfg.learned ? Math.max(...((MNEMOS_WEIGHTS.rows[h?.name]) || [0])) : winRateOf(h));
+  return [...pool].sort((a, b) => strength(b) - strength(a))[0];
 }
 
 // ---- what the game calls (the computer is player 2) ----
@@ -453,7 +488,7 @@ export function chooseBan(pool, state, side) {
 export function createComputer(options = {}) {
   const cfg = cfgOf(options);
   return {
-    makeBanDecision: async (availableHeroes, boardState = null) => chooseBan(availableHeroes, boardState || {}, 'p2'),
+    makeBanDecision: async (availableHeroes, boardState = null) => chooseBan(availableHeroes, boardState || {}, 'p2', options),
     makePickDecision: async (availableHeroes, boardState, context = {}) => {
       if (!boardState) return null;
       return choosePick(availableHeroes, boardState, 'p2', context?.mapId || null, cfg);
