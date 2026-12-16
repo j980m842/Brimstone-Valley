@@ -29,6 +29,8 @@
  */
 
 import { executeRound } from '../src/battleEngine.js';
+import { createGameStats, createRoundTracker, gameSummary } from './gameStats.js';
+import { omensForRound, OMEN_EFFECTS } from './maps.js';
 
 let heroInstanceCounter = 1;
 
@@ -83,6 +85,29 @@ export function indexToRow(index, boardName = 'p1') {
   const tileNum = indexToTileNumber(index, boardName);
   if (!tileNum) return 0;
   return Math.floor((tileNum - 1) / 3); // 0=front,1=middle,2=back
+}
+
+// Map effects (e.g. Shrine of Omens): carried on the hero for the round.
+// They always sit in the first effect slot, count toward the 4-effect limit,
+// and spells can't remove them (they come straight back).
+export function keepMapEffect(tile) {
+  try {
+    if (!tile || !tile.hero || !tile.hero._mapEffect) return false;
+    if (tile._dead || (typeof tile.currentHealth === 'number' && tile.currentHealth <= 0)) return false;
+    const effects = (tile.effects || []).filter(Boolean);
+    const idx = effects.findIndex((e) => e._mapEffect);
+    let changed = false;
+    if (idx === -1) { effects.unshift({ ...tile.hero._mapEffect }); changed = true; }
+    else if (idx !== 0) { const [m] = effects.splice(idx, 1); effects.unshift(m); changed = true; }
+    let visible = effects.filter((e) => !e._hidden).length;
+    while (visible > 4) {
+      const i = effects.findIndex((e) => !e._hidden && !e._mapEffect);
+      if (i === -1) break;
+      effects.splice(i, 1); visible -= 1; changed = true;
+    }
+    if (changed) { tile.effects = effects; recomputeModifiers(tile); }
+    return changed;
+  } catch (e) { return false; }
 }
 
 export function recomputeModifiers(tile) {
@@ -723,8 +748,16 @@ export async function processMove(gameState, action, io = null, options = {}) {
         newState[reserveKey] = reserve;
       }
 
-      // Remove from availableHeroes
-      newState.availableHeroes = (newState.availableHeroes || []).filter(h => h.name !== hero.name);
+      if (newState.marketTeams && newState.marketTeams[player]) {
+        // Mercenary Market: placing one of your own hired heroes.
+        const team = [...newState.marketTeams[player]];
+        const at = team.findIndex((h) => h && h.name === hero.name);
+        if (at >= 0) team.splice(at, 1);
+        newState.marketTeams = { ...newState.marketTeams, [player]: team };
+      } else {
+        // Remove from availableHeroes
+        newState.availableHeroes = (newState.availableHeroes || []).filter(h => h.name !== hero.name);
+      }
       newState.step = (newState.step || 0) + 1; // Advance after pick
       break;
     case 'banHero':
@@ -759,6 +792,47 @@ export async function processMove(gameState, action, io = null, options = {}) {
       const speedMultiplier = Math.max(1, Number(action.speedMultiplier || 1));
       let actionSeq = 0;
       stepQueue = [];
+      // Shrine of Omens: whoever stands on this round's Blessing / Curse tile
+      // gets it for the round (duration 1: it wears off as the round ends).
+      if (newState.mapId === 'omens') {
+        try {
+          for (const key of ['p1Main', 'p2Main', 'p1Reserve', 'p2Reserve']) {
+            (newState[key] || []).forEach((t) => {
+              if (t && t.hero && t.hero._mapEffect) delete t.hero._mapEffect;
+              if (t && Array.isArray(t.effects) && t.effects.some((e) => e && e._mapEffect)) { t.effects = t.effects.filter((e) => !(e && e._mapEffect)); try { recomputeModifiers(t); } catch (e) {} }
+            });
+          }
+          const om = omensForRound(newState.roundNumber);
+          for (const [side, key] of [['player1', 'p1Main'], ['player2', 'p2Main']]) {
+            for (const kind of ['blessing', 'curse']) {
+              const tile = (newState[key] || [])[om[side][kind]];
+              if (!tile || !tile.hero || tile._dead || (typeof tile.currentHealth === 'number' && tile.currentHealth <= 0)) continue;
+              tile.effects = (tile.effects || []).filter((e) => !(e && e._mapEffect));
+              tile.hero._mapEffect = { ...OMEN_EFFECTS[kind] };
+              keepMapEffect(tile);
+            }
+          }
+        } catch (e) { /* ignore */ }
+      }
+      // Achievement stats for this game (damage, kills, best cast), kept
+      // with the state between rounds.
+      let statsTracker = null;
+      try {
+        if (!newState.gameStats || typeof newState.gameStats !== 'object') newState.gameStats = createGameStats();
+        for (const b of ['p1Main', 'p2Main', 'p3Main', 'p1Reserve', 'p2Reserve', 'p3Reserve']) {
+          (newState[b] || []).forEach((t) => { if (t && t.hero) ensureHeroInstanceId(t); });
+        }
+        if (!newState.gameStats.mapId && newState.mapId) {
+          newState.gameStats.mapId = newState.mapId;
+          if (newState.marketCost) newState.gameStats.marketCost = { ...newState.marketCost };
+        }
+        if (!newState.gameStats.teams) {
+          // Each side's heroes as the battle starts (for wins with each hero).
+          const names = (pre) => [...(newState[`${pre}Main`] || []), ...(newState[`${pre}Reserve`] || [])].filter((t) => t && t.hero && t.hero.name).map((t) => t.hero.name);
+          newState.gameStats.teams = { player1: names('p1'), player2: names('p2'), ...(newState.p3Main ? { player3: names('p3') } : {}) };
+        }
+        statsTracker = createRoundTracker(newState.gameStats, newState, { twoPlayer: newState.gameMode !== 'ffa3' });
+      } catch (e) { statsTracker = null; }
       try {
         const result = await executeRound(
           {
@@ -802,6 +876,17 @@ export async function processMove(gameState, action, io = null, options = {}) {
                 };
               }
               newState.lastAction = lastAction;
+              if (lastAction && statsTracker) {
+                try {
+                  statsTracker.observe(lastAction, { p1Main: nb1, p2Main: nb2, p3Main: nb3, p1Reserve: nr1, p2Reserve: nr2, p3Reserve: nr3 });
+                  // The game is over: each side's results ride on the winning step.
+                  if (lastAction.winner && (lastAction.type === 'gameEnd' || lastAction.type === 'roundComplete')) {
+                    const st = { p1Main: nb1, p2Main: nb2, p3Main: nb3, p1Reserve: nr1, p2Reserve: nr2, p3Reserve: nr3 };
+                    const sides = newState.gameMode === 'ffa3' ? ['player1', 'player2', 'player3'] : ['player1', 'player2'];
+                    lastAction.gameResults = Object.fromEntries(sides.map((side) => [side, gameSummary(st, newState.gameStats, side, lastAction.winner)]));
+                  }
+                } catch (e) { /* stats never break a round */ }
+              }
               if (lastAction) {
                 generatedStepCount += 1;
                 if (stepQueue.length < maxStepQueueLength) {
@@ -819,6 +904,7 @@ export async function processMove(gameState, action, io = null, options = {}) {
             realtimeDelays: false
           }
         );
+        try { if (statsTracker) statsTracker.finish(); } catch (e) { /* ignore */ }
         if (result && result.lastCastActionBySide) {
           newState.lastCastActionBySide = result.lastCastActionBySide;
         }

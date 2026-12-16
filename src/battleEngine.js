@@ -37,7 +37,7 @@ import { buildPayloadFromSpec, applyEffectsToTile, capHealingEffectDuration, HEA
 import { getSpellById, SPELLS } from './spells.js';
 import { EFFECTS } from './effects.js';
 import { HEROES } from './heroes.js';
-import { incEnergy, findTileInBoards, recomputeModifiers, applyPayloadToTarget, ensureHeroInstanceId } from '../shared/gameLogic.js';
+import { incEnergy, findTileInBoards, recomputeModifiers, applyPayloadToTarget, ensureHeroInstanceId, keepMapEffect } from '../shared/gameLogic.js';
 
 // Configurable default reaction animation delay (ms) used when showing reaction pulses
 // Increased to 1000ms so reaction procs (e.g., Prayer, Bleed reactions)
@@ -621,8 +621,24 @@ function getCastOrder(casts = [], p1Board = [], p2Board = [], p3Board = [], prio
   return { ordered, priorityPlayer: nextPriority, head };
 }
 
+// Every cast gets an id; effects it applies carry it, so later damage from
+// those effects (poison ticks and so on) can be credited to the cast.
+let castUidSeq = 0;
+const clearCastUid = () => { if (activeCastTile) { try { delete activeCastTile._castUid; } catch (e) {} activeCastTile = null; } };
+let activeCastTile = null;
+
 export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p1Reserve = [], p2Reserve = [], p3Reserve = [], addLog, priorityPlayer = 'player1', roundNumber = 1, lastCastActionBySide = null, gameMode = null }, { castDelayMs = 700, onStep, postEffectDelayMs = 0, reactionDelayMs = 1000, postCastDelayMs = 500, quiet = false, speedMultiplier = 1, rowBasicAttackWhenSlotEmpty = true, realtimeDelays = true } = {}) {
   const normalizedSpeedMultiplier = Math.max(1, Number(speedMultiplier || 1));
+  // Map effects can't be removed: put them back before each step is shown.
+  const keepAllMapEffects = () => { try { for (const arr of [cP1, cP2, cP3]) (arr || []).forEach(keepMapEffect); } catch (e) { /* ignore */ } };
+  if (typeof onStep === 'function') {
+    const rawOnStep = onStep;
+    onStep = (snap) => {
+      keepAllMapEffects();
+      try { if (snap) for (const arr of [snap.p1Board, snap.p2Board, snap.p3Board]) (arr || []).forEach(keepMapEffect); } catch (e) { /* ignore */ }
+      return rawOnStep(snap);
+    };
+  }
   // When the caller only collects steps to play back later, waiting in real
   // time just delays the first step. The step durations are unchanged.
   const waitMs = (ms) => (realtimeDelays ? new Promise(res => setTimeout(res, ms)) : Promise.resolve());
@@ -1018,7 +1034,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             // Emit UI step BEFORE applying damage (so animation shows pre-damage state)
             try {
               if (typeof onStep === 'function') {
-                const lastAction = { type: 'effectPulse', target: { boardName, index: idx }, source: applierRef ? { boardName: applierRef.boardName, index: applierRef.index } : { boardName, index: idx }, effectName: effect.name, action: 'damage', amount: finalPulseDamage, effectIndex: ei };
+                const lastAction = { type: 'effectPulse', target: { boardName, index: idx }, source: applierRef ? { boardName: applierRef.boardName, index: applierRef.index } : { boardName, index: idx }, effectName: effect.name, action: 'damage', amount: finalPulseDamage, effectIndex: ei, castUid: effect.appliedByCastUid || null };
                 onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction });
               }
             } catch (e) {}
@@ -1970,6 +1986,18 @@ function slotForIndex(boardName, idx) {
 }
 
 function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
+  // The Throne map: a side whose Queen has fallen has lost, even with
+  // other heroes standing.
+  const isAliveTile = (t) => t && t.hero && !t._dead && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0);
+  const hasQueen = (b) => (b || []).some(t => t && t.hero && t.hero._queen);
+  const queenUp = (b) => (b || []).some(t => isAliveTile(t) && t.hero._queen);
+  if (hasQueen(p1Board) || hasQueen(p2Board)) {
+    const q1 = queenUp(p1Board);
+    const q2 = queenUp(p2Board);
+    if (!q1 && !q2) return (priorityPlayer === 'player1' || priorityPlayer === 'player2') ? priorityPlayer : 'draw';
+    if (!q1) return 'player2';
+    if (!q2) return 'player1';
+  }
   const aliveP1 = (p1Board || []).some(t => t && t.hero && !t._dead);
   const aliveP2 = (p2Board || []).some(t => t && t.hero && !t._dead);
   const aliveP3 = (p3Board || []).some(t => t && t.hero && !t._dead);
@@ -2175,6 +2203,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
   const MAX_CAST_RESOLUTIONS_PER_ROUND = 1200;
   let castResolutions = 0;
   while (pendingCasts.length > 0) {
+    clearCastUid();
+    keepAllMapEffects();
     castResolutions += 1;
     if (castResolutions > MAX_CAST_RESOLUTIONS_PER_ROUND) {
       addLog && addLog(`Cast resolution safety cap reached (${MAX_CAST_RESOLUTIONS_PER_ROUND}) - ending round early to prevent hang.`);
@@ -2405,6 +2435,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
 
     // The cast goes ahead: now a tie it won passes priority to the other side.
     priorityPlayer = priorityIfCast;
+    const castUid = `${roundNumber}.${++castUidSeq}`;
+    try { if (src && src.tile) { src.tile._castUid = castUid; activeCastTile = src.tile; } } catch (e) {}
 
     // Spend energy before resolving the spell so targeting/priority checks use post-spend energy.
     try {
@@ -5588,7 +5620,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       type: 'cast',
       caster: { boardName: src.boardName, index: src.index },
       spellId: cast.payload && cast.payload.spellId ? cast.payload.spellId : (runtimePayload && runtimePayload.spellId ? runtimePayload.spellId : null),
-      results: actionResults.map(r => ({ target: r.target, applied: (r.applied && r.applied.deferred) ? null : r.applied, effectsApplied: r.effectsApplied, phase: r.phase, descriptorIndex: (typeof r.descriptorIndex === 'number') ? r.descriptorIndex : null }))
+      results: actionResults.map(r => ({ target: r.target, applied: (r.applied && r.applied.deferred) ? null : r.applied, effectsApplied: r.effectsApplied, phase: r.phase, descriptorIndex: (typeof r.descriptorIndex === 'number') ? r.descriptorIndex : null })),
+      castUid
     };
     if (runtimePayload && runtimePayload._copiedSpellId) {
       lastAction.copiedSpellId = runtimePayload._copiedSpellId;
@@ -6379,6 +6412,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       if (pendingCasts.length > 0) addLog && addLog(`Found ${pendingCasts.length} pending cast(s) after re-collect`);
     } catch (e) {}
   }
+  clearCastUid();
 
   // (Death processing handled immediately after each cast now.)
 
@@ -6402,6 +6436,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           return !(typeof p.duration === 'number' && p.duration <= 0);
         });
       }
+      if (t.hero._mapEffect && !t.effects.some(e => e && e._mapEffect)) delete t.hero._mapEffect;
       // After removing expired effects, recompute modifiers so stats update
       try { recomputeModifiers(t); } catch (e) {}
     });

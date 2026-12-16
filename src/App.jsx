@@ -25,6 +25,11 @@ import AsyncMatchSocket from './online/AsyncMatchSocket.js';
 import * as asyncApi from './online/asyncApi.js';
 import * as cloudSync from './online/cloudSync.js';
 import AccountModal from './online/AccountModal.jsx';
+import AchievementsScreen from './achievements/AchievementsScreen.jsx';
+import MapsScreen from './maps/MapsScreen.jsx';
+import { chooseMapForNewGame } from './maps/mapSettings.js';
+import { getMap } from '../shared/maps.js';
+import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
 import { syncExperience, watchIdentityForExperience } from './experience.js';
 import UpdateBanner from './UpdateBanner.jsx';
@@ -409,6 +414,14 @@ function App() {
   // ---------- account ----------
   const [who, setWho] = useState(() => asyncApi.getIdentity());
   const [accountOpen, setAccountOpen] = useState(false);
+  // The results card after a game can ask for the account window; achievements
+  // saved on this device while offline are sent once the app opens.
+  useEffect(() => {
+    const open = () => setAccountOpen(true);
+    window.addEventListener('bv-open-account', open);
+    flushAchievements().catch(() => {});
+    return () => window.removeEventListener('bv-open-account', open);
+  }, []);
   useEffect(() => {
     const onId = () => {
       setWho(asyncApi.getIdentity());
@@ -633,6 +646,14 @@ function App() {
       setCurrentScreen('leaderboard');
       return;
     }
+    if (mode === 'achievements') {
+      setCurrentScreen('achievements');
+      return;
+    }
+    if (mode === 'maps') {
+      setCurrentScreen('maps');
+      return;
+    }
     if (mode === 'openMatches') {
       setMatchesNotice('');
       setDuelsRefreshKey((k) => k + 1);
@@ -789,7 +810,8 @@ function App() {
     
     // Trigger connection and reset
     newLocalSocket._emit('connect');
-    newLocalSocket.emit('resetGame');
+    // A random map from the ones turned on in the Maps menu.
+    newLocalSocket.emit('resetGame', chooseMapForNewGame());
     
     setCurrentScreen('draft');
   };
@@ -879,6 +901,10 @@ function App() {
         src={getAssetPath("/images/background/BSVBackground.webp")}
         alt=""
       />
+      {/* Maps: until each has its own art, a colored wash over the background. */}
+      {(currentScreen === 'draft' || currentScreen === 'battle' || inBattle) && gameState && gameState.mapId && getMap(gameState.mapId).tint ? (
+        <div className="map-tint" style={{ background: getMap(gameState.mapId).tint }} aria-hidden="true" />
+      ) : null}
       
       <div className="app-content">
         {currentScreen === 'start' && (
@@ -895,6 +921,12 @@ function App() {
           />
         )}
         {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
+        {currentScreen === 'maps' && (
+          <MapsScreen onBack={() => setCurrentScreen('start')} />
+        )}
+        {currentScreen === 'achievements' && (
+          <AchievementsScreen onBack={() => setCurrentScreen('start')} onAccount={() => setAccountOpen(true)} />
+        )}
         {currentScreen === 'leaderboard' && (
           <LeaderboardScreen onBack={() => setCurrentScreen('start')} onAccount={() => setAccountOpen(true)} />
         )}

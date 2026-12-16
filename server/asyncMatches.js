@@ -21,6 +21,7 @@ import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
+import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked } from '../shared/achievements.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -595,6 +596,80 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     }
     if (changed) savePlayers();
     return { ok: true, id: p.id, name: p.name, experience: p.experience || null };
+  }));
+
+  // ---------- achievements (accounts only) ----------
+  const HERO_NAMES = new Set(HEROES.map((h) => h && h.name).filter(Boolean));
+  const RECENT_GAMES_KEPT = 300; // game ids remembered so a game counts once
+  const needAccount = (p) => {
+    if (!p.username) throw new HttpError(403, 'Make an account to save achievements');
+  };
+  const achievementView = (p) => {
+    const progress = p.achievements || {};
+    const level = levelFor(totalPoints(progress));
+    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null };
+  };
+  const achievementLimit = limit(120, 60 * 60 * 1000, 'Too many updates. Try again later', byPlayer);
+
+  router.get('/achievements', handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    return { ok: true, ...achievementView(p) };
+  }));
+
+  // One finished game: { game: gameSummary }. Counted once per game id.
+  router.post('/achievements/game', achievementLimit, handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    const game = (req.body && req.body.game) || {};
+    const gameId = String(game.gameId || '').slice(0, 80);
+    if (!/^[A-Za-z0-9:_-]{8,80}$/.test(gameId)) throw new HttpError(400, 'Bad game');
+    const before = p.achievements || {};
+    const recent = Array.isArray(p.achievementGames) ? p.achievementGames : [];
+    if (recent.includes(gameId)) {
+      return { ok: true, duplicate: true, ...compareProgress(before, before), ...achievementView(p) };
+    }
+    const clean = {
+      won: !!game.won,
+      score: game.score,
+      damage: game.damage,
+      slain: game.slain,
+      bestCast: game.bestCast,
+      rounds: game.rounds,
+      lost: game.lost,
+      tieFlips: game.tieFlips,
+      mapId: typeof game.mapId === 'string' ? game.mapId.slice(0, 20) : null,
+      marketCost: game.marketCost,
+      heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
+    };
+    const after = addGame(before, clean);
+    p.achievements = after;
+    p.achievementGames = [...recent, gameId].slice(-RECENT_GAMES_KEPT);
+    savePlayers();
+    return { ok: true, ...compareProgress(before, after), ...achievementView(p) };
+  }));
+
+  // Story progress: { towerLevel, towerBosses, trial, story: { arc: { nodes, done } } }.
+  router.post('/achievements/progress', achievementLimit, handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    const before = p.achievements || {};
+    const after = addProgress(before, (req.body && req.body.progress) || {});
+    p.achievements = after;
+    savePlayers();
+    return { ok: true, ...compareProgress(before, after), ...achievementView(p) };
+  }));
+
+  // Choose a title you've unlocked (or none).
+  router.post('/achievements/title', handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    const want = req.body && req.body.title ? String(req.body.title) : null;
+    const view = achievementView(p);
+    if (want && !view.titles.includes(want)) throw new HttpError(400, 'That title is still locked');
+    p.title = want;
+    savePlayers();
+    return { ok: true, ...achievementView(p) };
   }));
 
   // Top players, and where the asking player stands.

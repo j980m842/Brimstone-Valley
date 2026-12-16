@@ -40,6 +40,11 @@ import getAssetPath from './utils/assetPath';
 import sfxManager from './SfxManager';
 import resolveSpellSoundProfile from './utils/spellAudio';
 import { getStepDecoder } from '../shared/statePatch.js';
+import { recordProgress } from './achievements/achievementsClient.js';
+import GameResults from './achievements/GameResults.jsx';
+import MapBadge, { omenClass } from './maps/MapBadge.jsx';
+// Shrine of Omens: gives each battle tile its glow / next-round shading.
+const OmenContext = React.createContext(null);
 
 const keyedSpriteCache = new Map();
 
@@ -460,6 +465,8 @@ function SpellSprite({ spellId, cfg, frameMs = 600 }) {
 }
 
 function SmallTile({ tile, movement, player, index, isReserve = false, events = [], effectPrecastMap = null, onHoverTile = null, onUnhoverTile = null, onEffectHover = null, onEffectOut = null, onTileWheel = null, onShowCard = null }) {
+  const omenFor = React.useContext(OmenContext);
+  const omen = (!isReserve && omenFor) ? omenFor(player, index) : '';
   const isEmpty = !tile || !tile.hero;
   const isMineTile = !!(isEmpty && tile && tile._tileState === 'mine');
   const token = tile && tile.id ? tile.id : (isReserve ? `${player}:reserve:${index}` : `${player}:${index}`);
@@ -485,7 +492,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
 
   if (isEmpty) {
     return (
-      <div className="bp-tile-row">
+      <div className={`bp-tile-row ${omen}`}>
         <div
           className={`db-tile db-tile-empty ${hover ? 'db-tile-can-drop' : ''} ${tapClasses}`}
           data-token={token}
@@ -519,7 +526,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
     const name = tile.hero?.name || 'Unknown';
     const token = tile && tile.id ? tile.id : `${player}:${index}`;
     return (
-      <div className="bp-tile-row">
+      <div className={`bp-tile-row ${omen}`}>
         <div
           className={`db-tile db-tile-dead ${hover ? 'db-tile-can-drop' : ''} ${tapClasses}`}
           data-token={token}
@@ -579,7 +586,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   const hideCasterSprite = !!((events || []).some(ev => ev && ev.kind === 'hide-caster'));
 
     return (
-    <div className="bp-tile-row">
+    <div className={`bp-tile-row ${omen}`}>
       <div
         className={`db-tile db-tile-occupied ${canDragHero ? 'db-tile-can-drag' : ''} ${hover ? 'db-tile-highlight-over' : ''} ${((events||[]).some(ev=>ev.kind==='cast' || ev.kind==='precast')) ? 'bp-cast-glow' : ''} ${((events||[]).some(ev=>ev.kind==='damage')) ? 'bp-damage-shake' : ''} ${((events||[]).some(ev=>ev.kind==='heal')) ? 'bp-heal-glow' : ''} ${((events||[]).some(ev=>ev.kind==='effect-glow')) ? 'bp-effect-glow' : ''} ${((events||[]).some(ev=>ev.kind==='augment-glow')) ? 'bp-augment-glow' : ''} ${tapClasses}`}
         data-token={token}
@@ -1523,9 +1530,24 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState, normalizedBattleSpeed]);
 
+  // This game's results for the player's side (score, damage, achievements),
+  // carried on the step that ends the game.
+  const mySideKey = localSide === 'p2' ? 'player2' : localSide === 'p3' ? 'player3' : 'player1';
+  const [gameResult, setGameResult] = useState(null);
+  const [resultsOpen, setResultsOpen] = useState(true);
+  useEffect(() => {
+    const r = gameState && gameState.lastAction && gameState.lastAction.gameResults;
+    if (r && r[mySideKey] && (!gameResult || gameResult.gameId !== r[mySideKey].gameId)) setGameResult(r[mySideKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameState?.lastAction, mySideKey]);
+  const openAccount = () => { try { window.dispatchEvent(new Event('bv-open-account')); } catch (e) { /* ignore */ } };
+
   // Finishing a Trial by Fire game makes the player Experienced.
   useEffect(() => {
-    if (gameOver && trial) setExperience('experienced');
+    if (gameOver && trial) {
+      setExperience('experienced');
+      recordProgress({ trial: true });
+    }
   }, [gameOver, trial]);
 
   useEffect(() => {
@@ -3770,6 +3792,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         <div className="bp-portrait-middle" ref={portraitMiddleRef}>
           {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
+          <MapBadge mapId={gameState?.mapId || null} inline />
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
             <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} tieFrom={priorityHandoff.from ? (priorityHandoff.from === top ? 'up' : 'down') : null} tieLabel={priorityHandoff.label} size={84} />
@@ -3848,7 +3871,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             </div>
           );
 
+  // Shrine of Omens: this round's tiles glow, next round's are shaded.
+  const omenTileClass = gameState?.mapId === 'omens'
+    ? (player, index) => omenClass(player === 'p2' ? 'player2' : 'player1', index, displayedRoundNumber)
+    : null;
   return (
+    <OmenContext.Provider value={omenTileClass}>
+    {!usePortrait ? <MapBadge mapId={gameState?.mapId || null} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
     <div className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
       {!usePortrait && (
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
@@ -3896,6 +3925,20 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       )}
 
       {/* Movement Phase UI (or the replay notice while a round replays) */}
+      {gameOver && !replaying && gameResult && resultsOpen ? (
+        <div className="ach-overlay" role="dialog" aria-label="Game results">
+          <div className="ach-card">
+            <h2 className="ach-card-title">{gameResult.won ? 'Victory' : 'Defeat'}</h2>
+            <GameResults game={gameResult} onAccount={openAccount} />
+            <div className="ach-card-actions">
+              <button type="button" className="bv-menu-btn ach-card-btn" onClick={() => setResultsOpen(false)}>See the board</button>
+              {showReturnToMenu && onGameEnd ? (
+                <button type="button" className="bv-menu-btn ach-card-btn" onClick={() => onGameEnd(gameOver)}>{asyncDuel ? 'Your duels' : 'Continue'}</button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
       {gameOver && !replaying ? (
         <div className="bv-instruction-area mv-phone-bar">
           <button
@@ -4029,6 +4072,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         return <HeroCardOverlay tile={tile} highlight={cardTile.highlight || null} onClose={() => setCardTile(null)} />;
       })()}
     </div>
+    </OmenContext.Provider>
   );
 
 }

@@ -13,6 +13,7 @@ import {
   BOSS_SPELLS
 } from './towerLevels.js';
 import { getFixedBattleForLevel } from './fixedBattles.js';
+import { recordProgress } from '../achievements/achievementsClient.js';
 
 // Re-export isBossLevel for convenience
 export { isBossLevel } from './towerLevels.js';
@@ -688,6 +689,7 @@ export function completeLevel(runState, bossId = null) {
   runState.pendingRecruitChoice = false;
   runState.lastPlayedAt = Date.now();
   saveTowerRun(runState);
+  reportTowerProgress(runState);
   
   return runState;
 }
@@ -704,7 +706,18 @@ export function advanceLevel(runState) {
   runState.pendingRecruitChoice = false;
   runState.lastPlayedAt = Date.now();
   saveTowerRun(runState);
+  reportTowerProgress(runState);
   return runState;
+}
+
+// Achievements (signed-in players): highest level cleared and bosses beaten.
+export function reportTowerProgress(runState, clearedLevel = null) {
+  try {
+    const levels = (runState && runState.completedLevels) || [];
+    const cleared = Math.max(clearedLevel || 0, 0, ...levels);
+    const bosses = new Set((runState && runState.bossesDefeated) || []).size;
+    recordProgress({ towerLevel: cleared, towerBosses: bosses });
+  } catch (e) { /* ignore */ }
 }
 
 /**

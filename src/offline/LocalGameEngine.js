@@ -31,6 +31,7 @@
  */
 
 import { processMove, makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
+import { applyMapToNewGame } from '../../shared/mapSetup.js';
 import { HEROES } from '../heroes.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
@@ -378,6 +379,10 @@ class LocalGameEngine {
       gameMode: this.gameMode,
       ...(isTrial ? { trial: true } : {})
     };
+    // Maps (not for Trial or 3-player games).
+    if (!isTrial && !isFfa3 && payload && payload.mapId) {
+      applyMapToNewGame(this.gameState, payload.mapId, { marketTeams: payload.marketTeams || null });
+    }
 
     // Reset step queue state
     this.stepQueue = [];

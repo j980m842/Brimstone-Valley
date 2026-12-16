@@ -4,6 +4,7 @@
 import { getStoryArc } from './storyData.js';
 import { getRandomAugments, AUGMENTS } from '../tower/augments.js';
 import { HEROES } from '../heroes.js';
+import { recordProgress } from '../achievements/achievementsClient.js';
 
 const STORY_STORAGE_KEY = 'brimstone_story_run';
 export const STORY_PARTY_MAX = 7;
@@ -300,7 +301,21 @@ export function advanceToNextNode(runState, nodeId, nextId) {
   if (!nextId) runState.completed = true;
   runState.lastPlayedAt = Date.now();
   saveStoryRun(runState);
+  reportStoryProgress(runState);
   return runState;
+}
+
+// Achievements (signed-in players): battles won in this kingdom, and whether
+// its relic hunt is finished.
+function reportStoryProgress(runState) {
+  try {
+    const arcId = runState.kingdomId;
+    const arc = getStoryArc(arcId);
+    if (!arcId || !arc || !arc.map) return;
+    const fights = new Set((arc.map.nodes || []).filter((n) => ['battle', 'miniboss', 'boss'].includes(n.type)).map((n) => n.id));
+    const won = (runState.completedNodeIds || []).filter((id) => fights.has(id)).length;
+    recordProgress({ story: { [arcId]: { nodes: won, done: !!runState.completed } } });
+  } catch (e) { /* ignore */ }
 }
 
 export function resolveChoice(runState, choiceNextId) {

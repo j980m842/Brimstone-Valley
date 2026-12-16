@@ -15,6 +15,7 @@ import {
   generateAugmentChoices,
   advanceLevel,
   completeLevel,
+  reportTowerProgress,
   saveTowerRun,
   clearTowerRun,
   loseTowerLife,
@@ -625,6 +626,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
       // Player won
       if (runState.currentLevel >= 40) {
         // Tower complete!
+        reportTowerProgress(runState, 40);
         setPhase(PHASE.TOWER_COMPLETE);
         return;
       }

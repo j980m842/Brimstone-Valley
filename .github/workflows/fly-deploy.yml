@@ -26,6 +26,10 @@ on:
       - shared/gameLogic.js
       - shared/statePatch.js
       - shared/protocol.js
+      - shared/gameStats.js
+      - shared/achievements.js
+      - shared/maps.js
+      - shared/mapSetup.js
       - src/trial/trialHeroes.js
       - src/battleEngine.js
       - src/targeting.js

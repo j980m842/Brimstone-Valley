@@ -13,6 +13,8 @@ import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { registerBugContext } from './bugReport/bugReport.js';
 import GuidePanel from './trial/GuidePanel.jsx';
 import { marksFor } from './trial/boardMarks.js';
+import { draftActions, teamSize } from '../shared/maps.js';
+import MapBadge, { omenClass } from './maps/MapBadge.jsx';
 import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 
 /* --- SVG Icons --- */
@@ -288,7 +290,7 @@ function EffectsColumn({ tileId }) {
 }
 
 /* --- Droppable Tile --- */
-function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true, onShowCard = null, guideSlot = null }) {
+function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true, onShowCard = null, guideSlot = null, omen = '' }) {
   const longPress = useLongPress(() => { if (onShowCard && tile.hero) onShowCard(tile.hero); });
   const [{ isOver, canDrop }, drop] = useDrop({
     accept: 'HERO',
@@ -354,7 +356,7 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
       {/* Main tile */}
       <div
         ref={drop}
-        className={`db-tile ${occupied ? 'db-tile-occupied' : 'db-tile-empty'} ${stateClass} ${disabledClass} ${tapTarget ? 'db-tile-tap-target' : ''}`}
+        className={`db-tile ${occupied ? 'db-tile-occupied' : 'db-tile-empty'} ${stateClass} ${disabledClass} ${tapTarget ? 'db-tile-tap-target' : ''} ${omen}`}
         data-guide-slot={guideSlot || undefined}
         title={occupied ? tile.hero.name : undefined}
         style={{ ...baseStyle, ...highlightStyle, cursor: (occupied || tapTarget) ? 'pointer' : 'default' }}
@@ -563,7 +565,11 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const p2Reserve = gameState?.p2Reserve || makeReserve('player2');
   const p3Main = gameState?.p3Main || makeEmptyMain('player3');
   const p3Reserve = gameState?.p3Reserve || makeReserve('player3');
-  const availableHeroes = (gameState?.availableHeroes || sampleHeroes(HEROES, gameMode === 'ffa3' ? 26 : 30)).filter(isDraftableHero);
+  // Maps: Mercenary Market places your own hired team instead of drafting.
+  const mapId = gameState?.mapId || 'grand';
+  const marketTeams = mapId === 'market' ? (gameState?.marketTeams || null) : null;
+  const teamTotal = gameMode === 'ffa3' ? 7 : teamSize(mapId).total;
+  const draftPool = (gameState?.availableHeroes || sampleHeroes(HEROES, gameMode === 'ffa3' ? 26 : 30)).filter(isDraftableHero);
   const bans = gameState?.bans || [];
   // A new ban is announced for a few seconds in the instruction spot.
   const [banNotice, setBanNotice] = useState(null);
@@ -582,6 +588,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const step = gameState?.step || 0;
   const inBattle = gameState?.inBattle || false;
   const localPlayerId = localSide === 'p1' ? 'player1' : (localSide === 'p2' ? 'player2' : (localSide === 'p3' ? 'player3' : (aiDifficulty ? 'player1' : null)));
+  // The pool you see: the shared draft pool, or your own market team.
+  const availableHeroes = marketTeams ? (marketTeams[localPlayerId || 'player1'] || []) : draftPool;
+  // The computer's choices.
+  const aiPool = marketTeams ? (marketTeams.player2 || []) : draftPool;
 
   // Track the step that AI has already acted on to prevent double actions
   const aiActedStepRef = useRef(-1);
@@ -625,12 +635,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   }, []);
 
   const isTrial = !!(gameState && gameState.trial);
-  const actions = useMemo(() => buildActionQueue(gameMode, { noBans: isTrial }), [gameMode, isTrial]);
+  const actions = useMemo(() => ((gameMode === 'ffa3' || isTrial) ? buildActionQueue(gameMode, { noBans: isTrial }) : draftActions(mapId)), [gameMode, isTrial, mapId]);
   const currentAction = actions[step] || null;
   const countPicks = (main, reserve) => main.filter(t => t.hero).length + reserve.filter(t => t.hero).length;
   const finished = gameMode === 'ffa3'
     ? (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7 && countPicks(p3Main, p3Reserve) >= 7)
-    : (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7);
+    : (countPicks(p1Main, p1Reserve) >= teamTotal && countPicks(p2Main, p2Reserve) >= teamTotal);
 
   // Trial by Fire guide through the draft:
   //   intro -> pick (tap a hero) -> card (its card, part by part) -> place
@@ -725,13 +735,13 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           p1Main,
           p1Reserve,
         };
-        const decision = await ai.makeBanDecision(availableHeroes, boardState);
+        const decision = await ai.makeBanDecision(aiPool, boardState);
         if (decision) {
           handleBanDrop(decision);
         }
       } else if (currentAction.type === 'pick') {
         // AI makes pick decision
-        if (availableHeroes.length === 0) return;
+        if (aiPool.length === 0) return;
         
         // For Easy AI and above, use strategic pick; for Super Easy, use random
         let decision;
@@ -752,7 +762,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           
           if (allValidSlots.length === 0) return;
           
-          const randomHero = availableHeroes[Math.floor(Math.random() * availableHeroes.length)];
+          const randomHero = aiPool[Math.floor(Math.random() * aiPool.length)];
           const randomSlot = allValidSlots[Math.floor(Math.random() * allValidSlots.length)];
           
           decision = {
@@ -768,7 +778,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             p1Main,
             p1Reserve
           };
-          decision = await ai.makePickDecision(availableHeroes, boardState);
+          decision = await ai.makePickDecision(aiPool, boardState);
         }
         
         if (decision) {
@@ -891,13 +901,13 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
           const highlightFor = isPickForPlayer ? playerId : null;
           const tapTarget = !!selectedHero && !disabled;
-          return <Tile key={tile.id} tile={tile} guideSlot={playerId === 'player1' ? `p1:${i}` : (playerId === 'player2' ? `p2:${i}` : null)} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
+          return <Tile key={tile.id} omen={mapId === 'omens' ? omenClass(playerId, i, 1) : ''} tile={tile} guideSlot={playerId === 'player1' ? `p1:${i}` : (playerId === 'player2' ? `p2:${i}` : null)} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
         })}
       </div>
     </div>
   );
 
-  const renderReserveColumn = (reserveTiles, playerLabel, playerId, isPickForPlayer, reserveCount, opts = {}) => (
+  const renderReserveColumn = (reserveTiles, playerLabel, playerId, isPickForPlayer, reserveCount, opts = {}) => (!reserveTiles || reserveTiles.length === 0) ? null : (
     <div className={`db-team-${(playerId === (localPlayerId || 'player1') ? 'mine' : 'theirs')}`} style={{
       display: 'flex',
       flexDirection: 'column',
@@ -1003,7 +1013,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const playerLabelOf = (playerId) => ({ player1: matchPlayers?.p1 || 'Player 1', player2: matchPlayers?.p2 || 'Player 2', player3: matchPlayers?.p3 || 'Player 3' }[playerId] || 'Opponent');
   const renderInstructions = () => {
     let hint = null;
-    if (canActNow('pick')) hint = selectedHero ? `Tap a glowing slot for ${selectedHero.name}` : 'Tap a hero to pick';
+    if (canActNow('pick')) hint = selectedHero ? `Tap a glowing slot for ${selectedHero.name}` : (marketTeams ? 'Tap one of your heroes to place' : 'Tap a hero to pick');
     else if (canActNow('ban')) hint = selectedHero ? null : 'Tap a hero to ban';
     else if (currentAction) hint = `${playerLabelOf(currentAction.player)} is ${currentAction.type === 'ban' ? 'banning' : 'picking'}…`;
     return (
@@ -1063,7 +1073,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           <div className="db-portrait-row">
             <div className={`bv-side-name db-player-label ${playerId === 'player2' ? 'db-player2' : 'db-player1'}`}>
               <span className="bv-side-name-text">{side.label}</span>
-              <span className="bv-side-name-count">{mainCount + reserveCount}/7</span>
+              <span className="bv-side-name-count">{mainCount + reserveCount}/{teamTotal}</span>
             </div>
             {renderMainGrid(side.main, side.label, playerId, isPick, mainCount, { order, showEffects: false, hideLabel: true })}
             {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { showEffects: false, hideLabel: true })}
@@ -1079,9 +1089,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       <DndProvider backend={HTML5Backend}>
         <div className="draft-board-root draft-portrait">
           {renderPortraitSide(topId)}
-          {onExitMatch ? (
+          {onExitMatch || (gameMode !== 'ffa3' && !isTrial && gameState?.mapId) ? (
             <div className="db-portrait-middle">
-              <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button>
+              {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
+              <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} inline />
             </div>
           ) : null}
           {renderPortraitSide(bottomId)}
@@ -1106,6 +1117,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   return (
     <DndProvider backend={HTML5Backend}>
+      <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} />
       <div className="draft-board-root" style={{
         display: 'flex', 
         flexDirection: 'column',

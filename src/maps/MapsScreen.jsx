@@ -1,0 +1,133 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
+import { HEROES } from '../heroes.js';
+import getAssetPath from '../utils/assetPath';
+import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, MAPS_EVENT } from './mapSettings.js';
+
+const heroList = () => HEROES.filter((h) => h && h.draftable !== false);
+
+// The 15-round Omens pattern as a small table, so players can learn it.
+function OmensPattern() {
+  return (
+    <div className="maps-omens">
+      {OMENS_PATTERN.map(([b, c], i) => (
+        <div key={i} className="maps-omens-round">
+          <span className="maps-omens-num">{i + 1}</span>
+          <span className="maps-omens-b" title="Blessing tile">✦{b}</span>
+          <span className="maps-omens-c" title="Curse tile">☠{c}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MarketBuilder({ onDone }) {
+  const [team, setTeam] = useState(() => getMarketTeam() || []);
+  const [sort, setSort] = useState('price');
+  const cost = teamCost(team);
+  const check = checkMarketTeam(team);
+  const heroes = useMemo(() => {
+    const list = heroList();
+    return sort === 'name'
+      ? list.slice().sort((a, b) => a.name.localeCompare(b.name))
+      : list.slice().sort((a, b) => priceOf(b.name) - priceOf(a.name) || a.name.localeCompare(b.name));
+  }, [sort]);
+  const toggle = (name) => {
+    if (team.includes(name)) setTeam(team.filter((n) => n !== name));
+    else if (team.length < MARKET_TEAM_SIZE) setTeam([...team, name]);
+  };
+  const save = () => { setMarketTeam(team); onDone(); };
+
+  return (
+    <div className="maps-market">
+      <div className="maps-market-top">
+        <div className={`maps-gold${cost > MARKET_BUDGET ? ' maps-gold--over' : ''}`}>{cost} / {MARKET_BUDGET} gold</div>
+        <div className="maps-count">{team.length} / {MARKET_TEAM_SIZE} heroes</div>
+        <button type="button" className="lb-link" onClick={() => setSort(sort === 'price' ? 'name' : 'price')}>Sort by {sort === 'price' ? 'name' : 'price'}</button>
+      </div>
+      <div className="maps-market-team">
+        {Array.from({ length: MARKET_TEAM_SIZE }).map((_, i) => {
+          const name = team[i];
+          const hero = name && HEROES.find((h) => h.name === name);
+          return (
+            <button key={i} type="button" className={`maps-slot${name ? ' maps-slot--full' : ''}`} onClick={() => name && toggle(name)} title={name ? `Remove ${name}` : 'Empty'}>
+              {hero && hero.image ? <img src={getAssetPath(hero.image)} alt="" /> : null}
+              {name ? <span className="maps-price">{priceOf(name)}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="maps-market-grid">
+        {heroes.map((h) => {
+          const picked = team.includes(h.name);
+          const tooMuch = !picked && (team.length >= MARKET_TEAM_SIZE || cost + priceOf(h.name) > MARKET_BUDGET);
+          return (
+            <button key={h.name} type="button" className={`maps-hero${picked ? ' maps-hero--picked' : ''}${tooMuch ? ' maps-hero--dim' : ''}`} onClick={() => toggle(h.name)}>
+              {h.image ? <img src={getAssetPath(h.image)} alt="" loading="lazy" /> : null}
+              <span className="maps-hero-name">{h.name}</span>
+              <span className="maps-price">{priceOf(h.name)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="maps-market-actions">
+        <button type="button" className="bv-menu-btn bv-menu-btn--bronze maps-btn" disabled={!check.ok} onClick={save}>{check.ok ? 'Save team' : check.error}</button>
+        <button type="button" className="bv-menu-btn bv-menu-btn--iron maps-btn" onClick={onDone}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+export default function MapsScreen({ onBack }) {
+  const [enabled, setEnabled] = useState(getEnabledMaps);
+  const [team, setTeam] = useState(getMarketTeam);
+  const [building, setBuilding] = useState(false);
+  useEffect(() => {
+    const on = () => { setEnabled(getEnabledMaps()); setTeam(getMarketTeam()); };
+    window.addEventListener(MAPS_EVENT, on);
+    return () => window.removeEventListener(MAPS_EVENT, on);
+  }, []);
+
+  if (building) {
+    return (
+      <div className="bv-menu duel-screen maps-screen">
+        <h1 className="bv-menu-heading">Mercenary Market</h1>
+        <div className="lb-small maps-note">Hire {MARKET_TEAM_SIZE} heroes with {MARKET_BUDGET} gold. Tap a hero to hire or dismiss them.</div>
+        <MarketBuilder onDone={() => setBuilding(false)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="bv-menu duel-screen maps-screen">
+      <h1 className="bv-menu-heading">Maps</h1>
+      <div className="lb-small maps-note">Each game against the computer starts on a random map from the ones turned on here.</div>
+      {MAPS.map((m) => {
+        const on = enabled.includes(m.id);
+
+        return (
+          <div key={m.id} className={`maps-card maps-card--${m.id}${on ? '' : ' maps-card--off'}`} style={m.tint ? { '--map-tint': m.tint } : null}>
+            <div className="maps-card-top">
+              <h2 className="maps-card-name">{m.name}</h2>
+              <label className="maps-toggle">
+                <input type="checkbox" checked={on} onChange={(e) => setMapEnabled(m.id, e.target.checked)} />
+                <span>{on ? 'On' : 'Off'}</span>
+              </label>
+            </div>
+            <div className="maps-card-short">{m.short}</div>
+            <div className="maps-card-about">{m.about}</div>
+            {m.id === 'omens' ? <OmensPattern /> : null}
+            {m.id === 'market' ? (
+              <div className="maps-market-summary">
+                {team ? <span>Your team: {team.join(', ')} ({teamCost(team)} gold)</span> : <span className="maps-warn">Hire a team to play this map. Until then it won’t come up.</span>}
+                <button type="button" className="bv-menu-btn bv-menu-btn--bronze maps-btn" onClick={() => setBuilding(true)}>{team ? 'Change team' : 'Hire your team'}</button>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      {enabled.length === 0 ? <div className="bv-menu-panel duel-panel duel-note">With every map off, games use Grand Battlefield.</div> : null}
+      <button className="bv-menu-back" onClick={onBack}>← Back to Main Menu</button>
+    </div>
+  );
+}

@@ -162,3 +162,9 @@ export const hideMatch = (id) => call('POST', `/matches/${encodeURIComponent(id)
 export const getPushKey = async () => (await call('GET', '/push-key', undefined, { auth: false })).publicKey;
 export const savePushSubscription = (subscription) => call('POST', '/push', { subscription, appUrl: appUrl() });
 export const sendTestPush = () => call('POST', '/push/test', {});
+
+// ---------- achievements (accounts only) ----------
+export const getAchievements = () => call('GET', '/achievements');
+export const sendGameResult = (game) => call('POST', '/achievements/game', { game });
+export const sendStoryProgress = (progress) => call('POST', '/achievements/progress', { progress });
+export const chooseTitle = (title) => call('POST', '/achievements/title', { title });

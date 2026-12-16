@@ -75,6 +75,26 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
           </button>
 
           <button
+            className="bv-menu-btn bv-menu-btn--gold"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('achievements');
+            }}
+          >
+            Achievements
+          </button>
+
+          <button
+            className="bv-menu-btn bv-menu-btn--tide"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('maps');
+            }}
+          >
+            Maps
+          </button>
+
+          <button
             className="bv-menu-btn bv-menu-btn--jade"
             onClick={() => {
               musicManager.tryPlay();

@@ -1,0 +1,200 @@
+// Achievements: what they are, their milestones, points and account levels.
+// Shared by the server (which saves progress for accounts) and the game
+// (which shows results after each game, for guests too).
+//
+// Progress is a plain object:
+//   { games, wins, damage, slain, bestScore, bestCast: {amount, spellId, hero},
+//     heroWins: {heroName: n}, towerLevel, towerBosses, trial,
+//     story: {arcId: {nodes, done}}, title }
+// Every number only goes up.
+
+// Points for reaching each milestone of a track: later milestones are worth more.
+const TIER_POINTS = [10, 20, 35, 50, 75, 100, 150, 200];
+const HERO_TIER_POINTS = [5, 10, 20, 30, 50, 75];
+
+export const ACHIEVEMENTS = [
+  { id: 'wins', group: 'battle', name: 'Victories', unit: 'wins', one: 'win', icon: '🏆', tiers: [1, 10, 25, 50, 100, 250, 500, 1000], value: (p) => p.wins || 0 },
+  { id: 'damage', group: 'battle', name: 'Damage Dealt', unit: 'damage', icon: '⚔️', tiers: [100, 500, 2500, 10000, 25000, 50000, 100000], value: (p) => p.damage || 0 },
+  { id: 'slain', group: 'battle', name: 'Heroes Slain', unit: 'slain', icon: '💀', tiers: [10, 50, 150, 500, 1000, 2500], value: (p) => p.slain || 0 },
+  { id: 'flawless', group: 'battle', name: 'Flawless', unit: 'wins without losing a hero', one: 'win without losing a hero', icon: '💎', tiers: [1, 5, 10, 25, 50], value: (p) => p.flawless || 0 },
+  { id: 'swift', group: 'battle', name: 'Swift Victory', unit: 'wins in 3 rounds or fewer', one: 'win in 3 rounds or fewer', icon: '⚡', tiers: [1, 5, 10, 25, 50], value: (p) => p.swift || 0 },
+  { id: 'tieFlips', group: 'battle', name: 'Priority Thief', unit: 'rounds won priority through a tie', one: 'round won priority through a tie', icon: '🔄', tiers: [1, 10, 25, 50, 100, 250], value: (p) => p.tieFlips || 0 },
+  { id: 'streak', group: 'records', name: 'Win Streak', unit: 'wins in a row', one: 'win in a row', icon: '🔥', tiers: [3, 5, 10, 15, 20], value: (p) => p.bestStreak || 0, record: true },
+  { id: 'budget', group: 'records', name: 'Win on a Budget', unit: 'budget milestones', icon: '🪙', tiers: [1, 2, 3, 4], value: (p) => BUDGET_TIERS.filter((g) => p.budgetWin != null && p.budgetWin <= g).length, budget: true },
+  { id: 'bestCast', group: 'records', name: 'Mightiest Cast', unit: 'damage from one cast', icon: '💥', tiers: [10, 20, 30, 45, 60], value: (p) => (p.bestCast && p.bestCast.amount) || 0, record: true },
+  { id: 'bestScore', group: 'records', name: 'Best Score', unit: 'points in one game', icon: '⭐', tiers: [110, 125, 140, 160, 180], value: (p) => p.bestScore || 0, record: true },
+  { id: 'tower', group: 'story', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },
+  { id: 'towerBosses', group: 'story', name: 'Bossbreaker', unit: 'Tower bosses defeated', one: 'Tower boss defeated', icon: '👑', tiers: [1, 3, 5, 8], value: (p) => p.towerBosses || 0 },
+  { id: 'relicHunt', group: 'story', name: 'Relic Hunter', unit: 'Relic Hunt battles won', one: 'Relic Hunt battle won', icon: '🗺️', tiers: [1, 4, 8], value: (p) => Math.max(0, ...Object.values(p.story || {}).map((a) => (a && a.nodes) || 0)) },
+  { id: 'relics', group: 'story', name: 'Relics Claimed', unit: 'kingdoms finished', one: 'kingdom finished', icon: '🏺', tiers: [1, 2, 3, 4, 5], value: (p) => Object.values(p.story || {}).filter((a) => a && a.done).length },
+  { id: 'trial', group: 'story', name: 'Trial by Fire', unit: 'Trial finished', icon: '🔥', tiers: [1], value: (p) => (p.trial ? 1 : 0) },
+];
+
+// Win on a Budget: a Mercenary Market win with a team costing at most this much gold.
+export const BUDGET_TIERS = [16, 13, 10, 8];
+
+// Wins with each hero: one track per hero. Only your top 5 heroes count.
+export const TOP_HEROES = 5;
+export const topHeroes = (progress) => Object.entries((progress && progress.heroWins) || {})
+  .filter(([, n]) => n > 0)
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .slice(0, TOP_HEROES)
+  .map(([name]) => name);
+export const HERO_TIERS = [1, 5, 10, 25, 50, 100];
+export const heroTrack = (heroName) => ({ id: `hero:${heroName}`, group: 'heroes', name: heroName, unit: 'wins', one: 'win', tiers: HERO_TIERS, value: (p) => (p.heroWins && p.heroWins[heroName]) || 0, hero: true });
+
+const pointsFor = (track, tiersReached) => {
+  const table = track.hero ? HERO_TIER_POINTS : TIER_POINTS;
+  let n = 0;
+  for (let i = 0; i < tiersReached; i += 1) n += table[Math.min(i, table.length - 1)];
+  return n;
+};
+
+// "1 win", "5 wins".
+export const unitFor = (track, n) => (Number(n) === 1 && track.one ? track.one : track.unit);
+
+export const tiersReached = (track, value) => track.tiers.filter((t) => value >= t).length;
+
+// Every track that applies to this progress (all fixed ones, plus one per hero won with).
+export const tracksFor = (progress) => [
+  ...ACHIEVEMENTS,
+  ...topHeroes(progress).map(heroTrack),
+];
+
+export function totalPoints(progress) {
+  const p = progress || {};
+  return tracksFor(p).reduce((n, t) => n + pointsFor(t, tiersReached(t, t.value(p))), 0);
+}
+
+// Level n needs 25·n·(n−1) points: 50 for level 2, 150 for 3, 300 for 4…
+export const pointsForLevel = (level) => 25 * level * (level - 1);
+export function levelFor(points) {
+  let level = 1;
+  while (pointsForLevel(level + 1) <= points) level += 1;
+  return { level, points, from: pointsForLevel(level), to: pointsForLevel(level + 1) };
+}
+
+// Rewards for reaching account levels. Titles work now; the rest need art.
+export const LEVEL_REWARDS = [
+  { level: 2, type: 'title', name: 'Recruit' },
+  { level: 3, type: 'badge', name: 'Bronze Badge' },
+  { level: 4, type: 'title', name: 'Sellsword' },
+  { level: 5, type: 'frame', name: 'Bronze Card Frame' },
+  { level: 6, type: 'title', name: 'Veteran' },
+  { level: 7, type: 'background', name: 'New Battlefield' },
+  { level: 8, type: 'badge', name: 'Silver Badge' },
+  { level: 9, type: 'title', name: 'Champion' },
+  { level: 10, type: 'skin', name: 'First Hero Skin' },
+  { level: 12, type: 'frame', name: 'Silver Card Frame' },
+  { level: 14, type: 'title', name: 'Warlord' },
+  { level: 16, type: 'badge', name: 'Gold Badge' },
+  { level: 18, type: 'skin', name: 'Second Hero Skin' },
+  { level: 20, type: 'title', name: 'Legend of the Valley' },
+  { level: 20, type: 'frame', name: 'Gold Card Frame' },
+];
+export const ART_REWARD_TYPES = ['badge', 'frame', 'background', 'skin'];
+export const REWARD_TYPE_NAMES = { title: 'Title', badge: 'Badge', frame: 'Card frame', background: 'Battlefield', skin: 'Hero skin' };
+
+export const titlesUnlocked = (level) => LEVEL_REWARDS.filter((r) => r.type === 'title' && r.level <= level).map((r) => r.name);
+
+// ---- adding things to progress ----
+
+const clampInt = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+const cleanName = (s) => String(s || '').slice(0, 60);
+
+// Limits for one game's numbers (the server also checks them).
+export const GAME_LIMITS = { damage: 5000, slain: 40, score: 400, bestCast: 1000, heroes: 12 };
+
+// Adds one finished game. `game` is a gameSummary from shared/gameStats.js.
+export function addGame(progress, game) {
+  const p = JSON.parse(JSON.stringify(progress || {}));
+  const g = game || {};
+  p.games = (p.games || 0) + 1;
+  p.damage = (p.damage || 0) + clampInt(g.damage, GAME_LIMITS.damage);
+  p.slain = (p.slain || 0) + clampInt(g.slain, GAME_LIMITS.slain);
+  p.tieFlips = (p.tieFlips || 0) + clampInt(g.tieFlips, 100);
+  if (g.won) {
+    p.streak = (p.streak || 0) + 1;
+    p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
+    if (clampInt(g.lost, 99) === 0) p.flawless = (p.flawless || 0) + 1;
+    const rounds = clampInt(g.rounds, 999);
+    if (rounds > 0 && rounds <= 3) p.swift = (p.swift || 0) + 1;
+    if (g.mapId === 'market' && g.marketCost != null && Number.isFinite(Number(g.marketCost))) {
+      const cost = clampInt(g.marketCost, 999);
+      if (cost >= 7 && (p.budgetWin == null || cost < p.budgetWin)) p.budgetWin = cost;
+    }
+  } else {
+    p.streak = 0;
+  }
+  if (g.won) {
+    p.wins = (p.wins || 0) + 1;
+    p.heroWins = p.heroWins || {};
+    const names = [...new Set((Array.isArray(g.heroes) ? g.heroes : []).slice(0, GAME_LIMITS.heroes).map(cleanName).filter(Boolean))];
+    for (const name of names) p.heroWins[name] = (p.heroWins[name] || 0) + 1;
+  }
+  if (g.score != null && Number.isFinite(Number(g.score))) {
+    const score = Math.min(GAME_LIMITS.score, Math.floor(Number(g.score)));
+    if (p.bestScore == null || score > p.bestScore) p.bestScore = score;
+  }
+  const cast = g.bestCast;
+  if (cast && Number(cast.amount) > ((p.bestCast && p.bestCast.amount) || 0)) {
+    p.bestCast = { amount: clampInt(cast.amount, GAME_LIMITS.bestCast), spellId: cast.spellId ? cleanName(cast.spellId) : null, hero: cast.hero ? cleanName(cast.hero) : null };
+  }
+  return p;
+}
+
+// Story progress: { towerLevel, towerBosses, trial, story: { arcId: { nodes, done } } }.
+// Only ever raises numbers.
+export function addProgress(progress, update) {
+  const p = JSON.parse(JSON.stringify(progress || {}));
+  const u = update || {};
+  if (u.towerLevel != null) p.towerLevel = Math.max(p.towerLevel || 0, clampInt(u.towerLevel, 40));
+  if (u.towerBosses != null) p.towerBosses = Math.max(p.towerBosses || 0, clampInt(u.towerBosses, 40));
+  if (u.trial) p.trial = true;
+  if (u.story && typeof u.story === 'object') {
+    p.story = p.story || {};
+    for (const [arc, v] of Object.entries(u.story).slice(0, 10)) {
+      if (!/^[a-z0-9_-]{1,24}$/i.test(arc) || !v) continue;
+      const cur = p.story[arc] || { nodes: 0, done: false };
+      p.story[arc] = { nodes: Math.max(cur.nodes || 0, clampInt(v.nodes, 200)), done: !!(cur.done || v.done) };
+    }
+  }
+  return p;
+}
+
+// A line of extra detail for some tracks.
+export function detailFor(track, p) {
+  if (track.id === 'budget') {
+    const next = BUDGET_TIERS.find((g) => p.budgetWin == null || p.budgetWin > g);
+    const best = p.budgetWin != null ? `Cheapest Market win: ${p.budgetWin} gold` : 'No Mercenary Market win yet';
+    return next != null ? `${best} · next: win with ${next} gold or less` : `${best} · every milestone reached`;
+  }
+  if (track.id === 'streak') return `Best: ${p.bestStreak || 0} in a row · current streak ${p.streak || 0}`;
+  if (track.id === 'bestCast' && p.bestCast) return null;
+  return null;
+}
+
+// What changed between two progress objects: tracks that moved, with
+// milestones newly reached, and the level before and after.
+export function compareProgress(before, after) {
+  const b = before || {};
+  const a = after || {};
+  const changes = [];
+  for (const t of tracksFor(a)) {
+    const from = t.value(b);
+    const to = t.value(a);
+    if (to === from) continue;
+    const tierFrom = tiersReached(t, from);
+    const tierTo = tiersReached(t, to);
+    const next = t.tiers[tierTo] != null ? t.tiers[tierTo] : null;
+    changes.push({
+      id: t.id, name: t.name, icon: t.icon || null, unit: unitFor(t, next != null ? next : to), hero: !!t.hero, record: !!t.record,
+      from, to, next, tierFrom, tierTo, tiers: t.tiers.length,
+      reached: t.tiers.slice(tierFrom, tierTo),
+      detail: detailFor(t, a),
+    });
+  }
+  // New milestones first, then the rest.
+  changes.sort((x, y) => (y.reached.length > 0) - (x.reached.length > 0));
+  return { changes, levelBefore: levelFor(totalPoints(b)), levelAfter: levelFor(totalPoints(a)) };
+}

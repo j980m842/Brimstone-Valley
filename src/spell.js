@@ -640,6 +640,8 @@ export function applyEffectsToTile(tile, effects = [], addLog, ownerRef = null) 
         copy.appliedByHeroInstanceId = ownerRef && ownerRef.tile && ownerRef.tile.hero ? ownerRef.tile.hero._instanceId : undefined;
         copy.appliedByBoardName = ownerRef && ownerRef.boardName ? ownerRef.boardName : undefined;
         copy.appliedByIndex = typeof ownerRef.index === 'number' ? ownerRef.index : undefined;
+        // The cast that applied it (see castUid in battleEngine), if any.
+        if (ownerRef.tile && ownerRef.tile._castUid) copy.appliedByCastUid = ownerRef.tile._castUid;
       } catch (e) {}
     }
     // push the new effect (newest at end). Enforce the 4-slot limit on
@@ -648,7 +650,7 @@ export function applyEffectsToTile(tile, effects = [], addLog, ownerRef = null) 
     try {
       const visibleCount = tile.effects.filter(ef => ef && !ef._hidden).length;
       if (visibleCount > 4) {
-        const oldestVisibleIdx = tile.effects.findIndex(ef => ef && !ef._hidden);
+        const oldestVisibleIdx = tile.effects.findIndex(ef => ef && !ef._hidden && !ef._mapEffect);
         if (oldestVisibleIdx !== -1) {
           const removed = tile.effects.splice(oldestVisibleIdx, 1)[0];
           addLog && addLog(`  > Effect ${removed && removed.name} was bumped off due to effect limit`);
