@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
+import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
-import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, MAPS_EVENT } from './mapSettings.js';
+import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, MAPS_EVENT } from './mapSettings.js';
 
 const heroList = () => HEROES.filter((h) => h && h.draftable !== false);
 
@@ -60,7 +60,7 @@ function MarketBuilder({ onDone }) {
       <div className="maps-market-grid">
         {heroes.map((h) => {
           const picked = team.includes(h.name);
-          const tooMuch = !picked && (team.length >= MARKET_TEAM_SIZE || cost + priceOf(h.name) > MARKET_BUDGET);
+          const tooMuch = !picked && (team.length >= MARKET_TEAM_SIZE || cost + priceOf(h.name) + MIN_PRICE * (MARKET_TEAM_SIZE - team.length - 1) > MARKET_BUDGET);
           return (
             <button key={h.name} type="button" className={`maps-hero${picked ? ' maps-hero--picked' : ''}${tooMuch ? ' maps-hero--dim' : ''}`} onClick={() => toggle(h.name)}>
               {h.image ? <img src={getAssetPath(h.image)} alt="" loading="lazy" /> : null}
@@ -119,7 +119,7 @@ export default function MapsScreen({ onBack }) {
             {m.id === 'omens' ? <OmensPattern /> : null}
             {m.id === 'market' ? (
               <div className="maps-market-summary">
-                {team ? <span>Your team: {team.join(', ')} ({teamCost(team)} gold)</span> : <span className="maps-warn">Hire a team to play this map. Until then it won’t come up.</span>}
+                {team ? <span>Your team: {team.join(', ')} ({teamCost(team)} gold)</span> : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up.'}</span>}
                 <button type="button" className="bv-menu-btn bv-menu-btn--bronze maps-btn" onClick={() => setBuilding(true)}>{team ? 'Change team' : 'Hire your team'}</button>
               </div>
             ) : null}

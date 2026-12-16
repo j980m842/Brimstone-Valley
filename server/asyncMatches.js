@@ -21,6 +21,8 @@ import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
+import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
+import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked } from '../shared/achievements.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
@@ -48,7 +50,12 @@ export const DRAFT_ACTIONS = PICK_ORDER.flatMap((p) => [
 ]);
 // Trial by Fire (the guided first game) has no bans.
 const TRIAL_ACTIONS = PICK_ORDER.map((p) => ({ type: 'pick', player: p }));
-const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : DRAFT_ACTIONS);
+const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : (state && state.mapId && state.mapId !== 'grand' ? draftActions(state.mapId) : DRAFT_ACTIONS));
+// Map choices sent with a challenge: the maps the player has turned on, and
+// their Mercenary Market team (hero names) if they have a valid one.
+const HERO_NAME_SET = new Set(HEROES.map((h) => h && h.name).filter(Boolean));
+const cleanMapList = (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => MAP_IDS.includes(id)))] : null);
+const cleanMarketTeam = (v) => (Array.isArray(v) && v.length <= 10 && v.every((n) => typeof n === 'string') && checkMarketTeam(v, HERO_NAME_SET).ok ? v.slice() : null);
 // Finished duels kept in each player's list (the newest ones).
 const HISTORY_LIMIT = 20;
 
@@ -362,8 +369,11 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const current = actionsFor(state)[state.step || 0];
     if (!current || current.player !== playerKey) throw new HttpError(409, 'Not your turn');
     const heroName = String(action.heroName || '');
-    const poolHero = (state.availableHeroes || []).find((h) => h && h.name === heroName);
+    const market = state.marketTeams && Array.isArray(state.marketTeams[playerKey]);
+    const pool = market ? state.marketTeams[playerKey] : (state.availableHeroes || []);
+    const poolHero = pool.find((h) => h && h.name === heroName);
     if (!poolHero) throw new HttpError(400, 'That hero is not available');
+    const size = teamSize(state.mapId || 'grand');
 
     if (action.type === 'banHero') {
       if (current.type !== 'ban') throw new HttpError(409, 'It is time to pick, not ban');
@@ -381,8 +391,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     if (!Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= board.length) throw new HttpError(400, 'Bad tile');
     if (board[tileIndex].hero) throw new HttpError(400, 'That tile is taken');
     const filled = board.filter((t) => t.hero).length;
-    if (tileType === 'main' && filled >= 5) throw new HttpError(400, 'Your board is full');
-    if (tileType === 'reserve' && filled >= 2) throw new HttpError(400, 'Your reserve is full');
+    if (tileType === 'main' && filled >= size.main) throw new HttpError(400, 'Your board is full');
+    if (tileType === 'reserve' && filled >= size.reserve) throw new HttpError(400, 'Your reserve is full');
 
     const hero = JSON.parse(JSON.stringify(poolHero));
     delete hero._startingRow;
@@ -394,12 +404,17 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       }
     }
     board[tileIndex] = { ...board[tileIndex], hero };
-    state.availableHeroes = state.availableHeroes.filter((h) => h.name !== heroName);
+    if (market) {
+      const i = state.marketTeams[playerKey].findIndex((h) => h && h.name === heroName);
+      state.marketTeams[playerKey] = state.marketTeams[playerKey].filter((_, k) => k !== i);
+    } else {
+      state.availableHeroes = state.availableHeroes.filter((h) => h.name !== heroName);
+    }
     state.step = (state.step || 0) + 1;
   };
 
   const draftDone = (state) => (state.step || 0) >= actionsFor(state).length
-    || (countPicks(state, 'player1') >= 7 && countPicks(state, 'player2') >= 7);
+    || (countPicks(state, 'player1') >= teamSize(state.mapId || 'grand').total && countPicks(state, 'player2') >= teamSize(state.mapId || 'grand').total);
 
   // ---------- views ----------
   const summaryFor = (m, playerKey) => {
@@ -413,6 +428,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       mySide: playerKey,
       opponentName: opp ? opp.name : null,
       trial: !!m.trial,
+      mapId: m.state ? (m.state.mapId || null) : null,
       yourTurn: turnOf(m) === playerKey,
       phase: m.state ? m.state.phase : null,
       roundNumber: m.state ? (m.state.roundNumber || 0) : 0,
@@ -439,7 +455,9 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       },
       turn: turnOf(m),
       seenRound: seen,
-      state: m.state,
+      state: m.state && m.state.marketTeams
+        ? { ...m.state, marketTeams: { ...m.state.marketTeams, [otherKey(playerKey)]: [] } }
+        : m.state,
       // Only the newest unwatched round is replayed; an older one was
       // necessarily followed by this player's own moves.
       round: unseen.length ? unseen[unseen.length - 1] : null
@@ -746,7 +764,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       rounds: [],
       seen: { player1: 0, player2: 0 },
       winner: null,
-      trial: !!(req.body && req.body.trial)
+      trial: !!(req.body && req.body.trial),
+      mapPrefs: { maps: cleanMapList(req.body && req.body.maps), marketTeam: cleanMarketTeam(req.body && req.body.marketTeam) }
     };
     matches.set(id, m);
     codes.set(code, id);
@@ -798,6 +817,15 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         gameMode: 'classic',
         ...(m.trial ? { trial: true } : {})
       };
+      // The map: picked at random from the challenger's maps. Mercenary
+      // Market only when both players have a team hired.
+      if (!m.trial) {
+        const prefs = m.mapPrefs || {};
+        const t1 = prefs.marketTeam || null;
+        const t2 = cleanMarketTeam(req.body && req.body.marketTeam);
+        const mapId = pickMap(prefs.maps || ['grand'], { marketReady: !!(t1 && t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
+        applyMapToNewGame(m.state, mapId, mapId === 'market' ? { marketTeams: { player1: t1, player2: t2, cost: { player1: teamCost(t1), player2: teamCost(t2) } } } : {});
+      }
       saveMatch(m);
       // The challenger hears that the duel is on; the first ban is player 2's.
       const challenger = m.players.player1;

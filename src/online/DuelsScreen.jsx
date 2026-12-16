@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { getEnabledMaps, getMarketTeam } from '../maps/mapSettings.js';
 import * as api from './asyncApi.js';
 import { alertSupport, enableTurnAlerts, syncSubscription } from './pushAlerts.js';
 import { TRIAL_NAME } from '../trial/trialScript.js';
@@ -146,7 +147,7 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
     setError('');
     try {
       if (!me) await onCreatePlayer(nameIfNew);
-      const match = await api.acceptChallenge(code, localOpenCount);
+      const match = await api.acceptChallenge(code, localOpenCount, { marketTeam: getMarketTeam() });
       onAccepted(match.id);
     } catch (e) {
       setError(e.message);
@@ -290,7 +291,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     setBusy(true);
     setError('');
     try {
-      const m = await api.createChallenge(localOpenCount, { trial });
+      const m = await api.createChallenge(localOpenCount, { trial, maps: getEnabledMaps(), marketTeam: getMarketTeam() });
       const result = await shareChallenge(m.code, me && me.name);
       setShareState({ code: m.code, result });
       load();

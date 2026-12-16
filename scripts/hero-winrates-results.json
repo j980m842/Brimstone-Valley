@@ -1,0 +1,795 @@
+{
+  "generatedAt": "2026-12-16T17:48:07.408Z",
+  "startedAt": "2026-12-16T17:45:59.495Z",
+  "mode": "random-teams",
+  "targetGamesPerHero": 100,
+  "rosterMode": "betting-style-random",
+  "gamesRequested": 2000,
+  "gamesCompleted": 558,
+  "failedGames": 0,
+  "draws": 0,
+  "maxRoundsPerGame": 60,
+  "averageRoundsPerCompletedGame": 6.68,
+  "heroes": [
+    {
+      "heroId": "blacksmithID",
+      "heroName": "Blacksmith",
+      "appearances": 100,
+      "wins": 65,
+      "losses": 35,
+      "draws": 0,
+      "winRate": 0.65,
+      "nonDrawRate": 0.65
+    },
+    {
+      "heroId": "ninjaID",
+      "heroName": "Ninja",
+      "appearances": 100,
+      "wins": 60,
+      "losses": 40,
+      "draws": 0,
+      "winRate": 0.6,
+      "nonDrawRate": 0.6
+    },
+    {
+      "heroId": "queenID",
+      "heroName": "Queen",
+      "appearances": 100,
+      "wins": 60,
+      "losses": 40,
+      "draws": 0,
+      "winRate": 0.6,
+      "nonDrawRate": 0.6
+    },
+    {
+      "heroId": "vampireID",
+      "heroName": "Vampire",
+      "appearances": 100,
+      "wins": 60,
+      "losses": 40,
+      "draws": 0,
+      "winRate": 0.6,
+      "nonDrawRate": 0.6
+    },
+    {
+      "heroId": "natureGolemID",
+      "heroName": "Nature Golem",
+      "appearances": 101,
+      "wins": 60,
+      "losses": 41,
+      "draws": 0,
+      "winRate": 0.5941,
+      "nonDrawRate": 0.5941
+    },
+    {
+      "heroId": "specterID",
+      "heroName": "Specter",
+      "appearances": 100,
+      "wins": 59,
+      "losses": 41,
+      "draws": 0,
+      "winRate": 0.59,
+      "nonDrawRate": 0.59
+    },
+    {
+      "heroId": "bileCreatureID",
+      "heroName": "Bile Creature",
+      "appearances": 100,
+      "wins": 58,
+      "losses": 42,
+      "draws": 0,
+      "winRate": 0.58,
+      "nonDrawRate": 0.58
+    },
+    {
+      "heroId": "drunkardID",
+      "heroName": "Drunkard",
+      "appearances": 100,
+      "wins": 58,
+      "losses": 42,
+      "draws": 0,
+      "winRate": 0.58,
+      "nonDrawRate": 0.58
+    },
+    {
+      "heroId": "pyroID",
+      "heroName": "Pyro",
+      "appearances": 100,
+      "wins": 58,
+      "losses": 42,
+      "draws": 0,
+      "winRate": 0.58,
+      "nonDrawRate": 0.58
+    },
+    {
+      "heroId": "reaperID",
+      "heroName": "Reaper",
+      "appearances": 100,
+      "wins": 58,
+      "losses": 42,
+      "draws": 0,
+      "winRate": 0.58,
+      "nonDrawRate": 0.58
+    },
+    {
+      "heroId": "stonecasedKingID",
+      "heroName": "Stonecased King",
+      "appearances": 100,
+      "wins": 58,
+      "losses": 42,
+      "draws": 0,
+      "winRate": 0.58,
+      "nonDrawRate": 0.58
+    },
+    {
+      "heroId": "shieldMaidenID",
+      "heroName": "Shield Maiden",
+      "appearances": 100,
+      "wins": 57,
+      "losses": 43,
+      "draws": 0,
+      "winRate": 0.57,
+      "nonDrawRate": 0.57
+    },
+    {
+      "heroId": "battleMageID",
+      "heroName": "Battle Mage",
+      "appearances": 100,
+      "wins": 56,
+      "losses": 44,
+      "draws": 0,
+      "winRate": 0.56,
+      "nonDrawRate": 0.56
+    },
+    {
+      "heroId": "fireMageID",
+      "heroName": "Fire Mage",
+      "appearances": 100,
+      "wins": 56,
+      "losses": 44,
+      "draws": 0,
+      "winRate": 0.56,
+      "nonDrawRate": 0.56
+    },
+    {
+      "heroId": "trollID",
+      "heroName": "Troll",
+      "appearances": 101,
+      "wins": 56,
+      "losses": 45,
+      "draws": 0,
+      "winRate": 0.5545,
+      "nonDrawRate": 0.5545
+    },
+    {
+      "heroId": "werewolfID",
+      "heroName": "Werewolf",
+      "appearances": 101,
+      "wins": 56,
+      "losses": 45,
+      "draws": 0,
+      "winRate": 0.5545,
+      "nonDrawRate": 0.5545
+    },
+    {
+      "heroId": "dragonlingID",
+      "heroName": "Dragonling",
+      "appearances": 100,
+      "wins": 55,
+      "losses": 45,
+      "draws": 0,
+      "winRate": 0.55,
+      "nonDrawRate": 0.55
+    },
+    {
+      "heroId": "iceMageID",
+      "heroName": "Ice Mage",
+      "appearances": 100,
+      "wins": 55,
+      "losses": 45,
+      "draws": 0,
+      "winRate": 0.55,
+      "nonDrawRate": 0.55
+    },
+    {
+      "heroId": "summonerID",
+      "heroName": "Summoner",
+      "appearances": 100,
+      "wins": 55,
+      "losses": 45,
+      "draws": 0,
+      "winRate": 0.55,
+      "nonDrawRate": 0.55
+    },
+    {
+      "heroId": "huntressID",
+      "heroName": "Huntress",
+      "appearances": 101,
+      "wins": 55,
+      "losses": 46,
+      "draws": 0,
+      "winRate": 0.5446,
+      "nonDrawRate": 0.5446
+    },
+    {
+      "heroId": "nephilimID",
+      "heroName": "Nephilim",
+      "appearances": 101,
+      "wins": 55,
+      "losses": 46,
+      "draws": 0,
+      "winRate": 0.5446,
+      "nonDrawRate": 0.5446
+    },
+    {
+      "heroId": "prisonerID",
+      "heroName": "Prisoner",
+      "appearances": 100,
+      "wins": 54,
+      "losses": 46,
+      "draws": 0,
+      "winRate": 0.54,
+      "nonDrawRate": 0.54
+    },
+    {
+      "heroId": "warriorID",
+      "heroName": "Warrior",
+      "appearances": 100,
+      "wins": 54,
+      "losses": 46,
+      "draws": 0,
+      "winRate": 0.54,
+      "nonDrawRate": 0.54
+    },
+    {
+      "heroId": "fireGolemID",
+      "heroName": "Fire Golem",
+      "appearances": 101,
+      "wins": 54,
+      "losses": 47,
+      "draws": 0,
+      "winRate": 0.5347,
+      "nonDrawRate": 0.5347
+    },
+    {
+      "heroId": "bloodmageID",
+      "heroName": "Blood Mage",
+      "appearances": 100,
+      "wins": 53,
+      "losses": 47,
+      "draws": 0,
+      "winRate": 0.53,
+      "nonDrawRate": 0.53
+    },
+    {
+      "heroId": "priestID",
+      "heroName": "Priest",
+      "appearances": 100,
+      "wins": 53,
+      "losses": 47,
+      "draws": 0,
+      "winRate": 0.53,
+      "nonDrawRate": 0.53
+    },
+    {
+      "heroId": "riderID",
+      "heroName": "Rider",
+      "appearances": 100,
+      "wins": 53,
+      "losses": 47,
+      "draws": 0,
+      "winRate": 0.53,
+      "nonDrawRate": 0.53
+    },
+    {
+      "heroId": "behemothID",
+      "heroName": "Behemoth",
+      "appearances": 100,
+      "wins": 52,
+      "losses": 48,
+      "draws": 0,
+      "winRate": 0.52,
+      "nonDrawRate": 0.52
+    },
+    {
+      "heroId": "demonID",
+      "heroName": "Demon",
+      "appearances": 100,
+      "wins": 52,
+      "losses": 48,
+      "draws": 0,
+      "winRate": 0.52,
+      "nonDrawRate": 0.52
+    },
+    {
+      "heroId": "dragonID",
+      "heroName": "Dragon",
+      "appearances": 100,
+      "wins": 52,
+      "losses": 48,
+      "draws": 0,
+      "winRate": 0.52,
+      "nonDrawRate": 0.52
+    },
+    {
+      "heroId": "fallenAngelID",
+      "heroName": "Fallen Angel",
+      "appearances": 100,
+      "wins": 52,
+      "losses": 48,
+      "draws": 0,
+      "winRate": 0.52,
+      "nonDrawRate": 0.52
+    },
+    {
+      "heroId": "sorceressID",
+      "heroName": "Sorceress",
+      "appearances": 100,
+      "wins": 52,
+      "losses": 48,
+      "draws": 0,
+      "winRate": 0.52,
+      "nonDrawRate": 0.52
+    },
+    {
+      "heroId": "assassinID",
+      "heroName": "Assassin",
+      "appearances": 101,
+      "wins": 52,
+      "losses": 49,
+      "draws": 0,
+      "winRate": 0.5149,
+      "nonDrawRate": 0.5149
+    },
+    {
+      "heroId": "apothecaryID",
+      "heroName": "Apothecary",
+      "appearances": 100,
+      "wins": 51,
+      "losses": 49,
+      "draws": 0,
+      "winRate": 0.51,
+      "nonDrawRate": 0.51
+    },
+    {
+      "heroId": "bloodGolemID",
+      "heroName": "Blood Golem",
+      "appearances": 100,
+      "wins": 51,
+      "losses": 49,
+      "draws": 0,
+      "winRate": 0.51,
+      "nonDrawRate": 0.51
+    },
+    {
+      "heroId": "alchemistID",
+      "heroName": "Alchemist",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "darkMageID",
+      "heroName": "Dark Mage",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "giantID",
+      "heroName": "Giant",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "greenDragonID",
+      "heroName": "Green Dragon",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "ironGolemID",
+      "heroName": "Iron Golem",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "lancerID",
+      "heroName": "Lancer",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "titanID",
+      "heroName": "Titan",
+      "appearances": 100,
+      "wins": 50,
+      "losses": 50,
+      "draws": 0,
+      "winRate": 0.5,
+      "nonDrawRate": 0.5
+    },
+    {
+      "heroId": "berserkerID",
+      "heroName": "Berserker",
+      "appearances": 101,
+      "wins": 50,
+      "losses": 51,
+      "draws": 0,
+      "winRate": 0.495,
+      "nonDrawRate": 0.495
+    },
+    {
+      "heroId": "executionerID",
+      "heroName": "Executioner",
+      "appearances": 100,
+      "wins": 49,
+      "losses": 51,
+      "draws": 0,
+      "winRate": 0.49,
+      "nonDrawRate": 0.49
+    },
+    {
+      "heroId": "monkID",
+      "heroName": "Monk",
+      "appearances": 100,
+      "wins": 49,
+      "losses": 51,
+      "draws": 0,
+      "winRate": 0.49,
+      "nonDrawRate": 0.49
+    },
+    {
+      "heroId": "poisonMageID",
+      "heroName": "Poison Mage",
+      "appearances": 100,
+      "wins": 49,
+      "losses": 51,
+      "draws": 0,
+      "winRate": 0.49,
+      "nonDrawRate": 0.49
+    },
+    {
+      "heroId": "tetheredSpiritID",
+      "heroName": "Tethered Spirit",
+      "appearances": 100,
+      "wins": 49,
+      "losses": 51,
+      "draws": 0,
+      "winRate": 0.49,
+      "nonDrawRate": 0.49
+    },
+    {
+      "heroId": "witchDoctorID",
+      "heroName": "Witch Doctor",
+      "appearances": 101,
+      "wins": 49,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.4851,
+      "nonDrawRate": 0.4851
+    },
+    {
+      "heroId": "arcaneMageID",
+      "heroName": "Arcane Mage",
+      "appearances": 100,
+      "wins": 48,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.48,
+      "nonDrawRate": 0.48
+    },
+    {
+      "heroId": "lightningMageID",
+      "heroName": "Lightning Mage",
+      "appearances": 100,
+      "wins": 48,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.48,
+      "nonDrawRate": 0.48
+    },
+    {
+      "heroId": "nymphID",
+      "heroName": "Nymph",
+      "appearances": 100,
+      "wins": 48,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.48,
+      "nonDrawRate": 0.48
+    },
+    {
+      "heroId": "palaceGuardID",
+      "heroName": "Palace Guard",
+      "appearances": 100,
+      "wins": 48,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.48,
+      "nonDrawRate": 0.48
+    },
+    {
+      "heroId": "rockGolemID",
+      "heroName": "Rock Golem",
+      "appearances": 100,
+      "wins": 48,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.48,
+      "nonDrawRate": 0.48
+    },
+    {
+      "heroId": "rogueID",
+      "heroName": "Rogue",
+      "appearances": 100,
+      "wins": 48,
+      "losses": 52,
+      "draws": 0,
+      "winRate": 0.48,
+      "nonDrawRate": 0.48
+    },
+    {
+      "heroId": "angelID",
+      "heroName": "Angel",
+      "appearances": 100,
+      "wins": 47,
+      "losses": 53,
+      "draws": 0,
+      "winRate": 0.47,
+      "nonDrawRate": 0.47
+    },
+    {
+      "heroId": "druidID",
+      "heroName": "Druid",
+      "appearances": 100,
+      "wins": 47,
+      "losses": 53,
+      "draws": 0,
+      "winRate": 0.47,
+      "nonDrawRate": 0.47
+    },
+    {
+      "heroId": "elementalistID",
+      "heroName": "Elementalist",
+      "appearances": 100,
+      "wins": 47,
+      "losses": 53,
+      "draws": 0,
+      "winRate": 0.47,
+      "nonDrawRate": 0.47
+    },
+    {
+      "heroId": "innKeeperID",
+      "heroName": "Inn Keeper",
+      "appearances": 100,
+      "wins": 47,
+      "losses": 53,
+      "draws": 0,
+      "winRate": 0.47,
+      "nonDrawRate": 0.47
+    },
+    {
+      "heroId": "mudGolemID",
+      "heroName": "Mud Golem",
+      "appearances": 101,
+      "wins": 47,
+      "losses": 54,
+      "draws": 0,
+      "winRate": 0.4653,
+      "nonDrawRate": 0.4653
+    },
+    {
+      "heroId": "bountyHunterID",
+      "heroName": "Bounty Hunter",
+      "appearances": 100,
+      "wins": 46,
+      "losses": 54,
+      "draws": 0,
+      "winRate": 0.46,
+      "nonDrawRate": 0.46
+    },
+    {
+      "heroId": "knightID",
+      "heroName": "Knight",
+      "appearances": 100,
+      "wins": 46,
+      "losses": 54,
+      "draws": 0,
+      "winRate": 0.46,
+      "nonDrawRate": 0.46
+    },
+    {
+      "heroId": "necromancerID",
+      "heroName": "Necromancer",
+      "appearances": 100,
+      "wins": 46,
+      "losses": 54,
+      "draws": 0,
+      "winRate": 0.46,
+      "nonDrawRate": 0.46
+    },
+    {
+      "heroId": "thiefID",
+      "heroName": "Thief",
+      "appearances": 100,
+      "wins": 46,
+      "losses": 54,
+      "draws": 0,
+      "winRate": 0.46,
+      "nonDrawRate": 0.46
+    },
+    {
+      "heroId": "tinkererID",
+      "heroName": "Tinkerer",
+      "appearances": 100,
+      "wins": 46,
+      "losses": 54,
+      "draws": 0,
+      "winRate": 0.46,
+      "nonDrawRate": 0.46
+    },
+    {
+      "heroId": "archerID",
+      "heroName": "Archer",
+      "appearances": 100,
+      "wins": 45,
+      "losses": 55,
+      "draws": 0,
+      "winRate": 0.45,
+      "nonDrawRate": 0.45
+    },
+    {
+      "heroId": "princeID",
+      "heroName": "Prince",
+      "appearances": 100,
+      "wins": 45,
+      "losses": 55,
+      "draws": 0,
+      "winRate": 0.45,
+      "nonDrawRate": 0.45
+    },
+    {
+      "heroId": "paladinID",
+      "heroName": "Paladin",
+      "appearances": 100,
+      "wins": 44,
+      "losses": 56,
+      "draws": 0,
+      "winRate": 0.44,
+      "nonDrawRate": 0.44
+    },
+    {
+      "heroId": "darkKnightID",
+      "heroName": "Dark Knight",
+      "appearances": 100,
+      "wins": 43,
+      "losses": 57,
+      "draws": 0,
+      "winRate": 0.43,
+      "nonDrawRate": 0.43
+    },
+    {
+      "heroId": "enchantressID",
+      "heroName": "Enchantress",
+      "appearances": 100,
+      "wins": 42,
+      "losses": 58,
+      "draws": 0,
+      "winRate": 0.42,
+      "nonDrawRate": 0.42
+    },
+    {
+      "heroId": "waterGolemID",
+      "heroName": "Water Golem",
+      "appearances": 100,
+      "wins": 42,
+      "losses": 58,
+      "draws": 0,
+      "winRate": 0.42,
+      "nonDrawRate": 0.42
+    },
+    {
+      "heroId": "samuraiID",
+      "heroName": "Samurai",
+      "appearances": 101,
+      "wins": 41,
+      "losses": 60,
+      "draws": 0,
+      "winRate": 0.4059,
+      "nonDrawRate": 0.4059
+    },
+    {
+      "heroId": "clericID",
+      "heroName": "Cleric",
+      "appearances": 100,
+      "wins": 40,
+      "losses": 60,
+      "draws": 0,
+      "winRate": 0.4,
+      "nonDrawRate": 0.4
+    },
+    {
+      "heroId": "geishaID",
+      "heroName": "Geisha",
+      "appearances": 100,
+      "wins": 40,
+      "losses": 60,
+      "draws": 0,
+      "winRate": 0.4,
+      "nonDrawRate": 0.4
+    },
+    {
+      "heroId": "axemanID",
+      "heroName": "Axeman",
+      "appearances": 101,
+      "wins": 40,
+      "losses": 61,
+      "draws": 0,
+      "winRate": 0.396,
+      "nonDrawRate": 0.396
+    },
+    {
+      "heroId": "timeMageID",
+      "heroName": "Time Mage",
+      "appearances": 100,
+      "wins": 38,
+      "losses": 62,
+      "draws": 0,
+      "winRate": 0.38,
+      "nonDrawRate": 0.38
+    },
+    {
+      "heroId": "jesterID",
+      "heroName": "Jester",
+      "appearances": 100,
+      "wins": 36,
+      "losses": 64,
+      "draws": 0,
+      "winRate": 0.36,
+      "nonDrawRate": 0.36
+    },
+    {
+      "heroId": "elderID",
+      "heroName": "Elder",
+      "appearances": 100,
+      "wins": 35,
+      "losses": 65,
+      "draws": 0,
+      "winRate": 0.35,
+      "nonDrawRate": 0.35
+    },
+    {
+      "heroId": "kingID",
+      "heroName": "King",
+      "appearances": 100,
+      "wins": 32,
+      "losses": 68,
+      "draws": 0,
+      "winRate": 0.32,
+      "nonDrawRate": 0.32
+    }
+  ]
+}

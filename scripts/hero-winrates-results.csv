@@ -1,0 +1,79 @@
+heroId,heroName,appearances,wins,losses,draws,winRate,nonDrawRate
+blacksmithID,Blacksmith,100,65,35,0,0.65,0.65
+ninjaID,Ninja,100,60,40,0,0.6,0.6
+queenID,Queen,100,60,40,0,0.6,0.6
+vampireID,Vampire,100,60,40,0,0.6,0.6
+natureGolemID,Nature Golem,101,60,41,0,0.5941,0.5941
+specterID,Specter,100,59,41,0,0.59,0.59
+bileCreatureID,Bile Creature,100,58,42,0,0.58,0.58
+drunkardID,Drunkard,100,58,42,0,0.58,0.58
+pyroID,Pyro,100,58,42,0,0.58,0.58
+reaperID,Reaper,100,58,42,0,0.58,0.58
+stonecasedKingID,Stonecased King,100,58,42,0,0.58,0.58
+shieldMaidenID,Shield Maiden,100,57,43,0,0.57,0.57
+battleMageID,Battle Mage,100,56,44,0,0.56,0.56
+fireMageID,Fire Mage,100,56,44,0,0.56,0.56
+trollID,Troll,101,56,45,0,0.5545,0.5545
+werewolfID,Werewolf,101,56,45,0,0.5545,0.5545
+dragonlingID,Dragonling,100,55,45,0,0.55,0.55
+iceMageID,Ice Mage,100,55,45,0,0.55,0.55
+summonerID,Summoner,100,55,45,0,0.55,0.55
+huntressID,Huntress,101,55,46,0,0.5446,0.5446
+nephilimID,Nephilim,101,55,46,0,0.5446,0.5446
+prisonerID,Prisoner,100,54,46,0,0.54,0.54
+warriorID,Warrior,100,54,46,0,0.54,0.54
+fireGolemID,Fire Golem,101,54,47,0,0.5347,0.5347
+bloodmageID,Blood Mage,100,53,47,0,0.53,0.53
+priestID,Priest,100,53,47,0,0.53,0.53
+riderID,Rider,100,53,47,0,0.53,0.53
+behemothID,Behemoth,100,52,48,0,0.52,0.52
+demonID,Demon,100,52,48,0,0.52,0.52
+dragonID,Dragon,100,52,48,0,0.52,0.52
+fallenAngelID,Fallen Angel,100,52,48,0,0.52,0.52
+sorceressID,Sorceress,100,52,48,0,0.52,0.52
+assassinID,Assassin,101,52,49,0,0.5149,0.5149
+apothecaryID,Apothecary,100,51,49,0,0.51,0.51
+bloodGolemID,Blood Golem,100,51,49,0,0.51,0.51
+alchemistID,Alchemist,100,50,50,0,0.5,0.5
+darkMageID,Dark Mage,100,50,50,0,0.5,0.5
+giantID,Giant,100,50,50,0,0.5,0.5
+greenDragonID,Green Dragon,100,50,50,0,0.5,0.5
+ironGolemID,Iron Golem,100,50,50,0,0.5,0.5
+lancerID,Lancer,100,50,50,0,0.5,0.5
+titanID,Titan,100,50,50,0,0.5,0.5
+berserkerID,Berserker,101,50,51,0,0.495,0.495
+executionerID,Executioner,100,49,51,0,0.49,0.49
+monkID,Monk,100,49,51,0,0.49,0.49
+poisonMageID,Poison Mage,100,49,51,0,0.49,0.49
+tetheredSpiritID,Tethered Spirit,100,49,51,0,0.49,0.49
+witchDoctorID,Witch Doctor,101,49,52,0,0.4851,0.4851
+arcaneMageID,Arcane Mage,100,48,52,0,0.48,0.48
+lightningMageID,Lightning Mage,100,48,52,0,0.48,0.48
+nymphID,Nymph,100,48,52,0,0.48,0.48
+palaceGuardID,Palace Guard,100,48,52,0,0.48,0.48
+rockGolemID,Rock Golem,100,48,52,0,0.48,0.48
+rogueID,Rogue,100,48,52,0,0.48,0.48
+angelID,Angel,100,47,53,0,0.47,0.47
+druidID,Druid,100,47,53,0,0.47,0.47
+elementalistID,Elementalist,100,47,53,0,0.47,0.47
+innKeeperID,Inn Keeper,100,47,53,0,0.47,0.47
+mudGolemID,Mud Golem,101,47,54,0,0.4653,0.4653
+bountyHunterID,Bounty Hunter,100,46,54,0,0.46,0.46
+knightID,Knight,100,46,54,0,0.46,0.46
+necromancerID,Necromancer,100,46,54,0,0.46,0.46
+thiefID,Thief,100,46,54,0,0.46,0.46
+tinkererID,Tinkerer,100,46,54,0,0.46,0.46
+archerID,Archer,100,45,55,0,0.45,0.45
+princeID,Prince,100,45,55,0,0.45,0.45
+paladinID,Paladin,100,44,56,0,0.44,0.44
+darkKnightID,Dark Knight,100,43,57,0,0.43,0.43
+enchantressID,Enchantress,100,42,58,0,0.42,0.42
+waterGolemID,Water Golem,100,42,58,0,0.42,0.42
+samuraiID,Samurai,101,41,60,0,0.4059,0.4059
+clericID,Cleric,100,40,60,0,0.4,0.4
+geishaID,Geisha,100,40,60,0,0.4,0.4
+axemanID,Axeman,101,40,61,0,0.396,0.396
+timeMageID,Time Mage,100,38,62,0,0.38,0.38
+jesterID,Jester,100,36,64,0,0.36,0.36
+elderID,Elder,100,35,65,0,0.35,0.35
+kingID,King,100,32,68,0,0.32,0.32

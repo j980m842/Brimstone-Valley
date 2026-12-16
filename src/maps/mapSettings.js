@@ -31,6 +31,15 @@ export function getMarketTeam() {
   } catch (e) { /* ignore */ }
   return null;
 }
+// A saved team that no longer passes (e.g. prices changed): why, or null.
+export function savedMarketTeamProblem() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null');
+    if (!Array.isArray(v)) return null;
+    const check = checkMarketTeam(v, heroNames());
+    return check.ok ? null : `Hero prices changed, so your saved team no longer fits: ${check.error}. Hire it again.`;
+  } catch (e) { return null; }
+}
 export function setMarketTeam(names) {
   try {
     if (names && names.length) localStorage.setItem(MARKET_KEY, JSON.stringify(names));

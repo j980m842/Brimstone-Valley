@@ -36,6 +36,8 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { makeEmptyMain, makeReserve, processMove, isValidMove, deepClone } from '../shared/gameLogic.js';
+import { pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
+import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { executeRound } from '../src/battleEngine.js';
@@ -2219,7 +2221,28 @@ const emitQueuePositions = (gameMode) => {
   });
 };
 
-const initializeMatchState = (matchId, gameMode) => {
+// Map choice for a live 1v1: one of the maps both players have turned on
+// (Grand Battlefield if none match). Mercenary Market needs both teams hired.
+const cleanMapPrefs = (payload) => {
+  const maps = Array.isArray(payload && payload.maps) ? [...new Set(payload.maps.filter((id) => MAP_IDS.includes(id)))] : MAP_IDS.slice();
+  const team = payload && Array.isArray(payload.marketTeam) && payload.marketTeam.length <= 10
+    && payload.marketTeam.every((n) => typeof n === 'string')
+    && checkMarketTeam(payload.marketTeam, new Set(DRAFTABLE_HEROES.map((h) => h && h.name))).ok ? payload.marketTeam.slice() : null;
+  return { maps, marketTeam: team };
+};
+const chooseLiveMap = (prefs1, prefs2) => {
+  const a = (prefs1 && prefs1.maps) || ['grand'];
+  const b = new Set((prefs2 && prefs2.maps) || ['grand']);
+  const both = a.filter((id) => b.has(id));
+  const t1 = prefs1 && prefs1.marketTeam;
+  const t2 = prefs2 && prefs2.marketTeam;
+  const mapId = pickMap(both.length ? both : ['grand'], { marketReady: !!(t1 && t2) });
+  return mapId === 'market'
+    ? { mapId, marketTeams: { player1: t1, player2: t2, cost: { player1: teamCost(t1), player2: teamCost(t2) } } }
+    : { mapId };
+};
+
+const initializeMatchState = (matchId, gameMode, mapChoice = null) => {
   const baseState = gameMode === 'league4'
     ? makeLeague4State()
     : {
@@ -2238,6 +2261,9 @@ const initializeMatchState = (matchId, gameMode) => {
         gameMode
       };
 
+  if (gameMode === 'classic' && mapChoice && mapChoice.mapId) {
+    applyMapToNewGame(baseState, mapChoice.mapId, { marketTeams: mapChoice.marketTeams || null });
+  }
   matchStates.set(matchId, baseState);
   if (gameMode === 'league4') {
     beginLeague4DraftPhase(matchId);
@@ -2298,7 +2324,7 @@ const startQueuedMatchIfReady = (gameMode) => {
       s.join(matchId);
     });
 
-    initializeMatchState(matchId, gameMode);
+    initializeMatchState(matchId, gameMode, required === 2 ? chooseLiveMap(p1Socket.data.mapPrefs, p2Socket.data.mapPrefs) : null);
 
     const playersPayload = {
       p1: p1.username || 'Player 1',
@@ -3302,6 +3328,7 @@ io.on('connection', (socket) => {
     const removedOtherQueuedSockets = removeQueuedSocketsForAccountId(accountId, socket.id);
     const queue = getMatchQueue(gameMode);
     socket.data.queueMode = gameMode;
+    socket.data.mapPrefs = cleanMapPrefs(payload);
     removeFromQueues(socket.id);
     if (!queue.includes(socket.id)) queue.push(socket.id);
     if (removedOtherQueuedSockets) {

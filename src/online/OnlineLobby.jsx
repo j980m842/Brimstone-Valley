@@ -1,5 +1,6 @@
 // Multiplayer Online: live matchmaking. Players use the same player record
 // as the duels: a guest (a name kept on this device) or a signed-in account.
+import { getEnabledMaps, getMarketTeam } from '../maps/mapSettings.js';
 import React, { useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 import { NameForm } from './DuelsScreen.jsx';
@@ -126,7 +127,7 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
     setNobody(null);
     setStatus('');
     setSearching(mode.key);
-    socket.emit('findMatch', mode.payload);
+    socket.emit('findMatch', { ...(mode.payload || {}), maps: getEnabledMaps(), marketTeam: getMarketTeam() });
   };
 
   // A search asked for before the server had signed this player in.
