@@ -139,6 +139,12 @@ function getVisualBookOrderIndices(boardArr = [], boardName = 'p1Board') {
   return base.filter(i => i >= 0 && i < (boardArr || []).length);
 }
 
+// Each spell (or basic attack) being resolved gets a fresh token, so a hero
+// with Awaken gains Speed once per spell even when that spell hits it twice
+// (Combo, follow-up strikes, shoves).
+let awakenCastToken = null;
+const newAwakenCastToken = () => { awakenCastToken = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; };
+
 function triggerEnemyTargetedSpeedPassives(attackerRef, targetRef, addLog, options = {}) {
   try {
     // Basic attacks count too: any enemy spell or basic attack aimed at the hero.
@@ -163,6 +169,8 @@ function triggerEnemyTargetedSpeedPassives(attackerRef, targetRef, addLog, optio
 
     const gain = Math.max(0, Number(passive.onEnemyTargetedGainSpeed || 0));
     if (gain <= 0) return;
+    if (awakenCastToken && targetTile._awakenCast === awakenCastToken) return;
+    if (awakenCastToken) targetTile._awakenCast = awakenCastToken;
 
     const currentBase = Number((targetTile.hero && targetTile.hero.speed) || 0);
     const currentRuntime = (typeof targetTile.currentSpeed === 'number')
@@ -1379,6 +1387,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             } catch (e) {}
 
             // Emit effectPulse for each target before applying (so UI shows damage floats)
+            newAwakenCastToken();
             for (let ti = 0; ti < targetTokens.length; ti++) {
               const tdesc = targetTokens[ti];
               const tref = findTileInBoards(tdesc, cP1, cP2, cP3, cR1, cR2, cR3);
@@ -2270,6 +2279,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       }
       return { bonusSpellPower, bonusDamage };
     };
+    newAwakenCastToken();
     addLog && addLog(`Resolving cast from ${src.boardName}[${src.index}] payload=${JSON.stringify(cast.payload)}`);
 
     // If the caster is dead at resolution time skip the cast entirely.
