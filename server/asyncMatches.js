@@ -24,6 +24,7 @@ import { createAccounts } from './accounts.js';
 import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked } from '../shared/achievements.js';
+import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES } from '../shared/dailyChallenges.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -618,6 +619,14 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   // ---------- achievements (accounts only) ----------
   const HERO_NAMES = new Set(HEROES.map((h) => h && h.name).filter(Boolean));
+  const DRAFTABLE_NAMES = HEROES.filter((h) => h && h.name && h.draftable !== false).map((h) => h.name);
+  // A player's day can be a day either side of the server's (time zones).
+  const dayIsCurrent = (key) => {
+    if (!isDayKey(key)) return false;
+    const now = new Date();
+    const today = Math.round(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86400000);
+    return Math.abs(dayNumber(key) - today) <= 1;
+  };
   const RECENT_GAMES_KEPT = 300; // game ids remembered so a game counts once
   const needAccount = (p) => {
     if (!p.username) throw new HttpError(403, 'Make an account to save achievements');
@@ -658,13 +667,27 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       tieFlips: game.tieFlips,
       mapId: typeof game.mapId === 'string' ? game.mapId.slice(0, 20) : null,
       marketCost: game.marketCost,
+      scoreParts: game.scoreParts && typeof game.scoreParts === 'object' ? { heroes: Number(game.scoreParts.heroes) || 0 } : null,
+      mode: COUNTING_MODES.includes(game.mode) ? game.mode : null,
+      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(7, Math.floor(Number(game.cpuLevel) || 0))) : null,
       heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
     };
-    const after = addGame(before, clean);
+    let after = addGame(before, clean);
+    // Today's daily challenge (the day the player played it).
+    let daily = null;
+    const day = typeof game.day === 'string' ? game.day : null;
+    if (day && dayIsCurrent(day)) {
+      const challenge = challengeForDay(day, DRAFTABLE_NAMES);
+      const milestone = compareProgress(before, after).changes.some((c) => c.reached.length > 0);
+      const done = completes(challenge, { ...clean, milestone });
+      const wasDone = !!(after.daily && after.daily.last === day);
+      if (done) after = addDaily(after, day);
+      daily = { day, text: challenge.text, done: done || wasDone, justDone: done && !wasDone, streak: (after.daily && after.daily.streak) || 0, best: (after.daily && after.daily.best) || 0 };
+    }
     p.achievements = after;
     p.achievementGames = [...recent, gameId].slice(-RECENT_GAMES_KEPT);
     savePlayers();
-    return { ok: true, ...compareProgress(before, after), ...achievementView(p) };
+    return { ok: true, daily, ...compareProgress(before, after), ...achievementView(p) };
   }));
 
   // Story progress: { towerLevel, towerBosses, trial, story: { arc: { nodes, done } } }.

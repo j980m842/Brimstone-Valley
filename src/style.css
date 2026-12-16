@@ -3076,3 +3076,35 @@ button.map-badge:hover { filter: brightness(1.15); }
 .map-rules-now { text-align: center; font-size: 0.85rem; font-weight: 700; padding: 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); }
 .map-rules-next { font-weight: 400; color: #b9aa98; }
 .maps-omens-round--now { box-shadow: inset 0 0 0 2px rgba(255, 214, 110, 0.9); background: rgba(90, 60, 10, 0.55); }
+
+/* Daily challenge line on the results card */
+.daily-result { text-align: center; padding: 8px 10px; border-radius: 4px; background: linear-gradient(180deg, rgba(40, 60, 90, 0.55), rgba(10, 16, 28, 0.55)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.5); }
+.daily-result--done { background: linear-gradient(180deg, rgba(150, 90, 20, 0.6), rgba(50, 26, 6, 0.6)); animation: ach-glow 1.6s ease-in-out 2; }
+.daily-result-top { font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.06em; color: #ffe08a; }
+.daily-result-text { font-size: 0.8rem; color: #e8d6b4; margin-top: 2px; }
+.daily-result-streak { font-size: 0.85rem; color: #ffd56a; margin-top: 4px; font-weight: 700; }
+
+/* Choose Your Foe: the seven computers */
+.foe-screen { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 16px 32px; overflow-y: auto; background: transparent; }
+.foe-list { display: flex; flex-direction: column; gap: 12px; width: min(460px, 92vw); }
+.foe-btn { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding-left: 14px; }
+.foe-level { flex: 0 0 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 1.2rem; color: #ffe08a; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.55)); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.6); }
+.foe-text { align-items: flex-start; }
+.foe-name { font-size: 1.1rem; }
+.foe-title { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+.foe-beaten { color: #9ff0b8; }
+.foe-btn--daily { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 -10px 18px rgba(0, 0, 0, 0.4), 0 0 26px rgba(255, 200, 90, 0.75), 0 6px 14px rgba(0, 0, 0, 0.6); }
+.foe-daily-note { color: #ffd56a; text-align: center; max-width: 460px; }
+
+/* Daily Challenge screen */
+.daily-screen { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px 16px; overflow-y: auto; background: transparent; }
+.daily-card { width: min(460px, 92vw); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; text-align: center; border: none; background: linear-gradient(180deg, #5a3f1c 0%, #2c1d0b 55%, #1a1108 100%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 -12px 22px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 190, 80, 0.25), 0 8px 18px rgba(0, 0, 0, 0.65); }
+.daily-card--done { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 -12px 22px rgba(0, 0, 0, 0.45), 0 0 30px rgba(255, 200, 90, 0.55), 0 8px 18px rgba(0, 0, 0, 0.65); }
+.daily-card-text { font-family: 'Cinzel', Georgia, serif; font-size: 1.15rem; font-weight: 700; color: #ffe08a; line-height: 1.35; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.9); }
+.daily-card-state { font-size: 0.82rem; color: #e8d6b4; }
+.daily-card-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.daily-card-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.32); }
+.daily-card-stats b { font-size: 1.3rem; color: #f0d898; }
+.daily-card-stats span { font-size: 0.7rem; color: #b9aa98; }
+.daily-card-guest { font-size: 0.78rem; color: #e8d6b4; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bv-menu-daily-line { font-size: 0.62em; letter-spacing: 0.04em; opacity: 0.9; }

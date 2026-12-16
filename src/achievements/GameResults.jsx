@@ -94,6 +94,18 @@ export default function GameResults({ game, onAccount }) {
         <div><b>{game.bestCast ? fmt(game.bestCast.amount) : '–'}</b><span>{game.bestCast ? `mightiest cast: ${game.bestCast.hero ? `${game.bestCast.hero}’s ` : ''}${spellName(game.bestCast.spellId)}` : 'mightiest cast'}</span></div>
       </div>
 
+      {shown && shown.daily ? (
+        <div className={`daily-result${shown.daily.justDone ? ' daily-result--done' : ''}`}>
+          <div className="daily-result-top">
+            {shown.daily.justDone ? 'Daily challenge complete!' : shown.daily.done ? 'Daily challenge done for today' : 'Daily challenge not finished yet'}
+          </div>
+          <div className="daily-result-text">{shown.daily.text}</div>
+          {shown.daily.done ? (
+            <div className="daily-result-streak">🔥 {shown.daily.streak} {shown.daily.streak === 1 ? 'day' : 'days'} in a row · longest {shown.daily.best}</div>
+          ) : null}
+        </div>
+      ) : null}
+
       {shown && shown.changes && shown.changes.length ? (
         <div className="ach-changes">
           {shown.changes.slice(0, 8).map((c) => <TrackBar key={c.id} change={c} />)}

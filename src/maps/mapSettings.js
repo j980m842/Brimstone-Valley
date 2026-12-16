@@ -52,7 +52,14 @@ export function setMarketTeam(names) {
 export function chooseMapForNewGame() {
   const team = getMarketTeam();
   const mapId = pickMap(getEnabledMaps(), { marketReady: !!team });
+  return gameSetupForMap(mapId);
+}
+
+// A new game on this map (the Market needs your hired team; null without one).
+export function gameSetupForMap(mapId) {
+  const team = getMarketTeam();
   if (mapId !== 'market') return { mapId };
+  if (!team) return null;
   const ai = randomMarketTeam(Object.keys(HERO_PRICES).filter((n) => heroNames().has(n)));
   return { mapId, marketTeams: { player1: team, player2: ai, cost: { player1: teamCost(team), player2: teamCost(ai) } } };
 }

@@ -363,6 +363,14 @@ class LocalGameEngine {
         DRAFTABLE_HEROES,
         isFfa3 ? FFA3_DRAFT_POOL_SIZE : CLASSIC_DRAFT_POOL_SIZE
       );
+    // Daily challenge: make sure its hero is in the pool.
+    if (!isTrial && payload && Array.isArray(payload.includeHeroes)) {
+      for (const name of payload.includeHeroes) {
+        if (availableHeroes.some((h) => h && h.name === name)) continue;
+        const hero = DRAFTABLE_HEROES.find((h) => h && h.name === name);
+        if (hero) availableHeroes[Math.floor(Math.random() * availableHeroes.length)] = hero;
+      }
+    }
 
     this.gameState = {
       phase: 'draft',

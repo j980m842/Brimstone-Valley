@@ -27,7 +27,8 @@ import * as cloudSync from './online/cloudSync.js';
 import AccountModal from './online/AccountModal.jsx';
 import AchievementsScreen from './achievements/AchievementsScreen.jsx';
 import MapsScreen from './maps/MapsScreen.jsx';
-import { chooseMapForNewGame } from './maps/mapSettings.js';
+import { chooseMapForNewGame, gameSetupForMap } from './maps/mapSettings.js';
+import DailyScreen from './daily/DailyScreen.jsx';
 import { getMap } from '../shared/maps.js';
 import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
@@ -107,6 +108,8 @@ function App() {
   const isPhoneLayout = usePhoneLayoutRoot();
   const [currentScreen, setCurrentScreen] = useState(() => ((launchParams.challenge || launchParams.match) ? 'duels' : 'start'));
   const [aiDifficulty, setAiDifficulty] = useState(null);
+  // Set from the Daily Challenge screen: the next computer game uses this map / hero.
+  const [dailySetup, setDailySetup] = useState(null);
   // Trial by Fire: the guided first game against the computer.
   const [trialMode, setTrialMode] = useState(false);
   // Trial by Fire was chosen: the foe screen offers Duel a Friend too, and a
@@ -650,6 +653,10 @@ function App() {
       setCurrentScreen('achievements');
       return;
     }
+    if (mode === 'daily') {
+      setCurrentScreen('daily');
+      return;
+    }
     if (mode === 'maps') {
       setCurrentScreen('maps');
       return;
@@ -810,8 +817,15 @@ function App() {
     
     // Trigger connection and reset
     newLocalSocket._emit('connect');
-    // A random map from the ones turned on in the Maps menu.
-    newLocalSocket.emit('resetGame', chooseMapForNewGame());
+    // A random map from the ones turned on in the Maps menu, or the daily
+    // challenge's map and hero.
+    let setup = chooseMapForNewGame();
+    if (dailySetup) {
+      if (dailySetup.mapId) setup = gameSetupForMap(dailySetup.mapId) || setup;
+      if (dailySetup.hero) setup = { ...setup, includeHeroes: [dailySetup.hero] };
+      setDailySetup(null);
+    }
+    newLocalSocket.emit('resetGame', setup);
     
     setCurrentScreen('draft');
   };
@@ -924,6 +938,19 @@ function App() {
         {currentScreen === 'maps' && (
           <MapsScreen onBack={() => setCurrentScreen('start')} />
         )}
+        {currentScreen === 'daily' && (
+          <DailyScreen
+            onPlay={(setup) => {
+              if (atMatchCap) { showCapNotice(); return; }
+              setDailySetup(setup);
+              setTrialChoosing(false);
+              setCurrentScreen('difficulty');
+            }}
+            onMaps={() => setCurrentScreen('maps')}
+            onBack={() => setCurrentScreen('start')}
+            onAccount={() => setAccountOpen(true)}
+          />
+        )}
         {currentScreen === 'achievements' && (
           <AchievementsScreen onBack={() => setCurrentScreen('start')} onAccount={() => setAccountOpen(true)} />
         )}
@@ -964,7 +991,8 @@ function App() {
             trial={trialChoosing}
             onSelectDifficulty={trialChoosing ? startTrial : handleSelectDifficulty}
             onDuelFriend={() => handleSelectMode('trialDuel')}
-            onBack={handleBackToMenu}
+            highlight={!trialChoosing && dailySetup && (dailySetup.levels || dailySetup.note) ? dailySetup : null}
+            onBack={() => { setDailySetup(null); handleBackToMenu(); }}
           />
         )}
         {currentScreen === 'tower' && <TowerMode onExit={handleBackToMenu} />}
@@ -989,6 +1017,7 @@ function App() {
             onForfeit={gameState && gameState.winner ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}
             trial={trialMode || !!(gameState && gameState.trial)}
+            resultMode={(trialMode || (gameState && gameState.trial)) ? null : (aiDifficulty ? 'cpu' : (asyncMatchId ? 'duel' : (localSide ? 'online' : null)))}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
             disableBackgroundFastForward={true}

@@ -1527,7 +1527,9 @@ function calculateHeroPoints(hero, tileIndex, isP2, enemyBoard = [], enemyReserv
   
   const advanced = evaluationOptions.advancedSpellEvaluation === true;
   // Runtime health/armor live on the tile; the hero object only carries base stats.
-  const ecv = calculateEffectiveCombatValue(hero, advanced ? tile : null);
+  // Current health and armor live on the tile during a battle; read them so a
+  // badly hurt hero is valued as hurt (the hero object only has starting stats).
+  const ecv = calculateEffectiveCombatValue(hero, tile);
   const tileValue = calculateTileValue(hero, tileIndex, isP2, enemyBoard, enemyReserve, allyBoard, allyReserve, tile, evaluationOptions);
   const reservePenalty = tileIndex < 0 ? 50 : 0;
 

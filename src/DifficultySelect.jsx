@@ -1,38 +1,21 @@
 import React from 'react';
 import { TRIAL_NAME } from './trial/trialScript.js';
+import { COMPUTERS } from './ai/computers.js';
+import { isSignedIn, cachedAchievements } from './achievements/achievementsClient.js';
 
-export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null }) {
-  // Shown names vs the computer's internal levels: Easy = 'super-easy',
-  // Medium = 'easy', Hard = 'medium'. A stronger computer later gets a new
-  // name above Hard (e.g. Extra Hard); the ids stay so saved games still load.
-  const difficulties = [
-    { id: 'super-easy', name: 'Easy', variant: 'jade', note: 'A gentle first skirmish' },
-    { id: 'easy', name: 'Medium', variant: 'tide', note: 'A fair contest' },
-    { id: 'medium', name: 'Hard', variant: 'ember', note: 'They fight back' },
-  ];
-
+// The seven computers, weakest first. `highlight` (from the daily challenge)
+// marks the levels that count for today's challenge.
+export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null, highlight = null }) {
+  // The guided first game offers only the gentler computers.
+  const list = trial ? COMPUTERS.filter((c) => c.level <= 4) : COMPUTERS;
+  const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : {};
+  const beaten = (level) => !!(progress.cpu && progress.cpu[level] && progress.cpu[level].wins > 0);
 
   return (
-    <div
-      className="bv-menu"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'transparent',
-        gap: '20px',
-        padding: '20px',
-        zIndex: 1000,
-      }}
-    >
+    <div className="bv-menu foe-screen">
       <h1 className="bv-menu-heading">Choose Your Foe</h1>
       {trial ? <div className="bv-menu-subheading">{TRIAL_NAME}</div> : null}
+      {highlight ? <div className="bv-menu-subheading foe-daily-note">{highlight.note}</div> : null}
 
       {trial && onDuelFriend ? (
         <button className="bv-menu-btn bv-menu-btn--crimson" onClick={onDuelFriend}>
@@ -43,24 +26,27 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
         </button>
       ) : null}
 
-      {difficulties.map((diff) => (
-        <button
-          key={diff.id}
-          className={`bv-menu-btn bv-menu-btn--${diff.variant}`}
-          disabled={diff.disabled}
-          onClick={() => !diff.disabled && onSelectDifficulty(diff.id)}
-        >
-          <span className="bv-menu-btn-stack">
-            <span>{diff.name}</span>
-            <span className="bv-menu-btn-note">{diff.note}</span>
-          </span>
-        </button>
-      ))}
+      <div className="foe-list">
+        {list.map((c) => {
+          const counts = highlight && highlight.levels ? highlight.levels.includes(c.level) : false;
+          return (
+            <button
+              key={c.id}
+              className={`bv-menu-btn bv-menu-btn--${c.variant} foe-btn${counts ? ' foe-btn--daily' : ''}`}
+              onClick={() => onSelectDifficulty(c.id)}
+            >
+              <span className="foe-level">{c.level}</span>
+              <span className="bv-menu-btn-stack foe-text">
+                <span className="foe-name">{c.name}{beaten(c.level) ? <span className="foe-beaten" title="You've beaten this computer"> ✓</span> : null}</span>
+                <span className="foe-title">{c.title}</span>
+                <span className="bv-menu-btn-note">{c.blurb}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-      <button
-        onClick={onBack}
-        className="bv-menu-back"
-      >
+      <button onClick={onBack} className="bv-menu-back">
         ← Back to Main Menu
       </button>
     </div>

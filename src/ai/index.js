@@ -8,6 +8,8 @@ import * as easyAIPlusAI from './easyAIPlusAI.js';
 import * as mediumAI from './mediumAI.js';
 import * as neuralAI from './neuralAI.js';
 import * as hardAI from './hardAI.js';
+import * as extraHardAI from './extraHardAI.js';
+import { computerById } from './computers.js';
 
 /**
  * Get the AI module for a specific difficulty
@@ -26,9 +28,17 @@ export const getAI = (difficulty) => {
       return mediumAI;
     case 'hard':
       return hardAI;
+    case 'extra-hard':
+      return computerById('cpu6').ai;
+    case 'cpu1':
+    case 'cpu4':
+    case 'cpu5':
+    case 'cpu6':
+    case 'cpu7':
+      return computerById(difficulty).ai;
     default:
       return superEasyAI;
   }
 };
 
-export { superEasyAI, easyAI, easyAIPlusAI, mediumAI, neuralAI, hardAI };
+export { superEasyAI, easyAI, easyAIPlusAI, mediumAI, neuralAI, hardAI, extraHardAI };

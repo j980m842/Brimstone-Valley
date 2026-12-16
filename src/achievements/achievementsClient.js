@@ -3,6 +3,7 @@
 // Guests' results are only shown, never saved.
 import { getIdentity, getAchievements, sendGameResult, sendStoryProgress } from '../online/asyncApi.js';
 import { addGame, addProgress, compareProgress } from '../../shared/achievements.js';
+import { checkGameLocally, notifyDailyChanged } from '../daily/dailyClient.js';
 
 const PENDING_KEY = 'bv-achievements-pending';
 const CACHE_KEY = 'bv-achievements-cache';
@@ -57,8 +58,10 @@ export async function flushPending() {
 export async function recordGame(game) {
   if (!game || !game.gameId) return null;
   if (!isSignedIn()) {
-    // Guests start from nothing every game.
-    return { guest: true, saved: false, ...compareProgress({}, addGame({}, game)) };
+    // Guests start from nothing every game; only their daily streak is kept (on this device).
+    const shown = compareProgress({}, addGame({}, game));
+    const milestone = shown.changes.some((c) => c.reached.length > 0);
+    return { guest: true, saved: false, daily: checkGameLocally(game, { milestone, save: true }), ...shown };
   }
   const who = getIdentity();
   const p = pending();
@@ -73,10 +76,13 @@ export async function recordGame(game) {
     const r = await sendGameResult(game);
     remember(r);
     savePending({ ...pending(), games: [] });
-    return { saved: true, changes: r.changes, levelBefore: r.levelBefore, levelAfter: r.levelAfter, title: r.title };
+    notifyDailyChanged();
+    return { saved: true, daily: r.daily || null, changes: r.changes, levelBefore: r.levelBefore, levelAfter: r.levelAfter, title: r.title };
   } catch (e) {
     // Shown from the copy on this device; sent next time.
-    return { saved: false, offline: true, ...compareProgress(before, addGame(before, game)) };
+    const shown = compareProgress(before, addGame(before, game));
+    const milestone = shown.changes.some((c) => c.reached.length > 0);
+    return { saved: false, offline: true, daily: checkGameLocally(game, { milestone }), ...shown };
   }
 }
 

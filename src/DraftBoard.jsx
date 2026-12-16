@@ -778,7 +778,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             p1Main,
             p1Reserve
           };
-          decision = await ai.makePickDecision(aiPool, boardState);
+          decision = await ai.makePickDecision(aiPool, boardState, { mapId });
         }
         
         if (decision) {

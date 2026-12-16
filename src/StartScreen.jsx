@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import OnlineLobby from './online/OnlineLobby.jsx';
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
@@ -6,6 +6,8 @@ import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
 import { useExperience } from './experience.js';
 import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
+import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
+import { ACHIEVEMENTS_EVENT } from './achievements/achievementsClient.js';
 
 export default function StartScreen({ onSelectMode, onMatchFound, onAccount, socket, onlineUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
@@ -15,6 +17,13 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
   const [showCompendium, setShowCompendium] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [showBugReport, setShowBugReport] = useState(false);
+  const [daily, setDaily] = useState(() => dailyStatus());
+  useEffect(() => {
+    const refresh = () => setDaily(dailyStatus());
+    window.addEventListener(DAILY_EVENT, refresh);
+    window.addEventListener(ACHIEVEMENTS_EVENT, refresh);
+    return () => { window.removeEventListener(DAILY_EVENT, refresh); window.removeEventListener(ACHIEVEMENTS_EVENT, refresh); };
+  }, []);
 
   return (
     <div
@@ -62,6 +71,20 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
           >
             Play
             {waitingOnYouCount > 0 ? <span className="bv-menu-badge" aria-label={`${waitingOnYouCount} waiting on you`}>{waitingOnYouCount}</span> : null}
+          </button>
+
+          <button
+            className="bv-menu-btn bv-menu-btn--gold"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('daily');
+            }}
+          >
+            <span className="bv-menu-btn-stack">
+              <span>Daily Challenge{daily.done ? ' ✓' : ''}</span>
+              <span className="bv-menu-btn-note">{daily.streak > 0 ? `🔥 ${daily.streak} ${daily.streak === 1 ? 'day' : 'days'} in a row` : 'A new puzzle every day'}</span>
+            </span>
+            {!daily.done ? <span className="bv-menu-badge" aria-label="Today's challenge is waiting">!</span> : null}
           </button>
 
           <button

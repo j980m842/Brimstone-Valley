@@ -42,6 +42,7 @@ import resolveSpellSoundProfile from './utils/spellAudio';
 import { getStepDecoder } from '../shared/statePatch.js';
 import { recordProgress } from './achievements/achievementsClient.js';
 import GameResults from './achievements/GameResults.jsx';
+import { COMPUTER_LEVEL_BY_ID, dayKey } from '../shared/dailyChallenges.js';
 import MapBadge, { omenClass } from './maps/MapBadge.jsx';
 // Shrine of Omens: gives each battle tile its glow / next-round shading.
 const OmenContext = React.createContext(null);
@@ -834,7 +835,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null }){
   // Trial by Fire: explain rounds before the first one starts, and the first
   // move between rounds.
   // In a duel (logKey set) each is shown once, even across visits.
@@ -1537,7 +1538,15 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [resultsOpen, setResultsOpen] = useState(true);
   useEffect(() => {
     const r = gameState && gameState.lastAction && gameState.lastAction.gameResults;
-    if (r && r[mySideKey] && (!gameResult || gameResult.gameId !== r[mySideKey].gameId)) setGameResult(r[mySideKey]);
+    if (r && r[mySideKey] && (!gameResult || gameResult.gameId !== r[mySideKey].gameId)) {
+      // What kind of game it was (for computer wins and the daily challenge).
+      const kind = resultMode ? {
+        mode: resultMode,
+        cpuLevel: resultMode === 'cpu' ? (COMPUTER_LEVEL_BY_ID[aiDifficulty] || null) : null,
+        day: dayKey(),
+      } : {};
+      setGameResult({ ...r[mySideKey], ...kind });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState?.lastAction, mySideKey]);
   const openAccount = () => { try { window.dispatchEvent(new Event('bv-open-account')); } catch (e) { /* ignore */ } };
@@ -3487,7 +3496,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       
       
       // Pass p1 boards for Easy AI and above to evaluate positioning
-      const decision = await ai.makeMovementDecision(p2Board, p2ReserveBoard, currentMovement, p1Board, p1ReserveBoard);
+      const decision = await ai.makeMovementDecision(p2Board, p2ReserveBoard, currentMovement, p1Board, p1ReserveBoard, {
+        roundNumber: Number(gameState?.roundNumber ?? 0),
+        mapId: gameState?.mapId || null,
+        lastCastActionBySide: gameState?.lastCastActionBySide || null,
+      });
       const isNoopDecision = !!(decision?.sourceId && decision?.destinationId && decision.sourceId === decision.destinationId);
       console.log('[AI] makeMovementDecision result', {
         decision,

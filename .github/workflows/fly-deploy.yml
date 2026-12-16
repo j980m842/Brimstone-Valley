@@ -30,6 +30,7 @@ on:
       - shared/achievements.js
       - shared/maps.js
       - shared/mapSetup.js
+      - shared/dailyChallenges.js
       - src/trial/trialHeroes.js
       - src/battleEngine.js
       - src/targeting.js
