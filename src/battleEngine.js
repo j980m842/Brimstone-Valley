@@ -2184,8 +2184,10 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     const priorityBeforeCast = priorityPlayer;
     const go = getCastOrder(pendingCasts, cP1, cP2, cP3, priorityPlayer, addLog);
     const ordered = go.ordered;
-    priorityPlayer = go.priorityPlayer;
-    const castOrderWhy = go.head ? { ...go.head, priorityBefore: priorityBeforeCast, priorityAfter: priorityPlayer } : null;
+    // A tie win only hands priority over if this cast really happens: it is
+    // applied below, after the dead-caster and not-enough-Energy checks.
+    const priorityIfCast = go.priorityPlayer;
+    const castOrderWhy = go.head ? { ...go.head, priorityBefore: priorityBeforeCast, priorityAfter: priorityIfCast } : null;
     if (!ordered || ordered.length === 0) break;
     const cast = ordered[0];
     // recentDamageEvents collects deferred damage applied during this cast
@@ -2400,6 +2402,9 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         continue;
       }
     } catch (e) {}
+
+    // The cast goes ahead: now a tie it won passes priority to the other side.
+    priorityPlayer = priorityIfCast;
 
     // Spend energy before resolving the spell so targeting/priority checks use post-spend energy.
     try {
