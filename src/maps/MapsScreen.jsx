@@ -3,6 +3,7 @@ import { OmensPattern } from './MapBadge.jsx';
 import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
+import { MiniTile } from '../DraftBoard.jsx';
 import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, MAPS_EVENT } from './mapSettings.js';
 
 const heroList = () => HEROES.filter((h) => h && h.draftable !== false);
@@ -107,7 +108,23 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
             {m.id === 'omens' ? <OmensPattern /> : null}
             {m.id === 'market' ? (
               <div className="maps-market-summary">
-                {team ? <span>Your team: {team.join(', ')} ({teamCost(team)} gold)</span> : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up against the computer.'}</span>}
+                {team ? (
+                  <>
+                    <span>Your team ({teamCost(team)} gold):</span>
+                    <div className="maps-team-cards">
+                      {team.map((name) => {
+                        const hero = HEROES.find((h) => h.name === name);
+                        return hero ? (
+                          <div key={name} className="maps-team-card" title={name}>
+                            <MiniTile tile={{ hero }} />
+                            <span className="maps-team-card-name">{name}</span>
+                            <span className="maps-team-card-price">{priceOf(name)} gold</span>
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  </>
+                ) : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up against the computer.'}</span>}
                 <button type="button" className="bv-menu-btn bv-menu-btn--bronze maps-btn" onClick={() => setBuilding(true)}>{team ? 'Change team' : 'Hire your team'}</button>
               </div>
             ) : null}

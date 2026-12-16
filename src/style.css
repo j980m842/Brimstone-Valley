@@ -3121,3 +3121,8 @@ button.map-badge:hover { filter: brightness(1.15); }
 /* Map choice before a game against the computer (shares the foe list look). */
 .map-pick-btn { padding-left: 20px; }
 .map-pick-btn--locked { filter: grayscale(0.5) brightness(0.8); }
+/* The hired Market team, shown as mini cards on the Maps screen. */
+.maps-team-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin: 2px 0 4px; }
+.maps-team-card { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: calc(120px * var(--ui-scale, 1) * 0.65); max-width: calc(120px * var(--ui-scale, 1) * 0.8); }
+.maps-team-card-name { font-size: 0.62rem; line-height: 1.1; text-align: center; color: #f3e6c8; max-width: 100%; }
+.maps-team-card-price { font-size: 0.6rem; color: #ffd56a; }
