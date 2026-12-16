@@ -52,13 +52,13 @@ export const SEARCH_LEVELS = {
 };
 
 export const COMPUTERS = [
-  { id: 'cpu1', level: 1, name: 'Dimwick', title: 'The Sputtering Automaton', blurb: 'A candle-powered toy soldier. It never moves.', ai: stillAI, variant: 'jade' },
-  { id: 'super-easy', level: 2, name: 'Randor', title: 'The Wheel of Whims', blurb: 'Spins a wheel for every choice it makes.', ai: superEasyAI, variant: 'jade' },
-  { id: 'easy', level: 3, name: 'Gearhart', title: 'The Rulebook Golem', blurb: 'Follows a simple rulebook, one gear at a time.', ai: easyAI, variant: 'tide' },
-  { id: 'cpu4', level: 4, name: 'Brassmind', title: 'The Counting Engine', blurb: 'Tries every move against the coming round.', ai: createComputer(SEARCH_LEVELS.cpu4), variant: 'tide' },
-  { id: 'cpu5', level: 5, name: 'Perplexa', title: 'The Puzzling Construct', blurb: 'Looks two rounds ahead before each move.', ai: createComputer(SEARCH_LEVELS.cpu5), variant: 'ember' },
-  { id: 'cpu6', level: 6, name: 'Vaultmind', title: 'The Grand Artificer', blurb: 'Plays out your best replies, rounds ahead.', ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
-  { id: 'cpu7', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: 'Sees nearly everything. Nearly.', ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
+  { id: 'cpu1', level: 1, name: 'Dimwick', title: 'The Sputtering Automaton', blurb: "Not sure which side it's on. Losing to it takes real effort.", ai: stillAI, variant: 'jade' },
+  { id: 'super-easy', level: 2, name: 'Randor', title: 'The Wheel of Whims', blurb: "Makes every choice on a whim. Every so often, a lucky one.", ai: superEasyAI, variant: 'jade' },
+  { id: 'easy', level: 3, name: 'Gearhart', title: 'The Rulebook Golem', blurb: "Knows the rules. Mostly. A good first real opponent.", ai: easyAI, variant: 'tide' },
+  { id: 'cpu4', level: 4, name: 'Brassmind', title: 'The Counting Engine', blurb: "Getting the hang of this. Don't get cocky.", ai: createComputer(SEARCH_LEVELS.cpu4), variant: 'tide' },
+  { id: 'cpu5', level: 5, name: 'Perplexa', title: 'The Puzzling Construct', blurb: "Crafty and hard to read. You'll wonder what just happened.", ai: createComputer(SEARCH_LEVELS.cpu5), variant: 'ember' },
+  { id: 'cpu6', level: 6, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
+  { id: 'cpu7', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);

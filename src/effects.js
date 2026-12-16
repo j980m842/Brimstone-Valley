@@ -261,7 +261,7 @@ export const EFFECTS = {
     minSpeed: 0,
     maxSpeed: 3,
     lockSpeedFromEffects: true,
-    description: 'Passive: Each time this hero is targeted by an enemy spell, gain +1 Speed (max 3). Effects cannot alter this hero\'s Speed.'
+    description: 'Passive: Each time this hero is targeted or hit by an enemy spell or basic attack, gain +1 Speed (max 3). Effects cannot alter this hero\'s Speed.'
   },
   Link: {
     name: 'Link', kind: 'passive', duration: 'permanent',

@@ -3087,9 +3087,18 @@ button.map-badge:hover { filter: brightness(1.15); }
 /* Choose Your Foe: the seven computers */
 .foe-screen { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 16px 32px; overflow-y: auto; background: transparent; }
 .foe-list { display: flex; flex-direction: column; gap: 12px; width: min(460px, 92vw); }
-.foe-btn { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding-left: 14px; }
+.foe-btn { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 14px; text-align: left; padding-left: 16px; }
+.foe-btn:focus, .foe-btn:focus-visible { outline: none; }
+/* One colour per level, from calm green up to a dark, menacing violet. */
+.foe-btn--lv1 { --tint-hi: #2f6b3a; --tint-lo: #0f2a14; --glow: rgba(110, 220, 120, 0.45); }
+.foe-btn--lv2 { --tint-hi: #1f6460; --tint-lo: #0a2725; --glow: rgba(80, 220, 200, 0.45); }
+.foe-btn--lv3 { --tint-hi: #1d4f7a; --tint-lo: #0a1d30; --glow: rgba(90, 170, 255, 0.45); }
+.foe-btn--lv4 { --tint-hi: #3f3a85; --tint-lo: #161334; --glow: rgba(150, 130, 255, 0.45); }
+.foe-btn--lv5 { --tint-hi: #8a5a16; --tint-lo: #352006; --glow: rgba(255, 190, 70, 0.5); }
+.foe-btn--lv6 { --tint-hi: #93321a; --tint-lo: #3d1006; --glow: rgba(255, 110, 40, 0.55); }
+.foe-btn--lv7 { --tint-hi: #7a1028; --tint-lo: #24030b; --glow: rgba(255, 60, 90, 0.6); }
 .foe-level { flex: 0 0 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 1.2rem; color: #ffe08a; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.55)); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.6); }
-.foe-text { align-items: flex-start; }
+.foe-text { align-items: flex-start; flex: 1 1 auto; min-width: 0; }
 .foe-name { font-size: 1.1rem; }
 .foe-title { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
 .foe-beaten { color: #9ff0b8; }

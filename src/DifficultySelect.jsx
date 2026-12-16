@@ -32,7 +32,7 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
           return (
             <button
               key={c.id}
-              className={`bv-menu-btn bv-menu-btn--${c.variant} foe-btn${counts ? ' foe-btn--daily' : ''}`}
+              className={`bv-menu-btn foe-btn foe-btn--lv${c.level}${counts ? ' foe-btn--daily' : ''}`}
               onClick={() => onSelectDifficulty(c.id)}
             >
               <span className="foe-level">{c.level}</span>

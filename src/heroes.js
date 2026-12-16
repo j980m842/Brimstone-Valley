@@ -1294,7 +1294,7 @@ export const HEROES = [
       middle: { id: 'decreeOfHatred', cost: 3, casts: 3 },
       back: { id: 'reclaimThrone', cost: 2, casts: 3 },
     },
-    description: 'Stonecased King: Vengeful Slash [2] targets highest Health for 8 Attack Power; Decree of Hatred [3] fires a projectile in each enemy column for 5 Attack Power; Reclaim Throne [2] targets highest Armor for 6 Attack Power ignoring Armor. Passive Awaken: when targeted by an enemy spell, gain +1 Speed (max 3), and effects cannot alter his Speed.'
+    description: 'Stonecased King: Vengeful Slash [2] targets highest Health for 8 Attack Power; Decree of Hatred [3] fires a projectile in each enemy column for 5 Attack Power; Reclaim Throne [2] targets highest Armor for 6 Attack Power ignoring Armor. Passive Awaken: when targeted or hit by an enemy spell or basic attack, gain +1 Speed (max 3), and effects cannot alter his Speed.'
   },
   {
     id: 'shieldMaidenID',

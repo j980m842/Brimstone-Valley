@@ -141,8 +141,7 @@ function getVisualBookOrderIndices(boardArr = [], boardName = 'p1Board') {
 
 function triggerEnemyTargetedSpeedPassives(attackerRef, targetRef, addLog, options = {}) {
   try {
-    const spellId = options && options.spellId ? String(options.spellId) : null;
-    if (spellId === 'basicAttack') return;
+    // Basic attacks count too: any enemy spell or basic attack aimed at the hero.
     if (!attackerRef || !targetRef || !targetRef.tile || !targetRef.tile.hero) return;
     const attackerSide = String(attackerRef.boardName || '').startsWith('p1')
       ? 'p1'
@@ -1384,6 +1383,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
               const tdesc = targetTokens[ti];
               const tref = findTileInBoards(tdesc, cP1, cP2, cP3, cR1, cR2, cR3);
               if (!tref || !tref.tile) continue;
+              try { triggerEnemyTargetedSpeedPassives({ boardName }, tref, addLog); } catch (e) {}
 
               const perPayload = (runtime.perTargetPayloads && runtime.perTargetPayloads[ti]) ? runtime.perTargetPayloads[ti] : runtime;
               const applied = (perPayload && perPayload.action)
@@ -3907,6 +3907,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 for (let si = 0; si < (secRuntime.targets || []).length; si++) {
                   const st = secRuntime.targets[si];
                   const stRef = findTileInBoards(st, cP1, cP2, cP3, cR1, cR2, cR3);
+                  try { triggerEnemyTargetedSpeedPassives(src, stRef, addLog); } catch (e) {}
                   const sper = (secRuntime && Array.isArray(secRuntime.perTargetPayloads) && secRuntime.perTargetPayloads[si]) ? { ...secRuntime, ...secRuntime.perTargetPayloads[si] } : secRuntime;
                   if (sper && sper.action) {
                     const applied2 = applyPayloadToTarget({ ...sper, source: sper.source || secRuntime.source }, stRef, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
@@ -5116,6 +5117,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   phase: 'secondary'
                 });
                 addLog && addLog(`  > Table Tilt queued ${movedTiles} movement damage to ${boardKey}[${toIdx}]`);
+                try { triggerEnemyTargetedSpeedPassives(src, { boardName: boardKey, index: toIdx, tile: toSlot }, addLog); } catch (e) {}
               }
             }
 
@@ -5263,6 +5265,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         for (let si = 0; si < (secRuntime.targets || []).length; si++) {
           const st = secRuntime.targets[si];
           const stRef = findTileInBoards(st, cP1, cP2, cP3, cR1, cR2, cR3);
+          try { triggerEnemyTargetedSpeedPassives(src, stRef, addLog); } catch (e) {}
           const sper = (secRuntime && Array.isArray(secRuntime.perTargetPayloads) && secRuntime.perTargetPayloads[si]) ? { ...secRuntime, ...secRuntime.perTargetPayloads[si] } : secRuntime;
           if (sper && sper.action) {
             const applied2 = applyPayloadToTarget({ ...sper, source: sper.source || secRuntime.source }, stRef, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
