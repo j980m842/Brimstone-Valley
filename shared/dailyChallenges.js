@@ -38,17 +38,17 @@ function seeded(seed) {
 }
 const choose = (rand, list) => list[Math.floor(rand() * list.length)];
 
-// ---- the computers (levels 1-7), named in src/ai/computers.js ----
+// ---- the computers (levels 1-8), named in src/ai/computers.js ----
 // The server can't import the game's computer code, so the names live here too.
-export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Perplexa', 6: 'Vaultmind', 7: 'Sapiento' };
-export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7 };
+export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Perplexa', 6: 'Vaultmind', 7: 'Sapiento', 8: 'Mnemos' };
+export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7, cpu8: 8 };
 const cpuName = (level) => `${COMPUTER_NAMES[level]} (level ${level})`;
 const mapName = (id) => (MAPS.find((m) => m.id === id) || {}).name || id;
 
 // ---- the kinds of challenge ----
 // Each: text(params), check(game, params) -> true when this game completes it.
 // `game` is a gameSummary (shared/gameStats.js) plus:
-//   mode: 'cpu' | 'duel' | 'online', cpuLevel: 1-7 (vs the computer),
+//   mode: 'cpu' | 'duel' | 'online', cpuLevel: 1-8 (vs the computer),
 //   milestone: true when the game reached a new achievement milestone.
 const won = (g) => !!(g && g.won);
 const score = (g) => Number(g && g.score) || 0;

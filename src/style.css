@@ -3097,6 +3097,7 @@ button.map-badge:hover { filter: brightness(1.15); }
 .foe-btn--lv5 { --tint-hi: #8a5a16; --tint-lo: #352006; --glow: rgba(255, 190, 70, 0.5); }
 .foe-btn--lv6 { --tint-hi: #93321a; --tint-lo: #3d1006; --glow: rgba(255, 110, 40, 0.55); }
 .foe-btn--lv7 { --tint-hi: #7a1028; --tint-lo: #24030b; --glow: rgba(255, 60, 90, 0.6); }
+.foe-btn--lv8 { --tint-hi: #4a1a66; --tint-lo: #140620; --glow: rgba(200, 110, 255, 0.6); }
 .foe-level { flex: 0 0 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 1.2rem; color: #ffe08a; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.55)); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.6); }
 .foe-text { align-items: flex-start; flex: 1 1 auto; min-width: 0; }
 .foe-name { font-size: 1.1rem; }

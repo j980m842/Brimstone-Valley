@@ -17,6 +17,7 @@ import { omensForRound, OMEN_EFFECTS, teamSize } from '../../shared/maps.js';
 import { evaluateHeroPoints } from './easyAI.js';
 import { HERO_WIN_RATES } from './heroWinRates.js';
 import { MNEMOS_WEIGHTS } from './mnemosWeights.js';
+import { brainPick, brainBan } from './draftBrain.js';
 
 // ---- tuning ----
 const WIN_SCORE = 10000;
@@ -446,6 +447,18 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
   const slots = validDraftSlots(state, side, mapId);
   if (!pool?.length || !slots.length) return null;
   const cfg = cfgOf(options);
+  // The draft brain learned from Grand Battlefield games only.
+  if (cfg.draftBrain && (mapId || 'grand') === 'grand') {
+    const choice = brainPick(pool.map((h) => h.name), state, side, mapId, cfg.draftBrain);
+    const hero = choice && pool.find((h) => h.name === choice.name);
+    if (hero) {
+      const inRow = slots.filter((slot) => (slot.type === 'reserve' ? 3 : indexToRow(slot.index, side)) === choice.row);
+      const slot = (inRow.length ? inRow : slots)
+        .map((sl) => ({ sl, score: staticSlotScore(state, side, hero, sl) }))
+        .sort((x, y) => y.score - x.score)[0].sl;
+      return { hero, slotIndex: slot.index, slotType: slot.type };
+    }
+  }
   const clock = makeClock(cfg.timeLimitMs);
   const bestRow = (h) => Math.max(...((MNEMOS_WEIGHTS.rows[h?.name]) || [0]));
   const heroes = [...pool].sort((a, b) => (cfg.learned ? bestRow(b) - bestRow(a) : winRateOf(b) - winRateOf(a))).slice(0, cfg.draftHeroKeep);
@@ -478,6 +491,11 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
 export function chooseBan(pool, state, side, options = {}) {
   if (!pool?.length) return null;
   const cfg = cfgOf(options);
+  if (cfg.draftBrain && state && (state.p1Main || state.p2Main) && (state.mapId || 'grand') === 'grand') {
+    const name = brainBan(pool.map((h) => h.name), state, side, state.mapId || 'grand', cfg.draftBrain);
+    const hero = name && pool.find((h) => h.name === name);
+    if (hero) return hero;
+  }
   const strength = (h) => (cfg.learned ? Math.max(...((MNEMOS_WEIGHTS.rows[h?.name]) || [0])) : winRateOf(h));
   return [...pool].sort((a, b) => strength(b) - strength(a))[0];
 }

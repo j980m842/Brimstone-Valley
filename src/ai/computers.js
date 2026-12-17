@@ -1,5 +1,5 @@
 /**
- * The seven computer opponents, weakest to strongest.
+ * The eight computer opponents, weakest to strongest.
  *
  * `id` is what saved games store, so it never changes; the older levels keep
  * their old ids ('super-easy', 'easy', 'medium').
@@ -49,6 +49,9 @@ export const SEARCH_LEVELS = {
   cpu5: { rootKeep: 0, secondRoundWeight: 0.5, lookRounds: 1, draftSimulate: true, timeLimitMs: 2000 },
   cpu6: { rootKeep: 6, replyKeep: 4, laterOwnKeep: 2, secondRoundWeight: 0.6, lookRounds: 3, timeLimitMs: 3000 },
   cpu7: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4 },
+  // Mnemos: Sapiento's battle play, drafting with the draft brain (src/ai/draftBrain.js)
+  // on Grand Battlefield. Beat Sapiento 73-29 over 102 complete games.
+  cpu8: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: {} },
 };
 
 export const COMPUTERS = [
@@ -59,6 +62,7 @@ export const COMPUTERS = [
   { id: 'cpu5', level: 5, name: 'Perplexa', title: 'The Puzzling Construct', blurb: "Crafty and hard to read. You'll wonder what just happened.", ai: createComputer(SEARCH_LEVELS.cpu5), variant: 'ember' },
   { id: 'cpu6', level: 6, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
   { id: 'cpu7', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
+  { id: 'cpu8', level: 8, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);

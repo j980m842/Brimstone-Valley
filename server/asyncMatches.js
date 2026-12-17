@@ -669,7 +669,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       marketCost: game.marketCost,
       scoreParts: game.scoreParts && typeof game.scoreParts === 'object' ? { heroes: Number(game.scoreParts.heroes) || 0 } : null,
       mode: COUNTING_MODES.includes(game.mode) ? game.mode : null,
-      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(7, Math.floor(Number(game.cpuLevel) || 0))) : null,
+      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(8, Math.floor(Number(game.cpuLevel) || 0))) : null,
       heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
     };
     let after = addGame(before, clean);

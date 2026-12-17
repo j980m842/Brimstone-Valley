@@ -9,7 +9,7 @@ import { SwipeRow, ForfeitConfirm } from './SwipeToForfeit.jsx';
 // Swipe a game left to forfeit it (it always asks first).
 
 // Shown names for the computer's internal levels (see DifficultySelect).
-const DIFFICULTY_NAMES = { cpu1: 'Dimwick', 'super-easy': 'Randor', easy: 'Gearhart', medium: 'Brassmind', cpu4: 'Brassmind', cpu5: 'Perplexa', cpu6: 'Vaultmind', cpu7: 'Sapiento', hard: 'Hard', 'extra-hard': 'Vaultmind' };
+const DIFFICULTY_NAMES = { cpu1: 'Dimwick', 'super-easy': 'Randor', easy: 'Gearhart', medium: 'Brassmind', cpu4: 'Brassmind', cpu5: 'Perplexa', cpu6: 'Vaultmind', cpu7: 'Sapiento', cpu8: 'Mnemos', hard: 'Hard', 'extra-hard': 'Vaultmind' };
 
 function LocalRow({ save, onOpen }) {
   const s = save.state || {};

@@ -3,7 +3,7 @@ import { TRIAL_NAME } from './trial/trialScript.js';
 import { COMPUTERS } from './ai/computers.js';
 import { isSignedIn, cachedAchievements } from './achievements/achievementsClient.js';
 
-// The seven computers, weakest first. `highlight` (from the daily challenge)
+// The eight computers, weakest first. `highlight` (from the daily challenge)
 // marks the levels that count for today's challenge.
 export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null, highlight = null }) {
   // The guided first game offers only the gentler computers.

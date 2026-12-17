@@ -4,7 +4,7 @@ import { ACHIEVEMENTS_EVENT, isSignedIn, loadAchievements, flushPending } from '
 import { getMarketTeam } from '../maps/mapSettings.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
 
-const LEVELS = [1, 2, 3, 4, 5, 6, 7];
+const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 // How to set up a game for a challenge: { mapId, hero, levels, note }.
 export function setupFor(challenge) {
