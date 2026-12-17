@@ -84,21 +84,25 @@ function bestPick(me, them, pool) {
 
 // Finish the draft from here and return how the finished teams compare, from
 // `side`'s point of view.
+// `pool` is the heroes both sides draft from, or { p1, p2 } when each side
+// has its own (Mercenary Market: each side's hired team).
 function finishDraft(teams, pool, actions, side) {
   const t = { p1: cloneTeam(teams.p1), p2: cloneTeam(teams.p2) };
-  const left = new Set(pool);
+  let left;
+  if (Array.isArray(pool)) { const shared = new Set(pool); left = { p1: shared, p2: shared }; }
+  else left = { p1: new Set(pool.p1), p2: new Set(pool.p2) };
   for (const action of actions) {
     const actor = action.player === 'player1' ? 'p1' : 'p2';
     const foe = actor === 'p1' ? 'p2' : 'p1';
     if (action.type === 'ban') {
       // Take away what the other side wants most.
-      const want = bestPick(t[foe], t[actor], left);
-      if (want) left.delete(want.name);
+      const want = bestPick(t[foe], t[actor], left[foe]);
+      if (want) left[foe].delete(want.name);
     } else {
-      const pick = bestPick(t[actor], t[foe], left);
+      const pick = bestPick(t[actor], t[foe], left[actor]);
       if (!pick) continue;
       addHero(t[actor], pick.name, pick.row);
-      left.delete(pick.name);
+      left[actor].delete(pick.name);
     }
   }
   return judge(t[side], t[side === 'p1' ? 'p2' : 'p1']);
@@ -110,9 +114,14 @@ function teamsFromState(state, mapId) {
   const teams = {};
   for (const side of ['p1', 'p2']) {
     const team = emptyTeam();
-    team.mainLeft = size.main;
+    // A hero placed by the map (The Throne's Queen) takes its tile but isn't a pick.
+    team.mainLeft = size.main - (size.preplaced || 0);
     team.reserveLeft = size.reserve;
-    (state[`${side}Main`] || []).forEach((tile, i) => { if (tile && tile.hero) addHero(team, tile.hero.name, indexToRow(i, side)); });
+    (state[`${side}Main`] || []).forEach((tile, i) => {
+      if (!tile || !tile.hero) return;
+      if (tile.hero._queen) { team.rowsLeft[indexToRow(i, side)] -= 1; return; }
+      addHero(team, tile.hero.name, indexToRow(i, side));
+    });
     (state[`${side}Reserve`] || []).forEach((tile) => { if (tile && tile.hero) addHero(team, tile.hero.name, RESERVE); });
     teams[side] = team;
   }
@@ -156,6 +165,11 @@ export function brainPick(poolNames, state, side, mapId, options) {
   const teams = teamsFromState(state, mapId);
   const foe = side === 'p1' ? 'p2' : 'p1';
   const rest = actionsAfterNow(teams, mapId, 'pick');
+  // Mercenary Market: the other side drafts from its own hired team.
+  const foeKey = foe === 'p1' ? 'player1' : 'player2';
+  const foePool = state.marketTeams && Array.isArray(state.marketTeams[foeKey])
+    ? state.marketTeams[foeKey].filter(Boolean).map((h) => h.name)
+    : null;
   // First a quick look at every pick, then think through the rest of the
   // draft for the most promising ones.
   const quick = [];
@@ -172,7 +186,8 @@ export function brainPick(poolNames, state, side, mapId, options) {
   for (const c of quick.slice(0, cfg.candidates)) {
     const after = { ...teams, [side]: cloneTeam(teams[side]) };
     addHero(after[side], c.name, c.row);
-    const pool = poolNames.filter((n) => n !== c.name);
+    const mine = poolNames.filter((n) => n !== c.name);
+    const pool = foePool ? { [side]: mine, [foe]: foePool } : mine;
     scored.push({ name: c.name, row: c.row, v: finishDraft(after, pool, rest, side) });
   }
   return scored.length ? chooseScored(scored, cfg.temperature) : null;

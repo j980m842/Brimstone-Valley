@@ -447,8 +447,8 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
   const slots = validDraftSlots(state, side, mapId);
   if (!pool?.length || !slots.length) return null;
   const cfg = cfgOf(options);
-  // The draft brain learned from Grand Battlefield games only.
-  if (cfg.draftBrain && (mapId || 'grand') === 'grand') {
+  // The draft brain learned from Grand Battlefield games; it drafts every map.
+  if (cfg.draftBrain) {
     const choice = brainPick(pool.map((h) => h.name), state, side, mapId, cfg.draftBrain);
     const hero = choice && pool.find((h) => h.name === choice.name);
     if (hero) {
@@ -491,7 +491,7 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
 export function chooseBan(pool, state, side, options = {}) {
   if (!pool?.length) return null;
   const cfg = cfgOf(options);
-  if (cfg.draftBrain && state && (state.p1Main || state.p2Main) && (state.mapId || 'grand') === 'grand') {
+  if (cfg.draftBrain && state && (state.p1Main || state.p2Main)) {
     const name = brainBan(pool.map((h) => h.name), state, side, state.mapId || 'grand', cfg.draftBrain);
     const hero = name && pool.find((h) => h.name === name);
     if (hero) return hero;

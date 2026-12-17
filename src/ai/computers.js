@@ -50,7 +50,8 @@ export const SEARCH_LEVELS = {
   cpu6: { rootKeep: 6, replyKeep: 4, laterOwnKeep: 2, secondRoundWeight: 0.6, lookRounds: 3, timeLimitMs: 3000 },
   cpu7: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4 },
   // Mnemos: Sapiento's battle play, drafting with the draft brain (src/ai/draftBrain.js)
-  // on Grand Battlefield. Beat Sapiento 73-29 over 102 complete games.
+  // (learned from Grand Battlefield games; used on every map). Beat Sapiento
+  // 73-29 over 102 complete Grand Battlefield games.
   cpu8: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: {} },
 };
 
