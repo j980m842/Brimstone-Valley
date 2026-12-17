@@ -778,6 +778,7 @@ import { registerBugContext } from './bugReport/bugReport.js';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
 import GuidePanel from './trial/GuidePanel.jsx';
 import { marksFor } from './trial/boardMarks.js';
+import { decideMove as simDecideMove } from './ai/playAnySide.js';
 import { setExperience } from './experience.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
@@ -835,7 +836,9 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null, simulation = null }){
+  // simulation: { level, moveTimeMs } - the computer plays both sides (the
+  // rest of a forfeited game), straight through, nothing recorded.
   // Trial by Fire: explain rounds before the first one starts, and the first
   // move between rounds.
   // In a duel (logKey set) each is shown once, even across visits.
@@ -874,9 +877,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [playMode, setPlayModeState] = useState(getPlayMode);
   const logDetail = useLogDetail();
   const playModeRef = useRef(playMode);
-  const playSpeedRef = useRef(getPlaySpeed());
+  // The forfeit simulation plays at its own speed, whatever the settings say.
+  const playSpeedRef = useRef(simulation ? (simulation.playSpeed || 4) : getPlaySpeed());
   PLAY_SPEED_NOW = playSpeedRef.current;
-  const manualAllowed = !localSide || !!aiDifficulty || !!asyncDuel;
+  const manualAllowed = !simulation && (!localSide || !!aiDifficulty || !!asyncDuel);
   const manualAllowedRef = useRef(manualAllowed);
   manualAllowedRef.current = manualAllowed;
   const swipeResolveRef = useRef(null);
@@ -890,8 +894,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   useEffect(() => onPlaybackSettingsChange(({ mode, speed }) => {
     playModeRef.current = mode;
     setPlayModeState(mode);
-    playSpeedRef.current = speed;
-    PLAY_SPEED_NOW = speed;
+    playSpeedRef.current = simulation ? (simulation.playSpeed || 4) : speed;
+    PLAY_SPEED_NOW = playSpeedRef.current;
     if (mode === 'auto') advanceStep();
   }), [advanceStep]);
   useEffect(() => () => { if (swipeResolveRef.current) swipeResolveRef.current(); }, []);
@@ -1825,7 +1829,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (castCoverRef.current && opts && opts.from && opts.to) {
       castCoverRef.current.segments.push({ from: opts.from, to: opts.to, size: Number((opts.props && opts.props.size) || 0) });
     }
-    const ms = Math.max(60, Number((opts && opts.duration) || 600) / playSpeedRef.current);
+    const ms = Math.max(simulation ? 20 : 60, Number((opts && opts.duration) || 600) / playSpeedRef.current);
     let settled = false;
     let guard = null;
     const finish = () => {
@@ -2198,7 +2202,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           const casterCenter = preBaseCenter
             ? { x: Math.round(preBaseCenter.x + preNudgeX), y: Math.round(preBaseCenter.y + preNudgeY) }
             : null;
-          const animDuration = scaleClientDelay(Number(lastAction.animationMs || 600), 120);
+          const animDuration = scaleClientDelay(Number(lastAction.animationMs || 600), simulation ? 30 : 120);
           if (casterCenter) {
             if (hideCasterDuringPreCast) {
               setEventsMap(prev => {
@@ -2244,7 +2248,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       const isAvalanche = spellId === 'avalanche';
       const animationSpellId = lastAction.copiedSpellId || spellId;
       const spellDef = getSpellById(animationSpellId) || {};
-      const castAnimationDuration = scaleClientDelay(Number(lastAction.animationMs || 1200), 120);
+      const castAnimationDuration = scaleClientDelay(Number(lastAction.animationMs || 1200), simulation ? 30 : 120);
       const secondaryAnimationDuration = scaleClientDelay(Number(lastAction.secondaryAnimationMs || lastAction.animationMs || 1200), 120);
       pendingSecondaryRef.current = null;
       castCoverRef.current = { casterKey, segments: [], animName: null, props: null, duration: castAnimationDuration };
@@ -3268,7 +3272,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       return;
     }
     // Let a priority hand-over on the sign finish before the round starts.
-    const handoffLeft = lastHandoffAtRef.current + SIGN_TIE_MS - Date.now();
+    const handoffLeft = lastHandoffAtRef.current + (simulation ? scaleClientDelay(SIGN_TIE_MS) : SIGN_TIE_MS) - Date.now();
     if (handoffLeft > 0) await new Promise(r => setTimeout(r, handoffLeft));
     setPhase('running');
     addLog && addLog('Starting round...');
@@ -3409,7 +3413,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       // Extra delay to ensure all movement visuals are done
       const timer = setTimeout(() => {
         runRound();
-      }, 500); // half a second between movement and the next round
+      }, simulation ? 60 : 500); // half a second between movement and the next round
       
       return () => clearTimeout(timer);
     }
@@ -3430,10 +3434,11 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (!phaseState) return;
 
     const currentMover = phaseState.sequence[phaseIndex];
-    
-    
-    // Only automate P2's moves (accept both short and long side names)
-    if (currentMover !== 'p2' && currentMover !== 'player2') return;
+    const moverSide = currentMover === 'player1' ? 'p1' : currentMover === 'player2' ? 'p2' : currentMover;
+
+    // Only automate P2's moves (accept both short and long side names);
+    // a simulation moves for both sides.
+    if (!(simulation && (moverSide === 'p1' || moverSide === 'p2')) && moverSide !== 'p2') return;
     
     // Guard: prevent multiple AI moves for the same turn index
     // Use a unique key combining phase index and sequence length
@@ -3443,7 +3448,46 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       return;
     }
     aiMoveInProgressRef.current = moveKey;
-    
+
+    if (simulation) {
+      // The computer plays this side too, thinking at most moveTimeMs.
+      const simTimer = setTimeout(async () => {
+        const currentMovement = movementRef.current;
+        const currentPhase = currentMovement?.movementPhase;
+        if (!currentPhase || currentPhase.index !== phaseIndex) { aiMoveInProgressRef.current = null; return; }
+        const boards = { p1Main: p1Board, p1Reserve: p1ReserveBoard, p2Main: p2Board, p2Reserve: p2ReserveBoard,
+          roundNumber: Number(gameState?.roundNumber ?? 0), mapId: gameState?.mapId || null, lastCastActionBySide: gameState?.lastCastActionBySide || null };
+        let decision = null;
+        try {
+          decision = await simDecideMove(simulation.level, moverSide, boards, { sequence: currentPhase.sequence.map((m) => (m === 'player1' ? 'p1' : m === 'player2' ? 'p2' : m)), index: currentPhase.index }, simulation.moveTimeMs || 500);
+        } catch (e) { decision = null; }
+        const latest = movementRef.current;
+        if (!latest?.movementPhase || latest.movementPhase.index !== phaseIndex || !latest.handleSwapById) { aiMoveInProgressRef.current = null; return; }
+        const own = (id) => typeof id === 'string' && id.startsWith(moverSide);
+        if (decision && own(decision.sourceId) && own(decision.destinationId)) {
+          latest.handleSwapById(decision.sourceId, decision.destinationId);
+          // A swap the rules refuse leaves the turn where it was: skip instead.
+          setTimeout(() => {
+            const after = movementRef.current?.movementPhase;
+            if (after && after.index === phaseIndex && movementRef.current.handleSwapById) {
+              const anyOwn = [...(moverSide === 'p1' ? p1Board : p2Board).map((t, i) => (t && t.hero && !t._dead ? `${moverSide}:${i}` : null))].find(Boolean)
+                || [...(moverSide === 'p1' ? p1ReserveBoard : p2ReserveBoard).map((t, i) => (t && t.hero && !t._dead ? `${moverSide}Reserve:${i}` : null))].find(Boolean);
+              if (anyOwn) movementRef.current.handleSwapById(anyOwn, anyOwn);
+            }
+          }, 1500);
+          return;
+        }
+        const anyOwn = (moverSide === 'p1' ? p1Board : p2Board).map((t, i) => (t && t.hero && !t._dead ? `${moverSide}:${i}` : null)).find(Boolean)
+          || (moverSide === 'p1' ? p1ReserveBoard : p2ReserveBoard).map((t, i) => (t && t.hero && !t._dead ? `${moverSide}Reserve:${i}` : null)).find(Boolean)
+          || `${moverSide}:0`;
+        latest.handleSwapById(anyOwn, anyOwn);
+      }, 30);
+      return () => {
+        clearTimeout(simTimer);
+        if (aiMoveInProgressRef.current === moveKey) aiMoveInProgressRef.current = null;
+      };
+    }
+
     const ai = getAI(aiDifficulty);
     const delay = ai.getThinkingDelay();
     console.log('[AI] Movement turn detected', {
@@ -3712,7 +3756,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return () => ro.disconnect();
   }, [usePortrait]);
 
-  const canOfferReplay = !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
+  const canOfferReplay = !simulation && !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
   // While stepping through by hand, the newest event is shown in full.
   // During a replay the log follows along: the line for the step replaying lights up.
   const replayLogIndex = (() => {
@@ -3941,7 +3985,17 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       {gameOver && !replaying && gameResult && resultsOpen ? (
         <div className="ach-overlay" role="dialog" aria-label="Game results">
           <div className="ach-card">
-            <h2 className="ach-card-title">{gameResult.won ? 'Victory' : 'Defeat'}</h2>
+            {simulation ? (
+              <>
+                <h2 className="ach-card-title">{gameOver === 'draw' ? 'It would have been a draw' : (gameResult.won ? 'You had a path to victory' : 'No way back')}</h2>
+                <div className="sim-result-note">
+                  {gameResult.won || gameOver === 'draw'
+                    ? 'But you forfeited, so the win isn’t yours.'
+                    : 'The simulation agrees: you would have lost this one.'}
+                  <span>{simulation.levelName || 'The computer'} played both sides from where you left off, half a second per move.</span>
+                </div>
+              </>
+            ) : <h2 className="ach-card-title">{gameResult.won ? 'Victory' : 'Defeat'}</h2>}
             <GameResults game={gameResult} onAccount={openAccount} />
             <div className="ach-card-actions">
               <button type="button" className="bv-menu-btn ach-card-btn" onClick={() => setResultsOpen(false)}>See the board</button>
@@ -3959,7 +4013,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             onClick={() => { if (showReturnToMenu && onGameEnd) onGameEnd(gameOver); }}
           >
             <div className="bv-instruction">
-              {gameOver === 'draw'
+              {simulation ? 'Simulation: ' : ''}{gameOver === 'draw'
                 ? 'The battle ends in a draw'
                 : `${gameOver === 'player1' ? (matchPlayers?.p1 || 'Player 1') : (gameOver === 'player2' ? (matchPlayers?.p2 || 'Player 2') : (matchPlayers?.p3 || 'Player 3'))} is victorious`}
             </div>
@@ -3978,6 +4032,13 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           <button className="bv-instruction-btn" onClick={stopReplay}>
             <div className="bv-instruction">Replaying round {lastRoundRef.current?.round}</div>
             <div className="bv-instruction-sub">Tap here to stop</div>
+          </button>
+        </div>
+      ) : simulation ? (
+        <div className="bv-instruction-area mv-phone-bar">
+          <button type="button" className="bv-instruction-btn sim-running-bar" onClick={() => { if (simulation.onLeave) simulation.onLeave(); }}>
+            <div className="bv-instruction">Simulating the rest of the game</div>
+            <div className="bv-instruction-sub">{simulation.levelName || 'The computer'} plays both sides · round {displayedRoundNumber} · tap to leave</div>
           </button>
         </div>
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}

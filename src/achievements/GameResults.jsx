@@ -64,6 +64,8 @@ export default function GameResults({ game, onAccount }) {
 
   useEffect(() => {
     if (!game || !game.gameId || sentFor.current === game.gameId) return;
+    // A forfeited game played out by the computer: shown, never recorded.
+    if (game.mode === 'forfeitSim') return;
     sentFor.current = game.gameId;
     let live = true;
     recordGame(game).then((r) => { if (live) setShown(r); }).catch(() => {});

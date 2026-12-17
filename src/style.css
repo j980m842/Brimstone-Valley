@@ -3126,3 +3126,9 @@ button.map-badge:hover { filter: brightness(1.15); }
 .maps-team-card { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: calc(120px * var(--ui-scale, 1) * 0.65); max-width: calc(120px * var(--ui-scale, 1) * 0.8); }
 .maps-team-card-name { font-size: 0.62rem; line-height: 1.1; text-align: center; color: #f3e6c8; max-width: 100%; }
 .maps-team-card-price { font-size: 0.6rem; color: #ffd56a; }
+
+/* Forfeit simulation */
+.sim-running-bar { cursor: pointer; }
+.sim-sub { color: #d9c6a0; opacity: 0.8; margin-top: 6px; }
+.sim-result-note { text-align: center; margin: 0 0 10px; color: #f0dfbd; font-size: 0.95em; }
+.sim-result-note span { display: block; margin-top: 4px; font-size: 0.8em; opacity: 0.75; }

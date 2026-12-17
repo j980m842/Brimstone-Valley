@@ -30,6 +30,7 @@ import MapsScreen from './maps/MapsScreen.jsx';
 import { chooseMapForNewGame, gameSetupForMap } from './maps/mapSettings.js';
 import DailyScreen from './daily/DailyScreen.jsx';
 import MapPick from './maps/MapPick.jsx';
+import ForfeitSim from './forfeit/ForfeitSim.jsx';
 import { computerById } from './ai/computers.js';
 import { getMap } from '../shared/maps.js';
 import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
@@ -394,7 +395,27 @@ function App() {
   // Give up the match being played: a duel is resigned on the server, a game
   // vs the computer is deleted, a live match is left (the server tells the
   // other player).
+  // Then the computer plays the rest of the game out at hyper speed and
+  // shows how it would have ended (vs the computer: at its level; vs a
+  // person: Sapiento for both sides). Nothing about it is recorded.
+  const [forfeitSim, setForfeitSim] = useState(null);
+  const simStartFor = (saveId) => {
+    if (trialMode || (gameState && (gameState.trial || gameState.gameMode === 'ffa3' || gameState.winner))) return null;
+    if (aiDifficulty) {
+      const save = saveId ? loadSinglePlayerSave(saveId) : null;
+      return (save && save.state) || (localSocket && localSocket.gameState) || gameState || null;
+    }
+    return gameState || null;
+  };
   const forfeitMatch = async () => {
+    const saveId = currentSaveId;
+    const sim = {
+      startState: simStartFor(saveId),
+      level: !aiDifficulty ? 'cpu7' : (computerById(aiDifficulty) ? aiDifficulty : ({ 'extra-hard': 'cpu6', hard: 'medium', 'easy-plus': 'easy' }[aiDifficulty] || 'cpu7')),
+      userSide: localSide === 'p2' ? 'p2' : 'p1',
+      matchPlayers,
+      then: asyncMatchId ? 'openMatches' : 'start',
+    };
     if (asyncMatchId) {
       try {
         await asyncApi.resignMatch(asyncMatchId);
@@ -403,14 +424,23 @@ function App() {
         return;
       }
       leaveToOpenMatches();
-      return;
+    } else {
+      handleBackToMenu();
+      if (saveId) {
+        clearSinglePlayerSave(saveId);
+        setLocalSaves(listSinglePlayerSaves());
+      }
     }
-    const saveId = currentSaveId;
-    handleBackToMenu();
-    if (saveId) {
-      clearSinglePlayerSave(saveId);
-      setLocalSaves(listSinglePlayerSaves());
+    if (sim.startState) {
+      setForfeitSim(sim);
+      setCurrentScreen('forfeitSim');
     }
+  };
+  const endForfeitSim = () => {
+    const then = (forfeitSim && forfeitSim.then) || 'start';
+    setForfeitSim(null);
+    if (then === 'openMatches') setDuelsRefreshKey((k) => k + 1);
+    setCurrentScreen(then);
   };
 
   // New/Experienced follows the signed-in player across devices.
@@ -1018,6 +1048,16 @@ function App() {
         {currentScreen === 'tower' && <TowerMode onExit={handleBackToMenu} />}
         {currentScreen === 'story' && <StoryMode onExit={handleBackToMenu} />}
         {currentScreen === 'league4' && <League4Mode gameState={gameState} socket={socket} localSide={localSide} matchPlayers={matchPlayers} onExit={handleBackToMenu} />}
+        {currentScreen === 'forfeitSim' && forfeitSim && (
+          <ForfeitSim
+            key={`sim-${forfeitSim.level}-${forfeitSim.then}`}
+            startState={forfeitSim.startState}
+            level={forfeitSim.level}
+            userSide={forfeitSim.userSide}
+            matchPlayers={forfeitSim.matchPlayers}
+            onDone={endForfeitSim}
+          />
+        )}
         {currentScreen === 'betting' && <BettingMode socket={socket} onExit={handleBackToMenu} />}
         {currentScreen === 'draft' && asyncMatchId && !gameState && (
           <div className="bv-menu duel-screen" style={{ justifyContent: 'center' }}>

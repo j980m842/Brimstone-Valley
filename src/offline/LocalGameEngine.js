@@ -187,6 +187,8 @@ class LocalGameEngine {
     this.stepIndex = 0;
     this.awaitingAck = false;
     this.pendingMovementStart = false;
+    // Pause between round steps (the forfeit simulation plays them back to back).
+    this.stepGapMs = typeof options.stepGapMs === 'number' ? options.stepGapMs : 50;
   }
 
   // Mimic socket.io's on() method
@@ -466,7 +468,7 @@ class LocalGameEngine {
       saveRoundProgress(`sp:${this.saveMeta.saveId}`, 0, this.stepIndex);
     }
     // Small delay before next step for smoother animations
-    setTimeout(() => this._sendNextStep(), 50);
+    setTimeout(() => this._sendNextStep(), this.stepGapMs);
   }
 
   // Handle movement phase completion - transition back to battle
@@ -749,6 +751,8 @@ class LocalGameEngine {
       } else {
         // No steps - emit state immediately (for non-battle actions like draft picks)
         this._emit('gameState', { ...this.gameState });
+        // The battle screen waits for this before each round (as the server sends it).
+        if (action.type === 'syncBattleState') this._emit('syncBattleAck', { ok: true, requestId: action.requestId || null });
       }
 
     } catch (error) {
