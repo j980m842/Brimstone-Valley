@@ -5,7 +5,7 @@ WORKDIR /app
 COPY server/package*.json ./server/
 RUN npm --prefix server install --omit=dev
 
-COPY server/server.js server/bettingMode.js server/asyncMatches.js server/monthlyBudget.js server/accounts.js server/ratings.js server/moderation.js server/bugReports.js ./server/
+COPY server/server.js server/bettingMode.js server/asyncMatches.js server/monthlyBudget.js server/accounts.js server/ratings.js server/moderation.js server/bugReports.js server/gameReviews.js ./server/
 COPY shared/gameLogic.js shared/statePatch.js shared/protocol.js shared/gameStats.js shared/achievements.js shared/maps.js shared/mapSetup.js shared/dailyChallenges.js ./shared/
 COPY src/battleEngine.js src/targeting.js src/spell.js src/spells.js src/effects.js src/heroes.js ./src/
 COPY src/tower/augments.js ./src/tower/
