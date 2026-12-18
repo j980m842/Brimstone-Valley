@@ -3190,3 +3190,88 @@ button.map-badge:hover { filter: brightness(1.15); }
 .sim-sub { color: #d9c6a0; opacity: 0.8; margin-top: 6px; }
 .sim-result-note { text-align: center; margin: 0 0 10px; color: #f0dfbd; font-size: 0.95em; }
 .sim-result-note span { display: block; margin-top: 4px; font-size: 0.8em; opacity: 0.75; }
+
+/* Phone boards: the "‹ Matches" button takes its place in the middle strip
+   beside the round and map badge instead of lying on top of them. */
+.db-portrait-middle { gap: 8px; }
+.db-portrait-middle .bv-board-exit,
+.bp-portrait-middle .bv-board-exit { position: static; transform: none; flex: none; }
+/* Wide draft: the boards start below the map badge and "‹ Matches", which
+   sit fixed at the top of the screen and covered the player names. */
+.draft-board-root:not(.draft-portrait) { padding-top: 50px !important; }
+
+/* Leaderboard: the extra boards below the ratings */
+.lb-section { width: min(400px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 18px; }
+.lb-section-title { width: 100%; text-align: center; }
+.lb-row--board { grid-template-columns: 2.2em 1fr auto 4.6em; }
+.lb-row--gap { margin-top: 8px; }
+
+/* Leaderboard: your rank on each board, as a trophy (see online/RankBadge.jsx) */
+.rank-badges {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(4px, 3vw, 30px);
+  width: min(560px, 96vw);
+  margin: 2px 0 8px;
+}
+.rank-badge {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font-family: 'Cinzel', 'Palatino Linotype', Georgia, serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease;
+}
+.rank-badge:hover { transform: translateY(-2px); border-color: transparent; }
+.rank-badge:active { transform: scale(0.97); }
+.rank-badge:focus:not(:focus-visible) { outline: none; }
+.rank-badge-art {
+  width: 100%;
+  max-width: 136px;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
+}
+.rank-badge-title {
+  margin-top: 4px;
+  font-size: clamp(0.62rem, 2.7vw, 0.78rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c8a45a;
+  white-space: nowrap;
+}
+.rank-badge-value {
+  font-size: clamp(0.78rem, 3.4vw, 0.98rem);
+  font-weight: 700;
+  color: #f3e6c8;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
+.rank-badge--none .rank-badge-value { color: #9a8a70; font-weight: 400; font-style: italic; }
+.rank-badge--gold .rank-badge-art { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 8px rgba(255, 200, 80, 0.35)); }
+.rank-badge--plaque .rank-badge-art { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 12px rgba(255, 196, 90, 0.5)); }
+.rank-badge--champion .rank-badge-art { animation: rankChampionGlow 2.4s ease-in-out infinite; }
+.rank-badge--champion .rank-badge-value { color: #ffe28a; }
+@keyframes rankChampionGlow {
+  0%, 100% { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 10px rgba(255, 190, 70, 0.5)); }
+  50% { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 22px rgba(255, 200, 90, 0.95)); }
+}
+.rank-badge-shine { animation: rankShine 3.6s ease-in-out infinite; }
+@keyframes rankShine {
+  0% { transform: skewX(-18deg) translateX(0); }
+  45%, 100% { transform: skewX(-18deg) translateX(230px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-badge--champion .rank-badge-art, .rank-badge-shine { animation: none; }
+}

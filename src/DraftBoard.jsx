@@ -8,6 +8,7 @@ import getAssetPath from './utils/assetPath';
 import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
 import { usePhonePortrait, portraitTileOrder } from './phoneLayout.js';
+import { useFitTileSize } from './useFitTileSize.js';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { registerBugContext } from './bugReport/bugReport.js';
@@ -620,19 +621,30 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   // Ref to measure the boards container width for hero pool anchoring
   const boardsContainerRef = useRef(null);
+  const draftRootRef = useRef(null);
+  const draftRowRef = useRef(null);
   const [boardsWidth, setBoardsWidth] = useState(0);
   
-  // Measure boards container width on mount and resize
+
+  // Measure boards container width on mount and whenever it changes size
+  // (screen resize, or the tiles shrinking to fit).
   useLayoutEffect(() => {
-    const updateWidth = () => {
-      if (boardsContainerRef.current) {
-        setBoardsWidth(boardsContainerRef.current.offsetWidth);
-      }
-    };
+    const el = boardsContainerRef.current;
+    if (!el) return undefined;
+    const updateWidth = () => setBoardsWidth(el.offsetWidth);
     updateWidth();
-    window.addEventListener('resize', updateWidth);
-    return () => window.removeEventListener('resize', updateWidth);
-  }, []);
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isPhone, gameMode]);
+
+  // Wide layout: shrink the tiles until boards + ban pile fit the screen.
+  // The hero pool is as wide as the boards, so fit again when that changes.
+  useFitTileSize(draftRootRef, draftRowRef, { enabled: !(isPhone && gameMode !== 'ffa3'), watch: boardsWidth });
 
   const isTrial = !!(gameState && gameState.trial);
   const actions = useMemo(() => ((gameMode === 'ffa3' || isTrial) ? buildActionQueue(gameMode, { noBans: isTrial }) : draftActions(mapId)), [gameMode, isTrial, mapId]);
@@ -1122,7 +1134,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   return (
     <DndProvider backend={HTML5Backend}>
       <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} round={1} />
-      <div className="draft-board-root" style={{
+      <div className="draft-board-root" ref={draftRootRef} style={{
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center',
@@ -1134,7 +1146,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         overflow: 'auto' 
       }}>
         {/* Main content area: boards + ban pile in a row */}
-        <div style={{ 
+        <div ref={draftRowRef} style={{ 
           display: 'flex', 
           gap: 'var(--gap-medium, 12px)', 
           alignItems: 'flex-start',

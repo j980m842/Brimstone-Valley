@@ -140,7 +140,8 @@ export const adoptIdentityFromToken = (token, name) => {
   return who;
 };
 
-export const getLeaderboard = () => call('GET', '/leaderboard', undefined, { auth: !!getIdentity() });
+// `day`: the player's own date, for today's composite scores.
+export const getLeaderboard = (day) => call('GET', `/leaderboard${day ? `?day=${encodeURIComponent(day)}` : ''}`, undefined, { auth: !!getIdentity() });
 
 export const challengeLink = (code) => `${appUrl()}?c=${encodeURIComponent(code)}`;
 

@@ -770,6 +770,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
+import { useFitTileSize } from './useFitTileSize.js';
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS } from './playbackSettings.js';
@@ -1033,6 +1034,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const gameMode = gameState?.gameMode || 'classic';
   const isPhone = usePhonePortrait();
   const usePortrait = isPhone && gameMode !== 'ffa3';
+  // Wide layout: shrink the tiles until both boards and reserves fit the screen.
+  const battleRootRef = useRef(null);
+  const battleRowRef = useRef(null);
+  useFitTileSize(battleRootRef, battleRowRef, { enabled: !usePortrait });
   const p1Main = gameState?.p1Main || [];
   const p2Main = gameState?.p2Main || [];
   const p3Main = gameState?.p3Main || [];
@@ -4008,7 +4013,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   return (
     <OmenContext.Provider value={omenTileClass}>
     {!usePortrait ? <MapBadge mapId={gameState?.mapId || null} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
-    <div className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
+    <div ref={battleRootRef} className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
       {!usePortrait && (
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
         <div style={{
@@ -4028,7 +4033,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       </div>
       )}
       {usePortrait ? renderPortraitBoards() : (
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', padding: 16 }}>
+      <div ref={battleRowRef} className="bp-wide-row" style={{ display: 'flex', gap: 8, justifyContent: 'center', padding: '52px 16px 16px' }}>
         <div style={{ display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
             <BoardGrid label="P1 Reserve" tiles={p1ReserveBoard} movement={movement} player="p1" isReserve={true} isEliminated={p1Eliminated} isActive={activeHighlightSide === 'p1'} eventsMap={eventsMap} effectPrecastMap={effectPrecastMap} onHoverTile={handleHoverTile} onUnhoverTile={handleUnhoverTile} onEffectHover={handleEffectHover} onEffectOut={handleEffectOut} onTileWheel={handleTileWheel} onShowCard={openHeroCard} />
