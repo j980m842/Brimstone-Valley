@@ -772,7 +772,7 @@ import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
-import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail } from './playbackSettings.js';
+import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS } from './playbackSettings.js';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { registerBugContext } from './bugReport/bugReport.js';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
@@ -784,6 +784,25 @@ import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_ST
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
 let PLAY_SPEED_NOW = 1;
+
+// Two gold arrows, in the same style as the gear.
+function FastForwardIcon({ size = 28 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
+      <defs>
+        <linearGradient id="bv-ff-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd27a" />
+          <stop offset="0.55" stopColor="#e39a32" />
+          <stop offset="1" stopColor="#9a5a1c" />
+        </linearGradient>
+      </defs>
+      <g fill="url(#bv-ff-fill)" stroke="#3b2208" strokeWidth="1.1" strokeLinejoin="round">
+        <path d="M2 5 L13 13 L2 21 Z" />
+        <path d="M12 5 L23 13 L12 21 Z" />
+      </g>
+    </svg>
+  );
+}
 
 // Spell pictures already asked for (kept so the browser holds them in cache).
 const PRELOADED_SPELL_ART = new Map();
@@ -891,13 +910,67 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     setAwaitingSwipe(false);
     if (resolve) resolve();
   }, []);
-  useEffect(() => onPlaybackSettingsChange(({ mode, speed }) => {
+  // Fast play (the ⏩ button): this battle only, plays straight through at
+  // FAST_PLAY_SPEED whatever the settings say. Tap again for the settings' pace.
+  const [fastPlay, setFastPlay] = useState(false);
+  const fastPlayRef = useRef(false);
+  const applyPlayback = useCallback(() => {
+    const fast = fastPlayRef.current && !simulation;
+    const mode = fast ? 'auto' : getPlayMode();
     playModeRef.current = mode;
     setPlayModeState(mode);
-    playSpeedRef.current = simulation ? (simulation.playSpeed || 4) : speed;
+    playSpeedRef.current = simulation ? (simulation.playSpeed || 4) : (fast ? FAST_PLAY_SPEED : getPlaySpeed());
     PLAY_SPEED_NOW = playSpeedRef.current;
     if (mode === 'auto') advanceStep();
-  }), [advanceStep]);
+  }, [advanceStep]);
+  useEffect(() => onPlaybackSettingsChange(applyPlayback), [applyPlayback]);
+  const setFastPlayOn = useCallback((on) => {
+    fastPlayRef.current = !!on;
+    setFastPlay(!!on);
+    applyPlayback();
+  }, [applyPlayback]);
+  // Touch: hold the button FAST_PLAY_HOLD_MS to turn fast play on (so it
+  // can't be turned on by accident); a tap turns it off. A short tap while
+  // it's off shows "Hold" as a hint. Mouse and keyboard: a click toggles it.
+  const [fastHolding, setFastHolding] = useState(false);
+  const [fastHint, setFastHint] = useState(false);
+  const fastHoldTimerRef = useRef(null);
+  const fastHintTimerRef = useRef(null);
+  const fastHoldDoneRef = useRef(false);
+  const fastPointerRef = useRef(null); // 'mouse', 'touch' or 'pen': what pressed the button
+  const endFastHold = useCallback(() => {
+    if (fastHoldTimerRef.current) { clearTimeout(fastHoldTimerRef.current); fastHoldTimerRef.current = null; }
+    setFastHolding(false);
+  }, []);
+  const startFastHold = useCallback(() => {
+    fastHoldDoneRef.current = false;
+    if (fastPlayRef.current) return; // on: a tap (on release) turns it off
+    endFastHold();
+    setFastHolding(true);
+    fastHoldTimerRef.current = setTimeout(() => {
+      fastHoldTimerRef.current = null;
+      fastHoldDoneRef.current = true;
+      setFastHolding(false);
+      setFastHint(false);
+      setFastPlayOn(true);
+    }, FAST_PLAY_HOLD_MS);
+  }, [endFastHold, setFastPlayOn]);
+  const releaseFastHold = useCallback(() => {
+    const held = fastHoldDoneRef.current;
+    fastHoldDoneRef.current = false;
+    if (held) return;
+    if (fastPlayRef.current) { setFastPlayOn(false); return; }
+    if (fastHoldTimerRef.current) {
+      endFastHold();
+      setFastHint(true);
+      if (fastHintTimerRef.current) clearTimeout(fastHintTimerRef.current);
+      fastHintTimerRef.current = setTimeout(() => setFastHint(false), 1800);
+    }
+  }, [endFastHold, setFastPlayOn]);
+  useEffect(() => () => {
+    if (fastHoldTimerRef.current) clearTimeout(fastHoldTimerRef.current);
+    if (fastHintTimerRef.current) clearTimeout(fastHintTimerRef.current);
+  }, []);
   useEffect(() => () => { if (swipeResolveRef.current) swipeResolveRef.current(); }, []);
   // Swipe left anywhere (or drag left with the mouse, or press → / space) for the next action.
   useEffect(() => {
@@ -4044,6 +4117,28 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
 
       <div className="bp-menu-anchor">
+        {!simulation && !gameOver ? (
+          <button
+            type="button"
+            className={`bp-fast-btn${fastPlay ? ' is-on' : ''}${fastHolding ? ' is-holding' : ''}`}
+            style={{ '--hold-ms': `${FAST_PLAY_HOLD_MS}ms` }}
+            onPointerDown={(e) => { fastPointerRef.current = e.pointerType; if (e.pointerType !== 'mouse') startFastHold(); }}
+            onPointerUp={(e) => { if (e.pointerType !== 'mouse') releaseFastHold(); }}
+            onPointerLeave={(e) => { if (e.pointerType !== 'mouse' && !fastHoldDoneRef.current) endFastHold(); }}
+            onPointerCancel={endFastHold}
+            onClick={(e) => { if (e.detail === 0 || fastPointerRef.current === 'mouse') setFastPlayOn(!fastPlayRef.current); fastPointerRef.current = null; }}
+            onContextMenu={(e) => e.preventDefault()}
+            aria-pressed={fastPlay}
+            aria-label={fastPlay ? `Fast play on (${FAST_PLAY_SPEED}x). Tap for normal speed` : `Fast play: play the rest of the battle at ${FAST_PLAY_SPEED}x (hold on touch screens)`}
+            title={fastPlay ? 'Click for normal speed' : `Fast play (${FAST_PLAY_SPEED}x)`}
+          >
+            <span className="bp-fast-icon">
+              <svg className="bp-fast-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" pathLength="100" /></svg>
+              <FastForwardIcon />
+            </span>
+            <span className="bp-fast-label">{fastHint && !fastPlay ? 'Hold' : `${FAST_PLAY_SPEED}x`}</span>
+          </button>
+        ) : null}
         <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu" title="Menu"><GearIcon /></button>
       </div>
       {trial && !trialIntroDone && !menuOpen ? (() => {

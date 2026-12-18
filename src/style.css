@@ -2180,6 +2180,63 @@ html.phone-portrait img { -webkit-user-drag: none; }
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 6px rgba(255, 170, 60, 0.35));
   transition: transform 0.15s ease;
 }
+/* Fast play (10x), just above the gear: hold to turn on, tap to turn off */
+.bp-fast-btn {
+  position: absolute;
+  right: 6px;
+  bottom: 44px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 4px;
+  line-height: 1;
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.85;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
+  transition: transform 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+.bp-fast-icon { position: relative; display: flex; width: 34px; height: 34px; align-items: center; justify-content: center; }
+/* While holding, a gold ring fills around the arrows */
+.bp-fast-ring { position: absolute; inset: 0; width: 34px; height: 34px; transform: rotate(-90deg); pointer-events: none; }
+.bp-fast-ring circle {
+  fill: none;
+  stroke: #ffb347;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px rgba(255, 150, 40, 0.9));
+}
+.bp-fast-btn.is-holding .bp-fast-ring circle {
+  opacity: 1;
+  animation: bp-fast-fill var(--hold-ms, 2000ms) linear forwards;
+}
+@keyframes bp-fast-fill { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.bp-fast-btn.is-holding { opacity: 1; transform: scale(0.95); }
+.bp-fast-label {
+  font-family: 'Palatino Linotype', Palatino, Georgia, serif;
+  font-weight: 700;
+  font-size: 0.7rem;
+  color: #f3c77a;
+  text-shadow: 0 1px 2px #000;
+}
+/* No focus box after a tap or click (keyboard focus still shows it) */
+.bp-fast-btn:focus:not(:focus-visible) { outline: none; }
+.bp-fast-btn.is-on {
+  opacity: 1;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 8px rgba(255, 170, 60, 0.9)) drop-shadow(0 0 14px rgba(255, 120, 30, 0.6));
+}
+.bp-fast-btn.is-on .bp-fast-icon > svg:last-child { animation: bp-fast-pulse 0.6s ease-in-out infinite alternate; }
+@keyframes bp-fast-pulse { from { transform: translateX(-1px); } to { transform: translateX(2px); } }
 .bp-menu-btn:hover { transform: rotate(30deg); }
 .bp-menu-btn:active { transform: rotate(30deg) scale(0.92); }
 .bv-forfeit-btn {

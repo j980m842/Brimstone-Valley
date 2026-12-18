@@ -7,6 +7,10 @@ import React from 'react';
 export const PLAY_MODES = ['full', 'smart', 'auto'];
 export const MIN_PLAY_SPEED = 0.25;
 export const MAX_PLAY_SPEED = 5;
+// The battle screen's fast play button: plays straight through at this speed.
+export const FAST_PLAY_SPEED = 10;
+// How long to hold that button to turn fast play on.
+export const FAST_PLAY_HOLD_MS = 2000;
 const EVENT = 'bv-playback-settings';
 
 export function getPlayMode() {
