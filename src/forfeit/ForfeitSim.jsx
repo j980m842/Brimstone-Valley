@@ -8,7 +8,7 @@ export default function ForfeitSim({ startState, level, userSide = 'p1', matchPl
   const [gameState, setGameState] = useState(null);
   const [failed, setFailed] = useState(false);
   const engineRef = useRef(null);
-  const levelName = (computerById(level) || {}).name || 'The computer';
+  const levelName = (computerById(level) || {}).name || 'Your rival';
 
   useEffect(() => {
     let live = true;

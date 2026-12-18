@@ -17,7 +17,7 @@ function LocalRow({ save, onOpen }) {
   return (
     <div className="duel-row duel-row--turn">
       <button className="duel-row-main" onClick={() => onOpen(save.meta.saveId)}>
-        <span className="duel-row-name">vs Computer · {DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'AI'}</span>
+        <span className="duel-row-name">vs {DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'a rival'}</span>
         <span className="duel-row-line">{line}</span>
         <span className="duel-row-time">{timeAgo(save.savedAt)}</span>
       </button>
@@ -72,7 +72,7 @@ export default function OpenMatchesScreen({
     setShareMsg(result === 'copied' ? 'Challenge link copied. Paste it in a text.' : result === 'failed' ? api.challengeLink(m.code) : '');
   };
   const abandonLocal = (save) => setConfirm({
-    text: `Your game against the computer (${DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'AI'}) ends and is deleted.`,
+    text: `Your game against ${DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'your rival'} ends and is deleted.`,
     run: () => onAbandonLocal(save.meta.saveId)
   });
 
@@ -128,7 +128,7 @@ export default function OpenMatchesScreen({
 
       <div className="duel-new">
         <button className="bv-menu-btn bv-menu-btn-small bv-menu-btn--ember" disabled={atCap} onClick={onNewComputerGame}>
-          New game vs Computer
+          New game vs Rival
         </button>
         <button className="bv-menu-btn bv-menu-btn-small bv-menu-btn--crimson" disabled={atCap} onClick={onChallenge}>
           Challenge a Friend

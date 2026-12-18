@@ -47,9 +47,9 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
           onClick={() => jump('lb-sec-rating')}
         />
         <RankBadge
-          title="Today’s Score"
-          rank={data && data.dailyScores && data.dailyScores.me ? data.dailyScores.me.rank : null}
-          value={data && data.dailyScores && data.dailyScores.me ? `${data.dailyScores.me.composite} pts` : null}
+          title="Vs Rivals"
+          rank={data && data.aiScores && data.aiScores.me ? data.aiScores.me.rank : null}
+          value={data && data.aiScores && data.aiScores.me ? `${data.aiScores.me.total}` : null}
           onClick={() => jump('lb-sec-score')}
         />
         <RankBadge
@@ -89,30 +89,30 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
       ) : null}
 
       <div className="lb-small lb-rules">
-        Every game between two signed-in players counts: duels and Multiplayer Online. Games against the computer don’t. Wins against stronger players are worth more.
+        Every game between two signed-in players counts: duels and Multiplayer Online. Games against rivals don’t. Wins against stronger players are worth more.
         Only {data ? data.pairLimit : 3} games a week against the same opponent count.
       </div>
       </div>
 
-      {data && data.dailyScores ? (
+      {data && data.aiScores ? (
         <div className="lb-section" id="lb-sec-score">
-          <div className="duel-group-title lb-section-title">Top Composite Score Today</div>
-          {data.dailyScores.top.length ? (
-            <div className="lb-table" role="table" aria-label="Top composite scores today">
-              {withMe(data.dailyScores).map((r) => (
+          <div className="duel-group-title lb-section-title">Top Score vs Rivals</div>
+          {data.aiScores.top.length ? (
+            <div className="lb-table" role="table" aria-label="Top scores against rivals">
+              {withMe(data.aiScores).map((r) => (
                 <div key={`s-${r.rank}-${r.name}`} className={`lb-row lb-row--board${r.me ? ' lb-row--me' : ''}${r.rank <= 3 ? ` lb-row--top${r.rank}` : ''}${r.gap ? ' lb-row--gap' : ''}`} role="row">
                   <span className="lb-rank">{r.rank}</span>
                   <span className="lb-name">{r.name}</span>
                   <span className="lb-wl">{r.score} vs {r.foe || `level ${r.level}`}</span>
-                  <span className="lb-rating">{r.composite}</span>
+                  <span className="lb-rating">{r.total}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="bv-menu-panel duel-panel duel-note">No scores yet today. Beat the computer to set the first.</div>
+            <div className="bv-menu-panel duel-panel duel-note">No scores yet. Beat a rival to set the first.</div>
           )}
           <div className="lb-small lb-rules">
-            Your best game today against the computer: (game score − 100) × the computer’s level, 1 to 8. Starts over each day. Signed-in players only.
+            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat Mnemos (level 8) and you score in the 800s; the bigger the win, the higher. Signed-in players only.
           </div>
         </div>
       ) : null}

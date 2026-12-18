@@ -4070,7 +4070,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                   {gameResult.won || gameOver === 'draw'
                     ? 'But you forfeited, so the win isn’t yours.'
                     : 'The simulation agrees: you would have lost this one.'}
-                  <span>{simulation.levelName || 'The computer'} played both sides from where you left off, half a second per move.</span>
+                  <span>{simulation.levelName || 'Your rival'} played both sides from where you left off, half a second per move.</span>
                 </div>
               </>
             ) : <h2 className="ach-card-title">{gameResult.won ? 'Victory' : 'Defeat'}</h2>}
@@ -4116,7 +4116,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         <div className="bv-instruction-area mv-phone-bar">
           <button type="button" className="bv-instruction-btn sim-running-bar" onClick={() => { if (simulation.onLeave) simulation.onLeave(); }}>
             <div className="bv-instruction">Simulating the rest of the game</div>
-            <div className="bv-instruction-sub">{simulation.levelName || 'The computer'} plays both sides · round {displayedRoundNumber} · tap to leave</div>
+            <div className="bv-instruction-sub">{simulation.levelName || 'Your rival'} plays both sides · round {displayedRoundNumber} · tap to leave</div>
           </button>
         </div>
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}

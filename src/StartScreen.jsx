@@ -168,7 +168,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
               onSelectMode('singlePlayer');
             }}
           >
-            Single Player vs. Computer
+            Single Player vs. Rivals
           </button>
 
           <button

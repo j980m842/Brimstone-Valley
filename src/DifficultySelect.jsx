@@ -37,7 +37,7 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
             >
               <span className="foe-level">{c.level}</span>
               <span className="bv-menu-btn-stack foe-text">
-                <span className="foe-name">{c.name}{beaten(c.level) ? <span className="foe-beaten" title="You've beaten this computer"> ✓</span> : null}</span>
+                <span className="foe-name">{c.name}{beaten(c.level) ? <span className="foe-beaten" title="You've beaten this rival"> ✓</span> : null}</span>
                 <span className="foe-title">{c.title}</span>
                 <span className="bv-menu-btn-note">{c.blurb}</span>
               </span>

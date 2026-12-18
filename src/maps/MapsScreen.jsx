@@ -90,7 +90,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
   return (
     <div className="bv-menu duel-screen maps-screen">
       <h1 className="bv-menu-heading">Maps</h1>
-      <div className="lb-small maps-note">When you choose Random for a game against the computer, it picks from the maps turned on here. Games against other players can be on any map.</div>
+      <div className="lb-small maps-note">When you choose Random for a game against a rival, it picks from the maps turned on here. Games against other players can be on any map.</div>
       {MAPS.map((m) => {
         const on = enabled.includes(m.id);
 
@@ -124,7 +124,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
                       })}
                     </div>
                   </>
-                ) : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up against the computer.'}</span>}
+                ) : <span className="maps-warn">{savedMarketTeamProblem() || 'Hire a team to play this map. Until then it won’t come up against rivals.'}</span>}
                 <button type="button" className="bv-menu-btn bv-menu-btn--bronze maps-btn" onClick={() => setBuilding(true)}>{team ? 'Change team' : 'Hire your team'}</button>
               </div>
             ) : null}

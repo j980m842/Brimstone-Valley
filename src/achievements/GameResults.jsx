@@ -74,6 +74,7 @@ export default function GameResults({ game, onAccount }) {
 
   if (!game) return null;
   const sp = game.scoreParts;
+  const fmtStrength = (v) => (Math.round(Number(v) * 10) / 10).toString();
   return (
     <div className="ach-results" onClick={(e) => e.stopPropagation()}>
       {game.score != null ? (
@@ -82,9 +83,15 @@ export default function GameResults({ game, onAccount }) {
           <div className="ach-score-num">{game.score}</div>
           {sp ? (
             <div className="ach-score-how">
-              {game.won
-                ? `100 + ${sp.health} Health left + 3 × ${sp.heroes} heroes standing`
-                : `100 − (${sp.health} Health + 3 × ${sp.heroes} heroes the winner had left)`}
+              {sp.strength == null
+                ? (game.won
+                  ? `100 + ${sp.health} Health left + 3 × ${sp.heroes} heroes standing`
+                  : `100 − (${sp.health} Health + 3 × ${sp.heroes} heroes the winner had left)`)
+                : (() => {
+                  const scale = sp.scale && sp.scale !== 1 ? ` × ${sp.scale === 1.75 ? '7/4' : sp.scale === 1.4 ? '7/5' : sp.scale} for team size` : '';
+                  const inner = `${fmtStrength(sp.strength)} strength + 3 × ${sp.heroes} heroes left`;
+                  return game.won ? `100 + (${inner})${scale}` : `100 − (the winner’s ${inner})${scale}`;
+                })()}
             </div>
           ) : null}
         </div>

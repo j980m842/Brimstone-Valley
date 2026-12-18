@@ -12,7 +12,7 @@ const GROUPS = [
   { id: 'battle', name: 'Battle' },
   { id: 'records', name: 'Records' },
   { id: 'daily', name: 'Daily Challenges' },
-  { id: 'computers', name: 'Computer Opponents' },
+  { id: 'computers', name: 'Rivals' },
   { id: 'story', name: 'Story & Tower' },
 ];
 

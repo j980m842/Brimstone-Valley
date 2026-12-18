@@ -686,16 +686,14 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     }
     p.achievements = after;
     p.achievementGames = [...recent, gameId].slice(-RECENT_GAMES_KEPT);
-    // Composite score of the day, vs the computer only:
-    // (game score - 100) x the computer's level. Best game of the day kept.
-    if (clean.mode === 'cpu' && clean.cpuLevel >= 1 && day && dayIsCurrent(day)
+    // Top score vs the computer: (game score - 100) + 100 x the computer's
+    // level, wins only. A player's best game ever is kept.
+    if (clean.mode === 'cpu' && clean.won && clean.cpuLevel >= 1
       && clean.score != null && Number.isFinite(Number(clean.score))) {
       const score = Math.max(0, Math.min(GAME_LIMITS.score, Math.floor(Number(clean.score))));
-      const composite = (score - 100) * clean.cpuLevel;
-      const cur = p.topScoreDay;
-      const newer = !cur || !isDayKey(cur.day) || dayNumber(day) > dayNumber(cur.day);
-      if (newer || (cur.day === day && composite > cur.composite)) {
-        p.topScoreDay = { day, composite, score, level: clean.cpuLevel, won: clean.won, at: Date.now() };
+      const total = aiScoreOf(score, clean.cpuLevel);
+      if (!p.topAi || total > p.topAi.total) {
+        p.topAi = { total, score, level: clean.cpuLevel, at: Date.now() };
       }
     }
     savePlayers();
@@ -756,9 +754,10 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     };
   }));
 
-  // Daily challenge streaks (longest ever) and today's composite scores.
-  // `day` is the asking player's own date; the server's when it's missing.
+  // Daily challenge streaks (longest ever) and top scores vs the computer.
+  // `day` is the asking player's own date (for current streaks).
   const BOARD_SIZE = 50;
+  const aiScoreOf = (score, level) => (score - 100) + 100 * level;
   const boardsFor = (req, me) => {
     const asked = req.query && typeof req.query.day === 'string' ? req.query.day : null;
     const now = new Date();
@@ -772,29 +771,35 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       .sort((x, y) => y.best - x.best || y.current - x.current || String(x.p.name).localeCompare(String(y.p.name)));
     const streakRow = (e, i) => ({ rank: i + 1, name: e.p.name, best: e.best, current: e.current, me: !!(me && me.id === e.p.id) });
 
+    // Wins kept by the short-lived daily board (Dec 2026) count too.
+    const bestAi = (p) => {
+      if (p.topAi) return p.topAi;
+      const d = p.topScoreDay;
+      return d && d.won && d.level >= 1 ? { total: aiScoreOf(d.score, d.level), score: d.score, level: d.level, at: d.at } : null;
+    };
     const scorers = accounts
-      .filter((p) => p.topScoreDay && p.topScoreDay.day === day)
-      .sort((x, y) => y.topScoreDay.composite - x.topScoreDay.composite || (x.topScoreDay.at || 0) - (y.topScoreDay.at || 0));
-    const scoreRow = (p, i) => ({
+      .map((p) => ({ p, best: bestAi(p) }))
+      .filter((e) => e.best)
+      .sort((x, y) => y.best.total - x.best.total || (x.best.at || 0) - (y.best.at || 0));
+    const scoreRow = (e, i) => ({
       rank: i + 1,
-      name: p.name,
-      composite: p.topScoreDay.composite,
-      score: p.topScoreDay.score,
-      level: p.topScoreDay.level,
-      foe: COMPUTER_NAMES[p.topScoreDay.level] || null,
-      me: !!(me && me.id === p.id),
+      name: e.p.name,
+      total: e.best.total,
+      score: e.best.score,
+      level: e.best.level,
+      foe: COMPUTER_NAMES[e.best.level] || null,
+      me: !!(me && me.id === e.p.id),
     });
 
     const myStreak = me ? streakers.findIndex((e) => e.p.id === me.id) : -1;
-    const myScore = me ? scorers.findIndex((p) => p.id === me.id) : -1;
+    const myScore = me ? scorers.findIndex((e) => e.p.id === me.id) : -1;
     return {
       streaks: {
         top: streakers.slice(0, BOARD_SIZE).map(streakRow),
         total: streakers.length,
         me: myStreak >= 0 ? streakRow(streakers[myStreak], myStreak) : null,
       },
-      dailyScores: {
-        day,
+      aiScores: {
         top: scorers.slice(0, BOARD_SIZE).map(scoreRow),
         total: scorers.length,
         me: myScore >= 0 ? scoreRow(scorers[myScore], myScore) : null,

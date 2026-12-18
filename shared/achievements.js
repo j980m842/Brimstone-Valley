@@ -30,7 +30,7 @@ export const ACHIEVEMENTS = [
   { id: 'dailyTotal', group: 'daily', name: 'Daily Challenges', unit: 'daily challenges finished', one: 'daily challenge finished', icon: '📅', tiers: [1, 7, 30, 100, 200, 365], value: (p) => (p.daily && p.daily.total) || 0 },
   { id: 'dailyStreak', group: 'daily', name: 'Daily Streak', unit: 'days in a row', one: 'day in a row', icon: '🗓️', tiers: [3, 7, 14, 30, 60, 100, 200, 365], value: (p) => (p.daily && p.daily.best) || 0, record: true },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((level) => ({
-    id: `cpu${level}`, group: 'computers', name: `Beat ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤖',
+    id: `cpu${level}`, group: 'computers', name: `Beat ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤺',
     tiers: [1], points: [CPU_POINTS[level - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
   })),
   { id: 'tower', group: 'story', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },

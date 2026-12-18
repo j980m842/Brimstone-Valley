@@ -10,6 +10,8 @@
 // reactions in the steps after it, plus later ticks of effects it applied
 // (they carry the cast's castUid, see battleEngine.js).
 
+import { teamSize } from './maps.js';
+
 const SIDES = ['player1', 'player2', 'player3'];
 const BOARDS = {
   p1Main: 'player1', p1Reserve: 'player1',
@@ -152,22 +154,46 @@ const teamOf = (state, side) => {
   return [...(state[`${pre}Main`] || []), ...(state[`${pre}Reserve`] || [])].filter((t) => t && t.hero);
 };
 
-// Health and heroes left standing (main board and reserve).
-export function standing(state, side) {
-  const alive = teamOf(state, side).filter(isAlive);
-  return { heroes: alive.length, health: alive.reduce((n, t) => n + Math.max(0, Number(t.currentHealth || 0)), 0) };
+const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+// What a surviving hero is worth: its health as a share of its starting
+// Health x 5 (heals and buffs can take it past 5), its Energy, and any Armor
+// and Speed it has above where it started (less if below). Never below 0.
+export function heroStrength(t) {
+  const h = (t && t.hero) || {};
+  const baseHealth = num(h.health, 1) || 1;
+  const health = Math.max(0, num(t.currentHealth, baseHealth));
+  const energy = num(t.currentEnergy, num(h.energy));
+  const armor = num(t.currentArmor, num(h.armor)) - num(h.armor);
+  const speed = num(t.currentSpeed, num(h.speed)) - num(h.speed);
+  return Math.max(0, (health / baseHealth) * 5 + energy + armor + speed);
 }
 
-// Score: a win is 100 + your health left + 3 per hero standing; a loss is
-// 100 minus the same count for the winner.
+// Strength and heroes left standing (main board and reserve).
+export function standing(state, side) {
+  const alive = teamOf(state, side).filter(isAlive);
+  return {
+    heroes: alive.length,
+    health: alive.reduce((n, t) => n + Math.max(0, Number(t.currentHealth || 0)), 0),
+    strength: alive.reduce((n, t) => n + heroStrength(t), 0),
+  };
+}
+
+// Score: a win is 100 + the strength your heroes have left + 3 per hero
+// standing; a loss is 100 minus the same count for the winner. Maps with
+// smaller teams (Throne 5, Skirmish 4) scale it up to a 7-hero team.
+export const FULL_TEAM = 7;
 export function scoreFor(state, side, winner) {
   if (!winner || !SIDES.includes(winner)) return null;
   const w = standing(state, winner);
-  const points = w.health + 3 * w.heroes;
+  const size = teamSize(state && state.mapId).total || FULL_TEAM;
+  const scale = FULL_TEAM / size;
+  const points = Math.round((w.strength + 3 * w.heroes) * scale);
+  const parts = { health: w.health, heroes: w.heroes, strength: Math.round(w.strength * 10) / 10, scale: Math.round(scale * 100) / 100, points };
   // Scores never go below 0.
   return side === winner
-    ? { score: 100 + points, won: true, health: w.health, heroes: w.heroes }
-    : { score: Math.max(0, 100 - points), won: false, health: w.health, heroes: w.heroes };
+    ? { score: 100 + points, won: true, ...parts }
+    : { score: Math.max(0, 100 - points), won: false, ...parts };
 }
 
 // What one side takes from a finished game, for achievements.

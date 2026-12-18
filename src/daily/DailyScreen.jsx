@@ -12,7 +12,7 @@ export function setupFor(challenge) {
   switch (challenge && challenge.kind) {
     case 'heroWin': return { hero: p.hero, note: `${p.hero} is in today's draft pool.` };
     case 'cpuLevel':
-    case 'cpuFlawless': return { levels: LEVELS.filter((l) => l >= p.level), note: `Any computer of level ${p.level} or higher counts.` };
+    case 'cpuFlawless': return { levels: LEVELS.filter((l) => l >= p.level), note: `Any rival of level ${p.level} or higher counts.` };
     case 'cpuScore': return { levels: [p.level], note: `Beat ${COMPUTER_NAMES[p.level]} (level ${p.level}) with a score of ${p.score} or more.` };
     case 'mapWin':
     case 'mapFlawless': return { mapId: p.map };
@@ -46,7 +46,7 @@ export default function DailyScreen({ onPlay, onMaps, onBack, onAccount }) {
 
       <div className={`bv-menu-panel daily-card${done ? ' daily-card--done' : ''}`}>
         <div className="daily-card-text">{challenge.text}</div>
-        <div className="daily-card-state">{done ? 'Done for today ✓ Come back tomorrow for a new one.' : 'Not finished yet. Vs the computer, duels and online matches all count.'}</div>
+        <div className="daily-card-state">{done ? 'Done for today ✓ Come back tomorrow for a new one.' : 'Not finished yet. Vs rivals, duels and online matches all count.'}</div>
         <div className="daily-card-stats">
           <div><b>🔥 {streak}</b><span>{streak === 1 ? 'day in a row' : 'days in a row'}</span></div>
           <div><b>{best}</b><span>longest streak</span></div>
@@ -68,7 +68,7 @@ export default function DailyScreen({ onPlay, onMaps, onBack, onAccount }) {
       ) : (
         <button className="bv-menu-btn bv-menu-btn--ember" onClick={() => onPlay(setup)}>
           <span className="bv-menu-btn-stack">
-            <span>{done ? 'Play Again' : 'Play vs Computer'}</span>
+            <span>{done ? 'Play Again' : 'Play vs Rivals'}</span>
             {setup.mapId ? <span className="bv-menu-btn-note">Sets up the right map for you</span> : null}
           </span>
         </button>

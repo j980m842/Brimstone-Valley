@@ -213,7 +213,7 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
                 <span className="bv-menu-btn-stack"><span>Challenge a Friend</span><span className="bv-menu-btn-note">A duel by link, played at your own pace</span></span>
               </button>
               <button className="bv-menu-btn bv-menu-btn--ember" onClick={() => onSelectMode('singlePlayer')}>
-                <span className="bv-menu-btn-stack"><span>Play vs Computer</span><span className="bv-menu-btn-note">Not rated</span></span>
+                <span className="bv-menu-btn-stack"><span>Play vs Rivals</span><span className="bv-menu-btn-note">Not rated</span></span>
               </button>
               <div className="duel-actions">
                 <button className="bv-menu-btn bv-menu-btn-small" onClick={() => find(nobody, { anyway: true })}>Search anyway</button>
@@ -250,7 +250,7 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
               <div className="duel-note">Still looking. While you wait you could:</div>
               <div className="duel-actions">
                 <button className="bv-menu-btn bv-menu-btn-small" onClick={() => { cancel(); onSelectMode('duels'); }}>Challenge a Friend</button>
-                <button className="bv-menu-btn bv-menu-btn-small" onClick={() => { cancel(); onSelectMode('singlePlayer'); }}>Play vs Computer</button>
+                <button className="bv-menu-btn bv-menu-btn-small" onClick={() => { cancel(); onSelectMode('singlePlayer'); }}>Play vs Rivals</button>
               </div>
             </div>
           ) : null}

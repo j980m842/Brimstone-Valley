@@ -60,7 +60,7 @@ export const KINDS = {
     check: (g, p) => won(g) && Array.isArray(g.heroes) && g.heroes.includes(p.hero),
   },
   cpuLevel: {
-    text: (p) => `Beat a computer of level ${p.level} or higher.`,
+    text: (p) => `Beat a rival of level ${p.level} or higher.`,
     check: (g, p) => won(g) && g.mode === 'cpu' && (g.cpuLevel || 0) >= p.level,
   },
   cpuScore: {
@@ -88,7 +88,7 @@ export const KINDS = {
     check: (g, p) => won(g) && (g.mapId || 'grand') === p.map && Number(g.lost || 0) === 0,
   },
   cpuFlawless: {
-    text: (p) => `Beat a computer of level ${p.level} or higher without losing a single hero.`,
+    text: (p) => `Beat a rival of level ${p.level} or higher without losing a single hero.`,
     check: (g, p) => won(g) && g.mode === 'cpu' && (g.cpuLevel || 0) >= p.level && Number(g.lost || 0) === 0,
   },
   swift: {
