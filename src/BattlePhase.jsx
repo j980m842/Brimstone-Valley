@@ -3605,7 +3605,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       // Double-check we're still on P2's turn and same index
       const currentMovement = movementRef.current;
       const currentPhase = currentMovement?.movementPhase;
+      const recorder = socket && socket.recorder;
+      const noteAi = (info) => { try { if (recorder) recorder.noteAi({ index: phaseIndex, ...info }); } catch (e) { /* recording only */ } };
       if (!currentPhase || currentPhase.index !== phaseIndex) {
+        noteAi({ dropped: 'stale timer: the move phase had moved on before thinking started', nowIndex: currentPhase ? currentPhase.index : null });
         console.log('[AI] Skipping stale movement timer', {
           expectedPhaseIndex: phaseIndex,
           currentPhaseIndex: currentPhase?.index,
@@ -3618,12 +3621,24 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       
       
       // Pass p1 boards for Easy AI and above to evaluate positioning
+      const thinkStart = Date.now();
       const decision = await ai.makeMovementDecision(p2Board, p2ReserveBoard, currentMovement, p1Board, p1ReserveBoard, {
         roundNumber: Number(gameState?.roundNumber ?? 0),
         mapId: gameState?.mapId || null,
         lastCastActionBySide: gameState?.lastCastActionBySide || null,
       });
       const isNoopDecision = !!(decision?.sourceId && decision?.destinationId && decision.sourceId === decision.destinationId);
+      {
+        const afterPhase = movementRef.current?.movementPhase;
+        noteAi({
+          level: aiDifficulty,
+          chosen: decision ? `${decision.sourceId}->${decision.destinationId}` : null,
+          hero: decision ? ((getP2TileById(decision.sourceId) || {}).hero || {}).name || null : null,
+          ms: Date.now() - thinkStart,
+          ...(decision && decision._error ? { error: decision._error } : {}),
+          ...(!afterPhase || afterPhase.index !== phaseIndex ? { dropped: 'the move phase moved on while the rival was thinking', nowIndex: afterPhase ? afterPhase.index : null } : {}),
+        });
+      }
       console.log('[AI] makeMovementDecision result', {
         decision,
         isNoopDecision,
@@ -3676,6 +3691,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
           if (destinationId) {
             addLog && addLog(`[AI] No scored move. Fallback swap ${sourceId} -> ${destinationId}`);
+            noteAi({ dropped: 'no decision: played a fallback swap instead', fallback: `${sourceId}->${destinationId}` });
             console.log('[AI] Dispatching fallback swap', { sourceId, destinationId, phaseIndex });
             currentMovement.handleSwapById(sourceId, destinationId);
             return;
@@ -3750,6 +3766,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         currentMovement.handleSwapById(decision.sourceId, decision.destinationId);
       } else {
         console.warn('[AI] Missing handleSwapById during movement turn');
+        noteAi({ dropped: 'no move handler on the battle screen', chosen: `${decision.sourceId}->${decision.destinationId}` });
       }
     }, delay);
 

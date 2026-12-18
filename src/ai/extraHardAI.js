@@ -526,7 +526,9 @@ export function createComputer(options = {}) {
       try {
         return await chooseMove(state, 'p2', phase, cfg);
       } catch (error) {
-        return skipDecision(state, 'p2');
+        // Skips the move; the error goes in the game's review record.
+        const skip = skipDecision(state, 'p2');
+        return skip ? { ...skip, _error: String((error && (error.stack || error.message)) || error).slice(0, 800) } : skip;
       }
     },
     // It already spends time thinking, so only a short pause on top.

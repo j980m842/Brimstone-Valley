@@ -60,7 +60,8 @@ export default function DailyScreen({ onPlay, onMaps, onBack, onAccount }) {
         ) : null}
       </div>
 
-      {needsMarketTeam ? (
+      {/* Once today's challenge is done there is nothing left to play here. */}
+      {done ? null : needsMarketTeam ? (
         <>
           <div className="duel-note">Today's challenge is on the Mercenary Market. Hire a team first.</div>
           <button className="bv-menu-btn bv-menu-btn--tide" onClick={onMaps}>Hire a Market Team</button>
@@ -68,7 +69,7 @@ export default function DailyScreen({ onPlay, onMaps, onBack, onAccount }) {
       ) : (
         <button className="bv-menu-btn bv-menu-btn--ember" onClick={() => onPlay(setup)}>
           <span className="bv-menu-btn-stack">
-            <span>{done ? 'Play Again' : 'Play vs Rivals'}</span>
+            <span>Play vs Rivals</span>
             {setup.mapId ? <span className="bv-menu-btn-note">Sets up the right map for you</span> : null}
           </span>
         </button>

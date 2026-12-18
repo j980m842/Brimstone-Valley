@@ -13,6 +13,26 @@ function withMe(board) {
   return rows;
 }
 
+// A section title with a small "i" button; the rules show only when asked.
+function SectionTitle({ title, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="duel-group-title lb-section-title">
+        <span>{title}</span>
+        <button
+          type="button"
+          className={`lb-info-btn${open ? ' lb-info-btn--open' : ''}`}
+          aria-label={`How ${title} works`}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >i</button>
+      </div>
+      {open ? <div className="lb-small lb-rules lb-info-panel">{children}</div> : null}
+    </>
+  );
+}
+
 // Top players by rating, and where this player stands. Ratings come from
 // games between two signed-in players: duels and Multiplayer Online.
 export default function LeaderboardScreen({ onBack, onAccount }) {
@@ -72,7 +92,10 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
       {!data && !error ? <div className="bv-menu-panel duel-panel duel-note">Loading…</div> : null}
 
       <div className="lb-section" id="lb-sec-rating">
-        <div className="duel-group-title lb-section-title">Rating</div>
+        <SectionTitle title="Rating">
+          Every game between two signed-in players counts: duels and Multiplayer Online. Games against rivals don’t. Wins against stronger players are worth more.
+          Only {data ? data.pairLimit : 3} games a week against the same opponent count.
+        </SectionTitle>
       {data && data.top.length ? (
         <div className="lb-table" role="table" aria-label="Top players">
           {data.top.map((r) => (
@@ -88,15 +111,13 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
         <div className="bv-menu-panel duel-panel duel-note">No one is ranked yet. Be the first: challenge a friend who has an account.</div>
       ) : null}
 
-      <div className="lb-small lb-rules">
-        Every game between two signed-in players counts: duels and Multiplayer Online. Games against rivals don’t. Wins against stronger players are worth more.
-        Only {data ? data.pairLimit : 3} games a week against the same opponent count.
-      </div>
       </div>
 
       {data && data.aiScores ? (
         <div className="lb-section" id="lb-sec-score">
-          <div className="duel-group-title lb-section-title">Top Score vs Rivals</div>
+          <SectionTitle title="Top Score vs Rivals">
+            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat Mnemos (level 8) and you score in the 800s; the bigger the win, the higher. Signed-in players only.
+          </SectionTitle>
           {data.aiScores.top.length ? (
             <div className="lb-table" role="table" aria-label="Top scores against rivals">
               {withMe(data.aiScores).map((r) => (
@@ -111,15 +132,14 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
           ) : (
             <div className="bv-menu-panel duel-panel duel-note">No scores yet. Beat a rival to set the first.</div>
           )}
-          <div className="lb-small lb-rules">
-            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat Mnemos (level 8) and you score in the 800s; the bigger the win, the higher. Signed-in players only.
-          </div>
         </div>
       ) : null}
 
       {data && data.streaks ? (
         <div className="lb-section" id="lb-sec-streak">
-          <div className="duel-group-title lb-section-title">Longest Daily Challenge Streak</div>
+          <SectionTitle title="Longest Daily Challenge Streak">
+            Most days in a row with the Daily Challenge finished. Signed-in players only.
+          </SectionTitle>
           {data.streaks.top.length ? (
             <div className="lb-table" role="table" aria-label="Longest daily challenge streaks">
               {withMe(data.streaks).map((r) => (
@@ -134,9 +154,6 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
           ) : (
             <div className="bv-menu-panel duel-panel duel-note">No streaks yet. Finish today’s Daily Challenge to start one.</div>
           )}
-          <div className="lb-small lb-rules">
-            Most days in a row with the Daily Challenge finished. Signed-in players only.
-          </div>
         </div>
       ) : null}
 

@@ -18,14 +18,22 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
       {highlight ? <div className="bv-menu-subheading foe-daily-note">{highlight.note}</div> : null}
 
       {trial && onDuelFriend ? (
-        <button className="bv-menu-btn bv-menu-btn--crimson" onClick={onDuelFriend}>
-          <span className="bv-menu-btn-stack">
-            <span>Duel a Friend</span>
-            <span className="bv-menu-btn-note">Send a link; you both get the guided game</span>
-          </span>
-        </button>
+        <>
+          <div className="foe-choice-lead">Pick one: duel a friend, or play one of the rivals.</div>
+          <div className="foe-section foe-section--friend">
+            <div className="duel-group-title foe-section-title">A Friend</div>
+            <button className="bv-menu-btn bv-menu-btn--crimson foe-friend-btn" onClick={onDuelFriend}>
+              <span className="bv-menu-btn-stack">
+                <span>Duel a Friend</span>
+                <span className="bv-menu-btn-note">Send a link; you both get the guided game</span>
+              </span>
+            </button>
+          </div>
+          <div className="foe-or" aria-hidden="true"><span>or</span></div>
+        </>
       ) : null}
 
+      {trial ? <div className="duel-group-title foe-section-title foe-section-title--rivals">Rivals</div> : null}
       <div className="foe-list">
         {list.map((c) => {
           const counts = highlight && highlight.levels ? highlight.levels.includes(c.level) : false;

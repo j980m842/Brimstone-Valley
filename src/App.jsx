@@ -651,7 +651,7 @@ function App() {
     setAutoPlayLocal(true);
     setCurrentSaveId(null);
     if (localSocket) localSocket.close();
-    const engine = createOfflineSocket();
+    const engine = createOfflineSocket({ record: { level: difficulty, mode: 'trial' } });
     setLocalSocket(engine);
     setSocket(engine);
     engine.on('gameState', (state) => {
@@ -846,7 +846,7 @@ function App() {
     }
     const saveId = newSinglePlayerSaveId();
     setCurrentSaveId(saveId);
-    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty, saveId } });
+    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty, saveId }, record: { level: difficulty, mode: dailySetup ? 'daily' : 'cpu' } });
     setLocalSocket(newLocalSocket);
     setSocket(newLocalSocket);
     
@@ -892,7 +892,7 @@ function App() {
     setAutoPlayLocal(true);
     setGameState(null);
     setForceDraft(false);
-    const engine = createOfflineSocket({ saveMeta: save.meta });
+    const engine = createOfflineSocket({ saveMeta: save.meta, record: { level: save.meta.aiDifficulty, mode: 'cpu' } });
     setLocalSocket(engine);
     setSocket(engine);
     engine.on('gameState', (state) => {

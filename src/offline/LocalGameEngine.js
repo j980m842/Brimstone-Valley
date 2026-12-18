@@ -37,6 +37,7 @@ import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
 import { markDirty, markDeleted } from '../online/cloudSync.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../trial/trialHeroes.js';
+import { GameRecorder } from '../review/gameRecorder.js';
 
 // The round being watched is kept beside the save (its steps stored as
 // patches to stay small), so leaving mid-round resumes at the same step.
@@ -178,6 +179,9 @@ class LocalGameEngine {
   constructor(options = {}) {
     // { aiDifficulty } turns saving on for this game.
     this.saveMeta = options.saveMeta || null;
+    // { level, mode } records this game for review (src/review/gameRecorder.js).
+    this.recordOpts = options.record || null;
+    this.recorder = null;
     this.gameState = null;
     this.listeners = new Map();
     this.connected = true; // Always "connected" locally
@@ -238,6 +242,10 @@ class LocalGameEngine {
   // watched, show the board at the step reached and play on from there.
   resume(state) {
     this.gameState = JSON.parse(JSON.stringify(state));
+    if (this.recordOpts) {
+      this.recorder = new GameRecorder({ ...this.recordOpts, resumed: true });
+      this.recorder.noteSetup(this.gameState);
+    }
     this.gameMode = this.gameState.gameMode || 'classic';
     this.stepQueue = [];
     this.stepIndex = 0;
@@ -399,6 +407,12 @@ class LocalGameEngine {
     this.stepIndex = 0;
     this.awaitingAck = false;
 
+    if (this.recordOpts) {
+      if (this.recorder) this.recorder.finish({ left: true, state: null });
+      this.recorder = new GameRecorder(this.recordOpts);
+      this.recorder.noteSetup(this.gameState);
+    }
+
     // Emit the new game state
     this._emit('gameState', { ...this.gameState });
     
@@ -557,7 +571,9 @@ class LocalGameEngine {
 
     const src = findTileById(srcId);
     const dst = findTileById(dstId);
+    const note = (outcome) => { if (this.recorder) this.recorder.noteMove(this.gameState, mover, srcId, dstId, outcome); };
     if (!src || !dst) {
+      note('refused: no such tile');
       console.log('[LocalGameEngine] movementMove: Invalid source/target, advancing as skip');
       this._advanceMovementPhase();
       return;
@@ -565,6 +581,7 @@ class LocalGameEngine {
 
     const srcPlayer = src.boardName.startsWith('p1') ? 'p1' : (src.boardName.startsWith('p2') ? 'p2' : 'p3');
     if (srcPlayer !== mover) {
+      note(`refused: ${srcPlayer} tried to move on ${mover}'s turn`);
       console.log('[LocalGameEngine] movementMove: Wrong player trying to move', srcPlayer, 'vs', mover);
       this._advanceMovementPhase();
       return;
@@ -573,6 +590,7 @@ class LocalGameEngine {
     // Prevent bosses from being moved into reserve slots
     const dstIsReserve = dst.boardName.includes('Reserve');
     if (dstIsReserve && src?.tile?.hero?.isBoss) {
+      note('refused: boss cannot go to reserve');
       console.log('[LocalGameEngine] movementMove: BLOCKED - boss cannot move to reserve');
       // Advance the phase (treat as skip)
       this._advanceMovementPhase();
@@ -590,12 +608,15 @@ class LocalGameEngine {
       const dstHasLivingHero = countsTowardMainLimit(dstTile);
       
       if (!dstHasLivingHero && mainAliveCount >= 5) {
+        note('refused: main board already has 5');
         console.log('[LocalGameEngine] movementMove: BLOCKED - would exceed 5 heroes');
         // Advance the phase (treat as skip)
         this._advanceMovementPhase();
         return;
       }
     }
+
+    note(srcId === dstId ? 'skip' : 'applied');
 
     // Perform the swap
     const getBoardRef = (name) => {
@@ -633,6 +654,7 @@ class LocalGameEngine {
       } else {
         this.gameState.priorityPlayer = (this.gameState.priorityPlayer === 'player1' || this.gameState.priorityPlayer === 'p1') ? 'player2' : 'player1';
       }
+      if (this.recorder) this.recorder.noteMovesDone(this.gameState);
       console.log('[LocalGameEngine] Movement complete, switching to ready phase, new priority:', this.gameState.priorityPlayer);
     } else {
       this.gameState.movementPhase = { ...mp, index: nextIndex };
@@ -701,7 +723,9 @@ class LocalGameEngine {
     if (action && action.type === 'startRound' && this.stepQueue && this.stepIndex < this.stepQueue.length) return;
 
     try {
+      const draftStep = this.gameState.step;
       const preRound = action && action.type === 'startRound' ? cloneForWire(this.gameState) : null;
+      if (this.recorder && action && action.type === 'startRound') this.recorder.roundStart(this.gameState);
       // Process the move using shared game logic
       const result = await processMove(this.gameState, action, null, { returnSteps: true });
       
@@ -709,6 +733,19 @@ class LocalGameEngine {
         this.gameState = result.state;
       } else {
         this.gameState = result;
+      }
+
+      if (this.recorder && action) {
+        if (action.type === 'draftHero' || action.type === 'banHero' || action.type === 'advanceDraft') this.recorder.noteDraft(action, draftStep);
+        else if (action.type === 'startBattle') this.recorder.noteBattleStart(this.gameState);
+        else if (action.type === 'startRound') {
+          this.recorder.roundEnd(result.steps, this.gameState);
+          const steps = result.steps || [];
+          const winner = steps.map((st) => st && st.winner).find(Boolean) || (this.gameState.lastAction && this.gameState.lastAction.winner) || null;
+          const ended = !!winner || steps.some((st) => st && st.type === 'gameEnd')
+            || !sideHasLivingHero(this.gameState.p1Main) || !sideHasLivingHero(this.gameState.p2Main);
+          if (ended) this.recorder.finish({ winner: winner || 'unknown', state: this.gameState });
+        }
       }
 
       // If there are step animations (for battle), queue them for ACK-based delivery
@@ -764,6 +801,7 @@ class LocalGameEngine {
   // Close connection (no-op for local)
   close() {
     clearTimeout(this.resumeTimer);
+    if (this.recorder) this.recorder.finish({ left: true, state: this.gameState });
     console.log('[LocalGameEngine] Connection closed');
     this.connected = false;
   }
