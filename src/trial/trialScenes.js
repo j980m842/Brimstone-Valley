@@ -101,7 +101,7 @@ export const ENERGY = () => {
     round++;
   }
   en -= cost;
-  steps.push({ ms: 1700, shot: { from: 'w', to: 'dr', power: 5 }, set: { w: { en } }, say: `Casts ${sp.name}: −${cost}, ${en} left.` });
+  steps.push({ ms: 1700, shot: { from: 'w', to: 'dr' }, set: { w: { en } }, say: `Casts ${sp.name}: −${cost}, ${en} left.` });
   steps.push({ ms: 1700, float: [{ at: 'w', text: `+${speed}`, kind: 'en' }], set: { w: { en: en + speed } }, say: `Leftover Energy carries over: ${en} + ${speed} = ${en + speed}.` });
   return { show: ['en'], focus: ['w', 'dr'], heroes: board(), steps };
 };
@@ -140,9 +140,9 @@ export const WARRIOR_ROWS = (() => {
     show: ['hp', 'armor'], focus: ['w', ...THEIRS],
     heroes: board(),
     steps: [
-      ...play('front', 0, 0, 'Front: Slash, the most Health', { shot: { from: 'w', to: 'dr', power: 5 }, float: [{ at: 'dr', text: '−5', kind: 'dmg' }], set: { dr: { hp: 5 } } }),
-      ...play('middle', 1, 2, 'Middle: Cleave, their whole front row', { glow: ['pa', 'th', 'im'], shot: [{ from: 'w', to: 'pa', power: 5 }, { from: 'w', to: 'th', power: 5 }, { from: 'w', to: 'im', power: 5 }], float: [{ at: 'pa', text: '−1', kind: 'dmg' }, { at: 'th', text: '−3', kind: 'dmg' }, { at: 'im', text: '−4', kind: 'dmg' }], set: { pa: { hp: 7 }, th: { hp: 4 }, im: { hp: 3 } } }),
-      ...play('back', 2, 0, 'Back: Armor Break, the most Armor', { shot: { from: 'w', to: 'pa', power: 4 }, float: [{ at: 'pa', text: '−2 Armor', kind: 'dmg' }], set: { pa: { armor: 2 } } }),
+      ...play('front', 0, 0, 'Front: Slash targets the enemy with the most Health', { shot: { from: 'w', to: 'dr', power: 5 }, float: [{ at: 'dr', text: '−5', kind: 'dmg' }], set: { dr: { hp: 5 } } }),
+      ...play('middle', 1, 2, 'Middle: Cleave targets the enemy’s whole front row', { glow: ['pa', 'th', 'im'], shot: [{ from: 'w', to: 'pa', power: 5 }, { from: 'w', to: 'th', power: 5 }, { from: 'w', to: 'im', power: 5 }], float: [{ at: 'pa', text: '−1', kind: 'dmg' }, { at: 'th', text: '−3', kind: 'dmg' }, { at: 'im', text: '−4', kind: 'dmg' }], set: { pa: { hp: 7 }, th: { hp: 4 }, im: { hp: 3 } } }),
+      ...play('back', 2, 0, 'Back: Armor Break targets the enemy with the most Armor', { shot: { from: 'w', to: 'pa', power: 4 }, float: [{ at: 'pa', text: '−2 Armor', kind: 'dmg' }], set: { pa: { armor: 2 } } }),
       { ms: 900, card: null, row: null, set: reset },
     ],
   };
@@ -157,9 +157,9 @@ export const COST = () => {
     heroes: board({ w: { en: cost, casts: 2 } }),
     steps: [
       { ms: 1500, say: `Say ${sp.name} has 2 casts left (×2).` },
-      { ms: 1400, shot: { from: 'w', to: 'dr', power: 5 }, set: { w: { en: 0, casts: 1 } }, say: `It casts: −${cost} Energy, 1 cast left.` },
+      { ms: 1400, shot: { from: 'w', to: 'dr' }, set: { w: { en: 0, casts: 1 } }, say: `It casts: −${cost} Energy, 1 cast left.` },
       { ms: 1000, float: [{ at: 'w', text: `+${cost}`, kind: 'en' }], set: { w: { en: cost } }, say: 'Next time it has the Energy…' },
-      { ms: 1400, shot: { from: 'w', to: 'dr', power: 5 }, set: { w: { en: 0, casts: 0 } }, say: '…it casts again. No casts left.' },
+      { ms: 1400, shot: { from: 'w', to: 'dr' }, set: { w: { en: 0, casts: 0 } }, say: '…it casts again. No casts left.' },
       { ms: 1000, float: [{ at: 'w', text: `+${cost}`, kind: 'en' }], set: { w: { en: cost } }, say: '' },
       { ms: 1800, shot: { from: 'w', to: 'dr', basic: true }, float: [{ at: 'w', text: 'basic attack', kind: 'info', delay: 1 }], set: { w: { en: 0 } }, say: 'Now its Energy goes on basic attacks.' },
     ],
@@ -173,7 +173,7 @@ export const LANES = {
   heroes: board(),
   steps: [
     { ms: 1300, glow: ['ax'], say: 'Axe Throw is a projectile.' },
-    { ms: 1900, shot: { from: 'ax', to: 'pa', power: 5 }, float: [{ at: 'pa', text: '−1', kind: 'dmg' }], set: { pa: { hp: 7 } }, say: 'It flies straight down its column and hits the first enemy in the way.' },
+    { ms: 1900, shot: { from: 'ax', to: 'pa' }, float: [{ at: 'pa', text: '−1', kind: 'dmg' }], set: { pa: { hp: 7 } }, say: 'It flies straight down its column and hits the first enemy in the way.' },
     { ms: 1700, glow: ['th', 'dr', 'im', 'bs'], say: 'Enemies in other columns are out of its reach.' },
   ],
 };
@@ -186,9 +186,9 @@ export const CASCADE = {
   // The Energy numbers grow first; then each caster's number grows as it goes.
   steps: [
     { ms: 1600, pop: ['en'], say: 'Most Energy goes first.' },
-    { ms: 1500, pop: { ar: ['en'] }, shot: { from: 'ar', to: 'dr', power: 5 }, set: { ar: { en: 2 } } },
-    { ms: 1500, pop: { pa: ['en'] }, shot: { from: 'pa', to: 'w', power: 6 }, set: { pa: { en: 1 } } },
-    { ms: 1600, pop: { w: ['en'] }, shot: { from: 'w', to: 'dr', power: 5 }, set: { w: { en: 1 } } },
+    { ms: 1500, pop: { ar: ['en'] }, shot: { from: 'ar', to: 'dr' }, set: { ar: { en: 2 } } },
+    { ms: 1500, pop: { pa: ['en'] }, shot: { from: 'pa', to: 'w' }, set: { pa: { en: 1 } } },
+    { ms: 1600, pop: { w: ['en'] }, shot: { from: 'w', to: 'dr' }, set: { w: { en: 1 } } },
   ],
 };
 
@@ -198,11 +198,11 @@ export const TIES = {
   heroes: board({ w: { en: 3 }, pa: { en: 3 } }),
   steps: [
     { ms: 1900, glow: ['w', 'pa'], mark: { w: '#1', pa: '#1' }, say: 'Both have 3 Energy, and both are #1 in book order: a tie.' },
-    { ms: 1700, shot: { from: 'w', to: 'dr', power: 5 }, say: 'The arrow points at you, so yours goes first…' },
+    { ms: 1700, shot: { from: 'w', to: 'dr' }, say: 'The arrow points at you, so yours goes first…' },
     { ms: 1600, prio: 'them', say: '…and the arrow passes to them.' },
-    { ms: 1300, shot: { from: 'pa', to: 'w', power: 6 }, say: 'Then theirs.' },
+    { ms: 1300, shot: { from: 'pa', to: 'w' }, say: 'Then theirs.' },
     { ms: 1500, say: 'Next tie, they go first…' },
-    { ms: 1700, shot: { from: 'pa', to: 'w', power: 6 } },
+    { ms: 1700, shot: { from: 'pa', to: 'w' } },
     { ms: 1600, prio: 'me', say: '…and the arrow comes back to you.' },
   ],
 };
@@ -216,7 +216,7 @@ export const SAVING = {
     { ms: 1300, say: 'In the Back row, Sorceress’s Energy Wave costs 5.' },
     { ms: 1400, float: [{ at: 'so', text: '+3', kind: 'en' }], set: { so: { en: 4 } }, say: 'Round 1: +3. 4, not enough.' },
     { ms: 1400, float: [{ at: 'so', text: '+3', kind: 'en' }], set: { so: { en: 7 } }, say: 'Round 2: +3 more. 7.' },
-    { ms: 1900, shot: { from: 'so', to: 'th', power: 8 }, set: { so: { en: 2 } }, say: 'Energy Wave! 7 − 5 = 2 left for later.' },
+    { ms: 1900, shot: { from: 'so', to: 'th' }, set: { so: { en: 2 } }, say: 'Energy Wave! 7 − 5 = 2 left for later.' },
   ],
 };
 

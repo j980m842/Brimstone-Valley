@@ -3326,16 +3326,19 @@ button.map-badge:hover { filter: brightness(1.15); }
 .ts-hero { background: transparent; box-shadow: none; border: 2px solid #90a4ae; box-sizing: border-box; }
 .ts-hero-me, .ts-hero-them { box-shadow: none; }
 .ts-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; pointer-events: none; }
-.ts-stats { position: absolute; top: 2px; left: 3px; right: 3px; display: flex; justify-content: space-between; line-height: 1; z-index: 2; }
+/* The numbers are the lesson, so they are big, heavily outlined so they read
+   on any art, and spill past the top and sides of the tile. */
+.ts-stats { position: absolute; top: -0.5em; left: -0.2em; right: -0.2em; display: flex; justify-content: space-between; line-height: 1; z-index: 5; }
 .ts-stat {
-  font-weight: 800; line-height: 1; display: inline-block;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.95), 0 2px 4px rgba(0, 0, 0, 0.7);
+  font-weight: 900; line-height: 1; display: inline-block;
+  -webkit-text-stroke: 0.17em #0b0704; paint-order: stroke fill;
+  text-shadow: 0 0.08em 0 #0b0704, 0 0.12em 0.25em rgba(0, 0, 0, 0.85);
 }
 .ts-hp { color: #ff69b4; }
 .ts-armor { color: #cfd8dc; }
 .ts-speed { color: #64b5f6; }
 .ts-en { color: #ffd54f; }
-.ts-casts { position: absolute; left: 3px; top: 38%; color: #8c5cff; z-index: 2; }
+.ts-casts { position: absolute; left: -0.32em; top: 34%; color: #8c5cff; z-index: 5; }
 .ts-stat.ts-n-pop { animation: tsStatPop 0.9s ease-out both; }
 @keyframes tsStatPop { 0% { transform: scale(1); } 30% { transform: scale(1.9); } 100% { transform: scale(1); } }
 /* A fallen hero: the real dead tile, faded art under a red tint. */
@@ -3350,17 +3353,8 @@ button.map-badge:hover { filter: brightness(1.15); }
 /* The real spell art sits above the tiles. */
 .ts-stage > canvas { z-index: 6; pointer-events: none; }
 
-/* Trial scenes: a spell's Attack/Heal Power rides beside it as it flies.
-   The outer span moves with the spell; the inner one grows in, then fades on landing. */
-.ts-power-move {
-  position: absolute; z-index: 7; pointer-events: none; width: 0; height: 0;
-  /* the same ease-out-cubic curve the spell art flies on (animations/Slash.jsx) */
-  animation-name: tsPowerMove; animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); animation-fill-mode: forwards;
-}
-@keyframes tsPowerMove {
-  from { transform: translate(0, 0); }
-  to   { transform: translate(var(--dx), var(--dy)); }
-}
+/* Trial scenes: a spell's Attack/Heal Power, drawn on the spell art itself
+   (animations/Slash.jsx `label`) so the two move as one piece. */
 .ts-power {
   /* a plain bold number like the game's tile stats and damage numbers: no box */
   position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);

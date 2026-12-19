@@ -3,10 +3,13 @@ import { stripBackgroundFromImageData, BG_TRANSPARENCY_TOLERANCE } from './utils
 import getAssetPath from '../utils/assetPath';
 
 // Slash animation: sprite-sheet driven, small melee swipe animation.
-export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, duration = 400, onDone, size = 64, sprite = '/images/spells/Slash_2x2_4frames.webp', frames = 4, cols: propCols = 2, rows: propRows = 2, mirror, flipY = false, rotateDeg = 0, aimDeg = null, upright = false }) {
+export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, duration = 400, onDone, size = 64, sprite = '/images/spells/Slash_2x2_4frames.webp', frames = 4, cols: propCols = 2, rows: propRows = 2, mirror, flipY = false, rotateDeg = 0, aimDeg = null, upright = false, label = null }) {
   const resolvedSprite = getAssetPath(sprite);
   const [currentPos, setCurrentPos] = useState(from);
   const [visible, setVisible] = useState(true);
+  // `label` (optional) is drawn on the spell art and moves with it as one
+  // piece; it appears when the art does (once the sprite has loaded).
+  const [ready, setReady] = useState(!resolvedSprite);
   const canvasRef = useRef(null);
   const imgRef = useRef(null);
   const animRef = useRef(null);
@@ -69,6 +72,7 @@ export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, dura
         }
         imgRef.current = { img, frameCanvases, fw, fh, cols, rows, total };
         if (canvasRef.current) canvasRef.current.style.display = 'block';
+        setReady(true);
         // start both animations together so position interpolation waits for frames to be ready
         startRef.current = performance.now();
         posAnimRef.current = requestAnimationFrame(animatePosition);
@@ -153,7 +157,16 @@ export default function Slash({ from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, dura
     background: 'transparent',
   };
 
+  const canvas = <canvas ref={canvasRef} width={size} height={size} style={orbStyle} />;
+  if (label == null) return canvas;
   return (
-    <canvas ref={canvasRef} width={size} height={size} style={orbStyle} />
+    <>
+      {canvas}
+      {ready ? (
+        <span style={{ position: 'absolute', left: `${currentPos.x}px`, top: `${currentPos.y}px`, width: 0, height: 0, pointerEvents: 'none', zIndex: 7 }}>
+          {label}
+        </span>
+      ) : null}
+    </>
   );
 }
