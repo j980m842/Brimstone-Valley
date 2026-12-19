@@ -13,7 +13,8 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
 
   return (
     <div className="bv-menu foe-screen">
-      <h1 className="bv-menu-heading">Choose Your Foe</h1>
+      {/* Trial by Fire also offers a friend, so it keeps the broader heading. */}
+      <h1 className="bv-menu-heading">{trial && onDuelFriend ? 'Choose Your Foe' : 'Challenge a Rival'}</h1>
       {trial ? <div className="bv-menu-subheading">{TRIAL_NAME}</div> : null}
       {highlight ? <div className="bv-menu-subheading foe-daily-note">{highlight.note}</div> : null}
 

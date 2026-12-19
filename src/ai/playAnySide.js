@@ -72,7 +72,7 @@ export async function decideMove(level, side, s, phase, timeLimitMs) {
 // The rest of a draft, both sides chosen by `level`, from wherever it stands.
 export async function finishDraft(state, level, timeLimitMs) {
   let s = state;
-  const actions = draftActions(s.mapId);
+  const actions = draftActions(s.mapId, { noBans: !!s.noBans });
   for (let i = Number(s.step || 0); i < actions.length; i += 1) {
     const action = actions[i];
     const side = action.player === 'player1' ? 'p1' : 'p2';

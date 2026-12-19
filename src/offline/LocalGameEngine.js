@@ -366,8 +366,11 @@ class LocalGameEngine {
     // Trial by Fire (the guided first game): a fixed pool of the simplest
     // heroes and no bans.
     const isTrial = !!(payload && payload.trial);
+    // New players (payload.starter): the same 16 starting heroes on every
+    // map, and no bans, since 16 heroes can't cover both bans and picks.
+    const isStarter = !isTrial && !isFfa3 && !!(payload && payload.starter);
     // Sample heroes for the draft pool
-    const availableHeroes = isTrial
+    const availableHeroes = (isTrial || isStarter)
       ? sampleHeroes(trialHeroes(), TRIAL_POOL_SIZE)
       : sampleHeroes(
         DRAFTABLE_HEROES,
@@ -395,7 +398,8 @@ class LocalGameEngine {
       bans: [],
       priorityPlayer: 'player1',
       gameMode: this.gameMode,
-      ...(isTrial ? { trial: true } : {})
+      ...(isTrial ? { trial: true } : {}),
+      ...(isStarter ? { starter: true, noBans: true } : {})
     };
     // Maps (not for Trial or 3-player games).
     if (!isTrial && !isFfa3 && payload && payload.mapId) {

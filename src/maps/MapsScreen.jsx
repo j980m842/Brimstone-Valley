@@ -3,10 +3,16 @@ import { OmensPattern } from './MapBadge.jsx';
 import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
+import { usesStarterHeroes } from '../experience.js';
+import { TRIAL_HERO_NAMES } from '../trial/trialHeroes.js';
 import { MiniTile } from '../DraftBoard.jsx';
 import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, MAPS_EVENT } from './mapSettings.js';
 
-const heroList = () => HEROES.filter((h) => h && h.draftable !== false);
+// New players hire from the 16 starting heroes (see experience.js).
+const heroList = () => {
+  const starter = usesStarterHeroes() ? new Set(TRIAL_HERO_NAMES) : null;
+  return HEROES.filter((h) => h && h.draftable !== false && (!starter || starter.has(h.name)));
+};
 
 // The 15-round Omens pattern as a small table, so players can learn it.
 

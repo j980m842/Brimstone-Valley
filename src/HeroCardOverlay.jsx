@@ -103,6 +103,8 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
   const downOnOverlay = useRef(false);
   const contentRef = useRef(null);
   const focus = guide ? guide.focus || null : null;
+  // guide.spellRow: 'front'|'middle'|'back' lights that one spell (Trial by Fire's example play).
+  const spellRow = guide ? guide.spellRow || null : null;
   useEffect(() => {
     const el = contentRef.current && contentRef.current.querySelector('.hc-hl');
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
@@ -192,13 +194,13 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
             {spellPower ? <Stat label="Spell Pwr" value={spellPower} color={STAT_COLORS.spellPower} /> : null}
           </div>
 
-          <div className={`hc-section hc-spells${focus === 'spells' || focus === 'cost' ? ' hc-guide-on' : ''}${focus === 'cost' ? ' hc-guide-cost' : ''}`}>
+          <div className={`hc-section hc-spells${focus === 'spells' || focus === 'cost' ? ' hc-guide-on' : ''}${focus === 'cost' ? ' hc-guide-cost' : ''}${spellRow ? ' hc-row-guided' : ''}`}>
             {['front', 'middle', 'back'].map((slot) => {
               const ref = hero.spells && hero.spells[slot];
               if (!ref) return null;
               const t = spellText(ref);
               return (
-                <div key={slot} className={`hc-spell${hl(hlSpell && normHl(t.name) === hlSpell)}`}>
+                <div key={slot} className={`hc-spell${hl(hlSpell && normHl(t.name) === hlSpell)}${spellRow === slot ? ' hc-spell-lit' : ''}`}>
                   <div className="hc-spell-head">
                     <span className="hc-row-tag" style={{ color: STAT_COLORS[slot] }}>{slot.charAt(0).toUpperCase() + slot.slice(1)}</span>
                     <span className="hc-spell-name">{t.name}</span>

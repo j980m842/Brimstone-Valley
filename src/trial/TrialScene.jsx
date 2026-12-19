@@ -17,6 +17,13 @@
 //     mark  : { key: '1' } small badges (lasting; null removes)
 //     prio  : 'me' | 'them' where the priority arrow points (lasting)
 //     big   : a large word over the scene (this step only)
+//     row   : 0-2 or null, light up that row of your board (lasting)
+//     card  : 'front'|'middle'|'back' or null, light up that spell on the
+//             hero card beside the bubble (lasting; via onCardFocus)
+//     pop   : ['en', ...] grow those numbers on every hero this step, or
+//             { key: ['en'] } on just those heroes
+//   A number that changes grows for a moment by itself, and a hero that
+//   appears (set hidden: false) drops into its slot.
 import React, { useEffect, useMemo, useState } from 'react';
 import getAssetPath from '../utils/assetPath';
 
@@ -29,19 +36,22 @@ function stateAt(scene, upto, landed) {
   const heroes = {};
   Object.entries(scene.heroes || {}).forEach(([k, h]) => { heroes[k] = { ...h }; });
   let marks = {}; let prio = scene.prio || null; let say = scene.say || '';
+  let row = null; let card = null;
   for (let i = 0; i <= upto; i++) {
     const st = scene.steps[i];
     if (!st) break;
     if (st.set && (i < upto || !st.shot || landed)) Object.entries(st.set).forEach(([k, v]) => { heroes[k] = { ...heroes[k], ...v }; });
     if (st.mark) { marks = { ...marks }; Object.entries(st.mark).forEach(([k, v]) => { if (v == null) delete marks[k]; else marks[k] = v; }); }
     if (st.prio) prio = st.prio;
+    if (st.row !== undefined) row = st.row;
+    if (st.card !== undefined) card = st.card;
     if (typeof st.say === 'string') say = st.say;
     if (st.reset) { marks = {}; }
   }
-  return { heroes, marks, prio, say };
+  return { heroes, marks, prio, say, row, card };
 }
 
-export default function TrialScene({ scene, vertical = false }) {
+export default function TrialScene({ scene, vertical = false, onCardFocus = null }) {
   // Parents re-render often and may rebuild the same scene: key on content.
   const sceneKey = JSON.stringify(scene);
   const steps = scene.steps || [];
@@ -58,8 +68,16 @@ export default function TrialScene({ scene, vertical = false }) {
     return () => { clearTimeout(t); clearTimeout(l); };
   }, [i, sceneKey]);
 
-  const { heroes, marks, prio, say } = useMemo(() => stateAt(scene, i, landed), [sceneKey, i, landed]);
+  const { heroes, marks, prio, say, row: litRow, card } = useMemo(() => stateAt(scene, i, landed), [sceneKey, i, landed]);
+  // The state one step back: numbers that changed since then grow, heroes
+  // that were hidden drop in.
+  const before = useMemo(() => (i > 0 ? stateAt(scene, i - 1, true).heroes : null), [sceneKey, i]);
+  useEffect(() => { if (onCardFocus) onCardFocus(card || null); }, [card]);
+  useEffect(() => () => { if (onCardFocus) onCardFocus(null); }, []);
   const step = steps[i] || {};
+  const popAll = new Set(Array.isArray(step.pop) ? step.pop : []);
+  const popOne = step.pop && !Array.isArray(step.pop) ? step.pop : {};
+  const grew = (k, field) => popAll.has(field) || (popOne[k] || []).includes(field) || !!(before && before[k] && heroes[k] && before[k][field] !== heroes[k][field] && heroes[k][field] != null);
   const vert = scene.orient === 'h' ? false : vertical;
   const sides = scene.sides || ['me', 'them'];
   const lanes = scene.lanes || [0, 1, 2];
@@ -93,7 +111,7 @@ export default function TrialScene({ scene, vertical = false }) {
   sides.forEach((side) => {
     [0, 1, 2].forEach((row) => lanes.forEach((lane) => {
       const p = at(side, row, lane);
-      if (p) slots.push(<div key={`s-${side}-${row}-${lane}`} className={`ts-slot ts-slot-${side}${scene.tintLanes ? ` ts-lane${lane}` : ''}`} style={{ left: p.x, top: p.y, width: cell, height: cell }} />);
+      if (p) slots.push(<div key={`s-${side}-${row}-${lane}`} className={`ts-slot ts-slot-${side}${scene.tintLanes ? ` ts-lane${lane}` : ''}${side === 'me' && litRow === row ? ' ts-slot-lit' : ''}`} style={{ left: p.x, top: p.y, width: cell, height: cell }} />);
     }));
   });
 
@@ -110,12 +128,12 @@ export default function TrialScene({ scene, vertical = false }) {
     const p = at(h.side, h.row, h.lane);
     if (!p || h.hidden) return null;
     return (
-      <div key={k} className={`ts-hero ts-hero-${h.side}${h.fallen ? ' ts-fallen' : ''}${glow.has(k) ? ' ts-glow' : ''}`}
+      <div key={k} className={`ts-hero ts-hero-${h.side}${h.fallen ? ' ts-fallen' : ''}${glow.has(k) ? ' ts-glow' : ''}${before && before[k] && before[k].hidden ? ' ts-drop' : ''}`}
         style={{ left: p.x, top: p.y, width: cell, height: cell, backgroundImage: `url("${portrait(h.name)}")` }}>
-        {show.has('en') && h.en != null ? <span className="ts-n ts-n-en">{h.en}</span> : null}
-        {show.has('casts') && h.casts != null ? <span className="ts-n ts-n-casts">×{h.casts}</span> : null}
-        {show.has('hp') && h.hp != null ? <span className="ts-n ts-n-hp">{h.hp}</span> : null}
-        {show.has('armor') && h.armor != null ? <span className="ts-n ts-n-armor">{h.armor}</span> : null}
+        {show.has('en') && h.en != null ? <span key={`en-${i}`} className={`ts-n ts-n-en${grew(k, 'en') ? ' ts-n-pop' : ''}`}>{h.en}</span> : null}
+        {show.has('casts') && h.casts != null ? <span key={`c-${i}`} className={`ts-n ts-n-casts${grew(k, 'casts') ? ' ts-n-pop' : ''}`}>×{h.casts}</span> : null}
+        {show.has('hp') && h.hp != null ? <span key={`hp-${i}`} className={`ts-n ts-n-hp${grew(k, 'hp') ? ' ts-n-pop' : ''}`}>{h.hp}</span> : null}
+        {show.has('armor') && h.armor != null ? <span key={`ar-${i}`} className={`ts-n ts-n-armor${grew(k, 'armor') ? ' ts-n-pop' : ''}`}>{h.armor}</span> : null}
         {marks[k] ? <span className="ts-mark">{marks[k]}</span> : null}
         {h.fallen ? <span className="ts-x">✕</span> : null}
       </div>

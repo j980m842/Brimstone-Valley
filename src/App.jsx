@@ -35,7 +35,7 @@ import { computerById } from './ai/computers.js';
 import { getMap } from '../shared/maps.js';
 import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
-import { syncExperience, watchIdentityForExperience } from './experience.js';
+import { syncExperience, watchIdentityForExperience, usesStarterHeroes } from './experience.js';
 import UpdateBanner from './UpdateBanner.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
@@ -867,6 +867,8 @@ function App() {
       if (dailySetup.hero) setup = { ...setup, includeHeroes: [dailySetup.hero] };
       setDailySetup(null);
     }
+    // New players draft from the 16 starting heroes (see experience.js).
+    if (usesStarterHeroes()) setup = { ...setup, starter: true };
     newLocalSocket.emit('resetGame', setup);
     
     setCurrentScreen('draft');

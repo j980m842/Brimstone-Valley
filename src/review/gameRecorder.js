@@ -119,6 +119,7 @@ export class GameRecorder {
   noteSetup(state) {
     this.rec.map = (state && state.mapId) || 'grand';
     this.rec.pool = ((state && state.availableHeroes) || []).map((h) => h && h.name).filter(Boolean);
+    if (state && state.starter) this.rec.starter = true;
     if (state && state.marketTeams) this.rec.market = { p1: (state.marketTeams.player1 || []).map((h) => h.name), p2: (state.marketTeams.player2 || []).map((h) => h.name) };
   }
 

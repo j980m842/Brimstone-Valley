@@ -234,18 +234,18 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <h2 style={titleStyle}>Options</h2>
 
-        {/* Experience: 'new' highlights Trial by Fire on the Play menu */}
+        {/* Hero cast: 'new' (Beginner, the 16 starting heroes) or 'experienced' (Full cast) */}
         <div style={inGame ? { display: 'none' } : sectionStyle}>
-          <label style={labelStyle}>🛡️ Experience</label>
+          <label style={labelStyle}>🛡️ Hero cast</label>
           <div style={toggleContainerStyle}>
-            {[{ value: 'new', label: 'New' }, { value: 'experienced', label: 'Experienced' }].map((o) => (
+            {[{ value: 'new', label: 'Beginner' }, { value: 'experienced', label: 'Full cast' }].map((o) => (
               <button key={o.value} style={toggleButtonStyle(experience === o.value)} onClick={() => chooseExperience(o.value)}>
                 {o.label}
               </button>
             ))}
           </div>
           <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#888' }}>
-            New players see {TRIAL_NAME} marked "Start here". Finishing a {TRIAL_NAME} game sets this to Experienced.
+            Beginner: you draft from the 16 starting heroes. Choose Full cast when you're ready for every hero.
           </div>
         </div>
 

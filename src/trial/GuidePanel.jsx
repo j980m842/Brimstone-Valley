@@ -32,7 +32,7 @@ function findAnchor(anchor) {
 // marks: labels drawn on the real board, [{ token: 'p1:4', text, tint }]
 //   (token matches a tile's data-board-token or data-guide-slot).
 // scene: a little looping battle drawn inside the bubble (TrialScene).
-export default function GuidePanel({ title, text, onNext = null, at = 'bottom', progress = null, anchor = null, place = 'auto', ring = true, marks = null, scene = null }) {
+export default function GuidePanel({ title, text, onNext = null, at = 'bottom', progress = null, anchor = null, place = 'auto', ring = true, marks = null, scene = null, onCardFocus = null }) {
   const onNextRef = useRef(onNext);
   onNextRef.current = onNext;
   const swipeable = !!onNext;
@@ -200,7 +200,7 @@ export default function GuidePanel({ title, text, onNext = null, at = 'bottom', 
         {anchored ? <span className="tg-arrow" style={{ left: pos.arrowX }} /> : null}
         {title ? <div className="tg-title">{title}</div> : null}
         <div className="tg-text">{text}</div>
-        {scene ? <TrialScene scene={scene} vertical={vertical} /> : null}
+        {scene ? <TrialScene scene={scene} vertical={vertical} onCardFocus={onCardFocus} /> : null}
         {swipeable ? (
           <div className="tg-foot">
             {progress && progress.total > 1 ? (

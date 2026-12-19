@@ -10,6 +10,8 @@
 //   at     : where it sits with no anchor: 'top', 'bottom' or 'center'
 //   scene  : a little battle played in the bubble (trialScenes.js), to SHOW
 //            the rule. Can depend on the hero you picked.
+//   cardHero : show this hero's card instead of the picked one (the scene
+//            can light its spells one at a time)
 //   marks  : labels drawn on the real board: 'rows', 'lanes', 'book', 'bookBoth',
 //            'bookPath' (an arrow numbers both boards 1-9, then fades)
 //            (book-order numbers) or 'speed' (each hero's +Energy)
@@ -42,7 +44,7 @@ export const CARD_STEPS = [
   { title: 'Armor', focus: 'armor', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'Armor blocks that much of every Attack Power hit.', scene: S.ARMOR },
   { title: 'Speed', focus: 'speed', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'Every round, each hero gains Energy equal to its Speed.', scene: S.SPEED },
   { title: 'Energy', focus: 'energy', anchor: '.hc-guide-on', place: 'below', ring: false, at: 'bottom', text: 'Spells cost Energy. What isn’t spent carries over.', scene: S.ENERGY },
-  { title: 'Spells', focus: 'spells', anchor: '.hc-spells', place: 'above', ring: false, at: 'bottom', text: 'Three spells: Front, Middle and Back. The row the hero stands in picks which one it casts.', scene: S.SPELLS_ROWS },
+  { title: 'Spells', focus: 'spells', cardHero: 'Warrior', anchor: '.hc-spells', place: 'above', ring: false, at: 'bottom', text: 'The row a hero stands in picks its spell. Watch Warrior:', scene: S.WARRIOR_ROWS },
   { title: 'Cost and casts', focus: 'cost', anchor: '.hc-spell-meta', place: 'above', ring: false, at: 'bottom', text: 'Each spell shows its Energy cost and its casts. Out of casts, the hero makes basic attacks instead.', scene: S.COST },
   { title: 'Passive', focus: 'passive', anchor: '.hc-guide-on', place: 'above', ring: false, at: 'bottom', onlyIfPassive: true, text: 'A passive is always on, wherever the hero stands.' },
   { title: 'That’s the card', at: 'bottom', text: 'Hold any hero to read its card. Now let’s place {hero}.' },

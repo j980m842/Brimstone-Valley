@@ -86,6 +86,36 @@ export const SPELLS_ROWS = (hero) => {
   };
 };
 
+// An example play with Warrior, the same enemy board each time: a mage in
+// front, a tank in the middle, a monster at the back. The card lights the
+// row's spell, the row lights up, Warrior drops in and the spell picks its
+// own target (the real rules: Slash = most Health, Cleave = frontmost enemy
+// row, Armor Break = most Armor; Monster Slayer adds 1 against the Giant).
+export const WARRIOR_ROWS = (() => {
+  const fresh = { w: { hidden: true }, m: { hp: 7, armor: 1 }, t: { hp: 8, armor: 4 }, d: { hp: 19, armor: 0 } };
+  const play = (card, row, lane, say, hit) => [
+    { ms: 1400, card, row: null, set: fresh, say },
+    { ms: 900, row },
+    { ms: 900, set: { w: { hidden: false, row, lane } } },
+    { ms: 2300, glow: ['w'], ...hit },
+  ];
+  return {
+    show: ['hp', 'armor'],
+    heroes: {
+      w: { side: 'me', row: 0, lane: 0, name: 'Warrior', hidden: true },
+      m: { side: 'them', row: 0, lane: 0, name: 'Ice Mage', hp: 7, armor: 1 },
+      t: { side: 'them', row: 1, lane: 1, name: 'Paladin', hp: 8, armor: 4 },
+      d: { side: 'them', row: 2, lane: 2, name: 'Giant', hp: 19, armor: 0 },
+    },
+    steps: [
+      ...play('front', 0, 0, 'Front: Slash, the most Health', { shot: { from: 'w', to: 'd' }, float: [{ at: 'd', text: '−6', kind: 'dmg' }], set: { d: { hp: 13 } } }),
+      ...play('middle', 1, 2, 'Middle: Cleave, their front row', { shot: { from: 'w', to: 'm' }, float: [{ at: 'm', text: '−4', kind: 'dmg' }], set: { m: { hp: 3 } } }),
+      ...play('back', 2, 1, 'Back: Armor Break, the most Armor', { shot: { from: 'w', to: 't' }, float: [{ at: 't', text: '−2 Armor', kind: 'dmg' }], set: { t: { armor: 2 } } }),
+      { ms: 900, card: null, row: null },
+    ],
+  };
+})();
+
 export const COST = (hero) => {
   const name = (hero && hero.name) || 'Lancer';
   const sp = spellOf(hero || heroNamed(name), 'front');
@@ -127,12 +157,13 @@ export const CASCADE = {
     c: { side: 'them', row: 0, lane: 1, name: 'Lancer', en: 5 },
     d: { side: 'them', row: 1, lane: 2, name: 'Axeman', en: 2 },
   },
+  // The Energy numbers grow first; then each caster's number grows as it goes.
   steps: [
-    { ms: 1500, say: 'Each hero has its Energy for the round.' },
-    { ms: 1500, glow: ['a'], mark: { a: '1' }, shot: { from: 'a', to: 'c' }, set: { a: { en: 0 } }, say: 'Most Energy casts first: Archer (6).' },
-    { ms: 1500, glow: ['c'], mark: { c: '2' }, shot: { from: 'c', to: 'a' }, set: { c: { en: 0 } }, say: 'Then the next most, on either side: Lancer (5).' },
-    { ms: 1300, glow: ['b'], mark: { b: '3' }, shot: { from: 'b', to: 'd' }, set: { b: { en: 0 } }, say: 'Then Paladin (3)…' },
-    { ms: 1600, glow: ['d'], mark: { d: '4' }, shot: { from: 'd', to: 'b' }, set: { d: { en: 0 } }, say: '…then Axeman (2).' },
+    { ms: 1600, pop: ['en'], say: 'Most Energy goes first.' },
+    { ms: 1500, glow: ['a'], pop: { a: ['en'] }, mark: { a: '1' }, shot: { from: 'a', to: 'c' }, set: { a: { en: 0 } } },
+    { ms: 1500, glow: ['c'], pop: { c: ['en'] }, mark: { c: '2' }, shot: { from: 'c', to: 'a' }, set: { c: { en: 0 } } },
+    { ms: 1400, glow: ['b'], pop: { b: ['en'] }, mark: { b: '3' }, shot: { from: 'b', to: 'd' }, set: { b: { en: 0 } } },
+    { ms: 1600, glow: ['d'], pop: { d: ['en'] }, mark: { d: '4' }, shot: { from: 'd', to: 'b' }, set: { d: { en: 0 } } },
   ],
 };
 

@@ -3,7 +3,7 @@ import OnlineLobby from './online/OnlineLobby.jsx';
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
 import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
-import { useExperience } from './experience.js';
+import { useExperience, isTrialDone } from './experience.js';
 import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
 import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
@@ -13,7 +13,8 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
   // 'main' (Play, Leaderboard, Hero Compendium, Options) or 'play' (the modes).
   const [menuView, setMenuView] = useState('main');
-  const isNewPlayer = useExperience() === 'new';
+  // "Start here" on Trial by Fire until it's been played (or the player is Experienced).
+  const isNewPlayer = useExperience() === 'new' && !isTrialDone();
   const [showCompendium, setShowCompendium] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [showBugReport, setShowBugReport] = useState(false);

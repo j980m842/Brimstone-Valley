@@ -134,8 +134,8 @@ function teamsFromState(state, mapId) {
 }
 
 // What is left of the draft after the current action.
-function actionsAfterNow(teams, mapId, nowType) {
-  const all = draftActions(mapId);
+function actionsAfterNow(teams, mapId, nowType, noBans = false) {
+  const all = draftActions(mapId, { noBans });
   const picksDone = teams.p1.size + teams.p2.size;
   // Each pick comes right after its ban: ban, pick, ban, pick, ...
   let seen = 0;
@@ -170,7 +170,7 @@ export function brainPick(poolNames, state, side, mapId, options) {
   const cfg = settings(options);
   const teams = teamsFromState(state, mapId);
   const foe = side === 'p1' ? 'p2' : 'p1';
-  const rest = actionsAfterNow(teams, mapId, 'pick');
+  const rest = actionsAfterNow(teams, mapId, 'pick', !!state.noBans);
   // Mercenary Market: the other side drafts from its own hired team.
   const foeKey = foe === 'p1' ? 'player1' : 'player2';
   const foePool = state.marketTeams && Array.isArray(state.marketTeams[foeKey])
@@ -205,7 +205,7 @@ export function brainBan(poolNames, state, side, mapId, options) {
   const cfg = settings(options);
   const teams = teamsFromState(state, mapId);
   const foe = side === 'p1' ? 'p2' : 'p1';
-  const rest = actionsAfterNow(teams, mapId, 'ban');
+  const rest = actionsAfterNow(teams, mapId, 'ban', !!state.noBans);
   // The heroes the other side would most like to take next.
   const wanted = [];
   for (const name of poolNames) {

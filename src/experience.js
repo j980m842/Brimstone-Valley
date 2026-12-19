@@ -71,3 +71,33 @@ export function useExperience() {
   }, []);
   return level;
 }
+
+// New players draft from the 16 starting heroes (the Trial by Fire set) in
+// every game against the computer, until they pick Experienced in Options or
+// say yes when asked after a game (from their third finished game on).
+export const usesStarterHeroes = () => getExperience() === 'new';
+
+const GAMES_KEY = 'bv-games-finished';
+const TRIAL_DONE_KEY = 'bv-trial-done';
+export const FULL_CAST_ASK_AFTER = 3;
+
+export const getGamesFinished = () => {
+  try { return Math.max(0, Number(localStorage.getItem(GAMES_KEY)) || 0); } catch (e) { return 0; }
+};
+// Call once when a game ends. Returns the new count.
+export const noteGameFinished = () => {
+  const n = getGamesFinished() + 1;
+  try { localStorage.setItem(GAMES_KEY, String(n)); } catch (e) {}
+  return n;
+};
+// Ask about the full hero cast after this game?
+export const shouldAskFullCast = () => usesStarterHeroes() && getGamesFinished() >= FULL_CAST_ASK_AFTER;
+
+// Finishing Trial by Fire takes the "Start here" mark off it (the hero limit stays).
+export const isTrialDone = () => {
+  try { return localStorage.getItem(TRIAL_DONE_KEY) === '1'; } catch (e) { return false; }
+};
+export const markTrialDone = () => {
+  try { localStorage.setItem(TRIAL_DONE_KEY, '1'); } catch (e) {}
+  try { window.dispatchEvent(new Event(EVENT)); } catch (e) {}
+};

@@ -647,7 +647,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   useFitTileSize(draftRootRef, draftRowRef, { enabled: !(isPhone && gameMode !== 'ffa3'), watch: boardsWidth });
 
   const isTrial = !!(gameState && gameState.trial);
-  const actions = useMemo(() => ((gameMode === 'ffa3' || isTrial) ? buildActionQueue(gameMode, { noBans: isTrial }) : draftActions(mapId)), [gameMode, isTrial, mapId]);
+  const noBans = !!(gameState && gameState.noBans);
+  const actions = useMemo(() => ((gameMode === 'ffa3' || isTrial) ? buildActionQueue(gameMode, { noBans: isTrial }) : draftActions(mapId, { noBans: !!noBans })), [gameMode, isTrial, mapId, noBans]);
   const currentAction = actions[step] || null;
   const countPicks = (main, reserve) => main.filter(t => t.hero).length + reserve.filter(t => t.hero).length;
   const finished = gameMode === 'ffa3'
@@ -663,6 +664,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const [trialStage, setTrialStage] = useState(() => (myPickCount >= 1 ? 'done' : 'intro'));
   const [trialIdx, setTrialIdx] = useState(0);
   const [trialHero, setTrialHero] = useState(null);
+  // The spell a card step's example play is on (it lights that spell on the card).
+  const [trialSpellRow, setTrialSpellRow] = useState(null);
   useEffect(() => {
     if (!isTrial) return;
     // Placed a hero some other way (e.g. dragged on desktop): skip ahead.
@@ -687,7 +690,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       const st = list[trialIdx] || list[0];
       const scene = typeof st.scene === 'function' ? st.scene(trialHero) : (st.scene || null);
       const marks = st.marks ? marksFor(st.marks, { side: localPlayerId || 'player1' }) : null;
-      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} scene={scene} marks={marks} />;
+      return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} scene={scene} marks={marks} onCardFocus={setTrialSpellRow} />;
     };
     if (trialStage === 'intro') trialPanel = panelFor(DRAFT_INTRO, 'pick', 'bottom');
     else if (trialStage === 'pick') {
@@ -696,7 +699,9 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     }
     else if (trialStage === 'card' && trialHero) {
       const st = trialCardSteps[trialIdx] || trialCardSteps[0];
-      trialCard = <HeroCardOverlay tile={{ hero: trialHero }} guide={{ focus: st.focus || null }} onClose={() => {}} />;
+      // A step can show another hero's card for its example (cardHero).
+      const cardHero = (st.cardHero && HEROES.find(h => h && h.name === st.cardHero)) || trialHero;
+      trialCard = <HeroCardOverlay key={cardHero.name} tile={{ hero: cardHero }} guide={{ focus: st.focus || null, spellRow: st.cardHero ? trialSpellRow : null }} onClose={() => {}} />;
       trialPanel = panelFor(trialCardSteps, 'place', 'bottom');
     } else if (trialStage === 'place') trialPanel = panelFor(PLACE_STEPS, 'placeWait', 'bottom');
     else if (trialStage === 'placeWait') {
