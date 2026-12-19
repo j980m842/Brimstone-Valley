@@ -65,6 +65,13 @@ const call = async (method, path, body, { auth = true } = {}) => {
   return data;
 };
 
+// ---------- friends (accounts only) ----------
+export const getFriends = () => call('GET', '/friends');
+export const requestFriend = (username) => call('POST', '/friends/request', { username });
+export const acceptFriend = (id) => call('POST', '/friends/accept', { id });
+// Declines a request, cancels your own, or removes a friend.
+export const removeFriend = (id) => call('POST', '/friends/remove', { id });
+
 // ---------- accounts ----------
 const fromSession = (data) => ({ id: data.id, secret: data.secret, name: data.name, username: data.username });
 

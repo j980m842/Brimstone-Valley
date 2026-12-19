@@ -35,6 +35,7 @@ import { computerById } from './ai/computers.js';
 import { getMap } from '../shared/maps.js';
 import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
+import FriendsScreen from './online/FriendsScreen.jsx';
 import { syncExperience, watchIdentityForExperience, usesStarterHeroes } from './experience.js';
 import UpdateBanner from './UpdateBanner.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
@@ -153,6 +154,14 @@ function App() {
   const [localSaves, setLocalSaves] = useState(() => listSinglePlayerSaves());
   const [currentSaveId, setCurrentSaveId] = useState(null); // the game vs computer being played
   const [matchesNotice, setMatchesNotice] = useState('');
+  // Watching a friend's live game: { friend, matchId }, or null.
+  const [watching, setWatching] = useState(null);
+  const watchingRef = useRef(null);
+  watchingRef.current = watching;
+  // After a dropped connection the new socket isn't in the watched game's
+  // room: anything it hears is ignored until it has joined again.
+  const watchRejoinRef = useRef(false);
+  const [friendsNotice, setFriendsNotice] = useState('');
   // Bug reports say where the player was.
   useEffect(() => {
     const parts = [currentScreen, gameState && gameState.phase ? `phase ${gameState.phase}` : null, gameMode !== 'classic' ? gameMode : null, isSinglePlayer ? `vs computer${aiDifficulty ? ` (${aiDifficulty})` : ''}` : null, asyncMatchId ? `duel ${asyncMatchId}` : null, trialMode ? 'trial' : null];
@@ -248,6 +257,21 @@ function App() {
         newSocket.emit('resetGame');
         pendingResetRef.current = false;
       }
+      // Watching a friend's game: join it again on the new connection (after
+      // signing in, which the server handles first since events keep order).
+      const w = watchingRef.current;
+      if (w && !w.ended && w.friendId) {
+        watchRejoinRef.current = true;
+        newSocket.emit('watchMatch', { friendId: w.friendId }, (reply) => {
+          watchRejoinRef.current = false;
+          if (!watchingRef.current) return;
+          if (!reply || !reply.ok || reply.matchId !== watchingRef.current.matchId) {
+            setWatching((cur) => (cur ? { ...cur, ended: true } : cur));
+            return;
+          }
+          if (reply.state) setGameState(reply.state);
+        });
+      }
     });
 
     newSocket.on('gameState', (state) => {
@@ -255,6 +279,7 @@ function App() {
       // (single-player uses its own localSocket)
       
       if (!isSinglePlayerRef.current && !asyncActiveRef.current) {
+        if (watchingRef.current && watchRejoinRef.current) return;
         setGameState(state);
         if (state && state.phase === 'draft') {
           setForceDraft(false);
@@ -264,6 +289,13 @@ function App() {
 
     newSocket.on('asyncUpdate', (payload) => {
       handleAsyncUpdateRef.current && handleAsyncUpdateRef.current(payload);
+    });
+
+    // The game being watched ended (a player left or lost connection).
+    newSocket.on('watchEnded', (payload) => {
+      const w = watchingRef.current;
+      if (!w || !payload || payload.matchId !== w.matchId) return;
+      setWatching((cur) => (cur ? { ...cur, ended: true } : cur));
     });
 
     newSocket.on('authResult', (payload) => {
@@ -684,6 +716,11 @@ function App() {
       setCurrentScreen('leaderboard');
       return;
     }
+    if (mode === 'friends') {
+      setFriendsNotice('');
+      setCurrentScreen('friends');
+      return;
+    }
     if (mode === 'achievements') {
       setCurrentScreen('achievements');
       return;
@@ -906,7 +943,52 @@ function App() {
     setCurrentScreen('draft');
   };
 
+  // Watch a friend's live game: the server adds this player to the game's
+  // room, and the normal draft and battle screens show it read-only, facing
+  // the friend's side.
+  const startWatching = (friend) => {
+    if (!onlineSocket || !onlineSocket.connected) {
+      setFriendsNotice('Can’t reach the game server right now');
+      return;
+    }
+    setFriendsNotice('');
+    onlineSocket.emit('watchMatch', { friendId: friend.id }, (reply) => {
+      if (!reply || !reply.ok) {
+        setFriendsNotice((reply && reply.error) || 'Could not open that game');
+        return;
+      }
+      closeAsyncMatch();
+      if (localSocket) {
+        localSocket.close();
+        setLocalSocket(null);
+      }
+      isSinglePlayerRef.current = false;
+      setIsSinglePlayer(false);
+      setSocket(onlineSocket);
+      setTrialMode(false);
+      setAiDifficulty(null);
+      setCurrentSaveId(null);
+      setGameMode(reply.gameMode || 'classic');
+      setLocalSide(reply.side || 'p1');
+      setMatchPlayers(reply.players || null);
+      setWatching({ friend: friend.username, friendId: friend.id, matchId: reply.matchId, ended: false });
+      setGameState(reply.state || null);
+      setForceDraft(!reply.state);
+      setCurrentScreen('draft');
+    });
+  };
+  const stopWatching = () => {
+    if (onlineSocket) onlineSocket.emit('stopWatching');
+    setWatching(null);
+    setGameState(null);
+    setLocalSide(null);
+    setMatchPlayers(null);
+    setFriendsNotice('');
+    setCurrentScreen('friends');
+  };
+
   const handleBackToMenu = () => {
+    if (watchingRef.current) { stopWatching(); return; }
     setTrialMode(false);
     setTrialChoosing(false);
     setTrialDuel(false);
@@ -951,7 +1033,7 @@ function App() {
   const inBattle = !forceDraft && phase && phase !== 'draft';
 
   return (
-    <div className="app-container">
+    <div className={`app-container${watching && currentScreen === 'draft' ? ' fr-watching' : ''}`}>
       <UpdateBanner />
       {/* Static Background Image */}
       <img
@@ -1008,6 +1090,15 @@ function App() {
         )}
         {currentScreen === 'leaderboard' && (
           <LeaderboardScreen onBack={() => setCurrentScreen('start')} onAccount={() => setAccountOpen(true)} />
+        )}
+        {currentScreen === 'friends' && (
+          <FriendsScreen
+            signedIn={!!((onlineUser && onlineUser.signedIn) || (asyncApi.getIdentity() && asyncApi.getIdentity().username))}
+            notice={friendsNotice}
+            onWatch={startWatching}
+            onBack={() => setCurrentScreen('start')}
+            onAccount={() => setAccountOpen(true)}
+          />
         )}
         {currentScreen === 'openMatches' && (
           <OpenMatchesScreen
@@ -1066,25 +1157,32 @@ function App() {
             <div className="duel-note">Opening your duel…</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={asyncMatchId || currentSaveId || 'draft'} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}
             socket={socket}
-            key={asyncMatchId || currentSaveId || 'battle'}
+            key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'battle')}
+            spectating={!!watching}
             asyncDuel={!!asyncMatchId}
             logKey={asyncMatchId ? `duel:${asyncMatchId}` : (currentSaveId ? `sp:${currentSaveId}` : null)}
             onExitMatch={isPhoneLayout && (asyncMatchId || (currentSaveId && !(gameState && gameState.winner))) ? leaveToOpenMatches : null}
-            onGameEnd={asyncMatchId ? leaveToOpenMatches : handleBackToMenu}
-            onForfeit={gameState && gameState.winner ? null : forfeitMatch}
+            onGameEnd={watching ? stopWatching : (asyncMatchId ? leaveToOpenMatches : handleBackToMenu)}
+            onForfeit={watching || (gameState && gameState.winner) ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}
             trial={trialMode || !!(gameState && gameState.trial)}
-            resultMode={(trialMode || (gameState && gameState.trial)) ? null : (aiDifficulty ? 'cpu' : (asyncMatchId ? 'duel' : (localSide ? 'online' : null)))}
+            resultMode={watching || trialMode || (gameState && gameState.trial) ? null : (aiDifficulty ? 'cpu' : (asyncMatchId ? 'duel' : (localSide ? 'online' : null)))}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
             disableBackgroundFastForward={true}
             matchPlayers={matchPlayers}
           />
+        )}
+        {currentScreen === 'draft' && watching && (
+          <button className="bv-menu-btn bv-menu-btn-small bv-menu-btn--tide fr-watch-bar" onClick={stopWatching} title="Stop watching">
+            <span className="fr-watch-title">{watching.ended ? 'The game has ended' : `Watching ${watching.friend}`}</span>
+            <span className="fr-watch-leave">Leave ›</span>
+          </button>
         )}
         {currentScreen === 'draft' && !isPhoneLayout && (asyncMatchId || currentSaveId) && !(currentSaveId && gameState && gameState.winner) && (
           <button className="duel-exit" onClick={leaveToOpenMatches} title="This match is saved and waits for you">‹ Matches</button>

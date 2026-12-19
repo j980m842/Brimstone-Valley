@@ -856,7 +856,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null, simulation = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null, simulation = null, spectating = false }){
   // simulation: { level, moveTimeMs } - the computer plays both sides (the
   // rest of a forfeited game), straight through, nothing recorded.
   // Trial by Fire: explain rounds before the first one starts, and the first
@@ -1620,6 +1620,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [resultsOpen, setResultsOpen] = useState(true);
   useEffect(() => {
     const r = gameState && gameState.lastAction && gameState.lastAction.gameResults;
+    if (spectating) return;
     if (r && r[mySideKey] && (!gameResult || gameResult.gameId !== r[mySideKey].gameId)) {
       // What kind of game it was (for computer wins and the daily challenge).
       const kind = resultMode ? {
@@ -1639,7 +1640,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [askFullCast, setAskFullCast] = useState(false);
   const countedGameRef = useRef(false);
   useEffect(() => {
-    if (!gameOver || countedGameRef.current || simulation) return;
+    if (!gameOver || countedGameRef.current || simulation || spectating) return;
     countedGameRef.current = true;
     if (trial) {
       markTrialDone();
@@ -1647,7 +1648,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     }
     noteGameFinished();
     setAskFullCast(shouldAskFullCast());
-  }, [gameOver, trial, simulation]);
+  }, [gameOver, trial, simulation, spectating]);
 
   useEffect(() => {
     if (!gameOver) {
@@ -1843,7 +1844,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     setP1Board, setP2Board, setP3Board, setP1ReserveBoard, setP2ReserveBoard, setP3ReserveBoard,
     priorityPlayer, setPriorityPlayer, addLog, setGameState: setPhase,
     aiDifficulty,
-    localSide,
+    // A watcher is never the side that moves ('watch' matches no side).
+    localSide: spectating ? 'watch' : localSide,
     serverMovementPhase: gameState?.movementPhase || null,
     playerNames: matchPlayers,
     waitingNote: asyncDuel ? 'They’ll be alerted' : null,
@@ -1861,7 +1863,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     const prev = prevMovementRef.current;
     const current = movement?.movementPhase || null;
     prevMovementRef.current = current;
-    if (prev && !current && phase === 'ready' && socket) {
+    if (prev && !current && phase === 'ready' && socket && !spectating) {
       socket.emit('movementComplete', {
         p1Main: p1Board,
         p2Main: p2Board,
@@ -3354,7 +3356,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
   const runRound = useCallback(async () => {
     const prioritySide = (priorityPlayer === 'player1' || priorityPlayer === 'p1') ? 'p1' : (priorityPlayer === 'player2' || priorityPlayer === 'p2') ? 'p2' : 'p3';
-    if (localSide && !aiDifficulty && localSide !== prioritySide) {
+    if (spectating || (localSide && !aiDifficulty && localSide !== prioritySide)) {
       return;
     }
     // Let a priority hand-over on the sign finish before the round starts.
@@ -3399,6 +3401,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   }, [
     priorityPlayer,
     localSide,
+    spectating,
     aiDifficulty,
     socket,
     p1Board,
@@ -3791,7 +3794,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
 
   const startMovement = () => {
     const prioritySide = (priorityPlayer === 'player1' || priorityPlayer === 'p1') ? 'p1' : (priorityPlayer === 'player2' || priorityPlayer === 'p2') ? 'p2' : 'p3';
-    if (localSide && localSide !== prioritySide) return;
+    if (spectating || (localSide && localSide !== prioritySide)) return;
     if (movement && movement.startMovementPhase) movement.startMovementPhase();
   };
 
@@ -3824,7 +3827,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   }, [inMovesNow, prioSideNow, phase]);
   const activeHighlightSide = phase === 'movement' ? movementSide : null;
   const arrowSide = (phase === 'movement' && movementSide) ? movementSide : prioritySide;
-  const canControlRound = !localSide || localSide === prioritySide;
+  const canControlRound = !spectating && (!localSide || localSide === prioritySide);
   const hideBattleControls = !!localSide && !aiDifficulty;
   // roundNumber counts finished rounds, so the round being played is one more.
   const displayedRoundNumber = Math.max(1, Number(gameState?.roundNumber ?? gameState?.round ?? 0) + 1);
@@ -4130,7 +4133,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 ? 'The battle ends in a draw'
                 : `${gameOver === 'player1' ? (matchPlayers?.p1 || 'Player 1') : (gameOver === 'player2' ? (matchPlayers?.p2 || 'Player 2') : (matchPlayers?.p3 || 'Player 3'))} is victorious`}
             </div>
-            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? (asyncDuel ? 'Look over the board, then tap here for your duels' : 'Look over the board, then tap here for the main menu') : 'The clash is settled'}</div>
+            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? (spectating ? 'Tap here to stop watching' : (asyncDuel ? 'Look over the board, then tap here for your duels' : 'Look over the board, then tap here for the main menu')) : 'The clash is settled'}</div>
           </button>
         </div>
       ) : awaitingSwipe && !replaying ? (

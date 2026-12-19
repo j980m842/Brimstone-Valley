@@ -552,7 +552,7 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match' }) {
+export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false }) {
   // "Report a bug" during the draft sends the draft as it stands.
   const bugDraftRef = React.useRef(null);
   bugDraftRef.current = { screen: 'draft', aiDifficulty, localSide, matchPlayers, gameState };
@@ -589,6 +589,9 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const step = gameState?.step || 0;
   const inBattle = gameState?.inBattle || false;
   const localPlayerId = localSide === 'p1' ? 'player1' : (localSide === 'p2' ? 'player2' : (localSide === 'p3' ? 'player3' : (aiDifficulty ? 'player1' : null)));
+  // Watching a friend's game: the board faces the friend's side, but it is
+  // never this player's turn ('watch' matches no player).
+  const actingId = spectating ? 'watch' : localPlayerId;
   // The pool you see: the shared draft pool, or your own market team.
   const availableHeroes = marketTeams ? (marketTeams[localPlayerId || 'player1'] || []) : draftPool;
   // The computer's choices.
@@ -659,7 +662,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   //   intro -> pick (tap a hero) -> card (its card, part by part) -> place
   //   (combat/reserve explained) -> placeWait (tap a slot) -> after -> done
   const myPickCount = localPlayerId === 'player2' ? countPicks(p2Main, p2Reserve) : countPicks(p1Main, p1Reserve);
-  const myTurnToPick = !!(currentAction && currentAction.type === 'pick' && (!localPlayerId || currentAction.player === localPlayerId));
+  const myTurnToPick = !!(currentAction && currentAction.type === 'pick' && (!actingId || currentAction.player === actingId));
   // Coming back to a duel already under way: the guide has been seen.
   const [trialStage, setTrialStage] = useState(() => (myPickCount >= 1 ? 'done' : 'intro'));
   const [trialIdx, setTrialIdx] = useState(0);
@@ -714,7 +717,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // client sends it (player 1's, or the only one) so online games start once.
   const battleStartSentRef = useRef(false);
   useEffect(() => {
-    if (!finished || battleStartSentRef.current || !socket) return undefined;
+    if (!finished || battleStartSentRef.current || !socket || spectating) return undefined;
     if (localPlayerId && localPlayerId !== 'player1' && !aiDifficulty) return undefined;
     const t = setTimeout(() => {
       battleStartSentRef.current = true;
@@ -724,7 +727,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   }, [finished, socket, localPlayerId, aiDifficulty]);
 
   const advance = () => {
-    if (socket) {
+    if (socket && !spectating) {
       socket.emit('makeMove', { type: 'advanceDraft' });
     }
   };
@@ -814,7 +817,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   const handleBanDrop = (hero) => {
     
-    if (!currentAction || currentAction.type !== 'ban') return;
+    if (!currentAction || currentAction.type !== 'ban' || spectating) return;
     // Block human player from making opponent's moves, but allow AI moves
     if (localPlayerId && currentAction.player !== localPlayerId && currentAction.player !== 'player2') return;
     if (socket) {
@@ -824,7 +827,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   const handleHeroDropToTile = (hero, tilePlayer, tileIndex, tileType) => {
     
-    if (!currentAction || currentAction.type !== 'pick') return;
+    if (!currentAction || currentAction.type !== 'pick' || spectating) return;
     if (currentAction.player !== tilePlayer) return;
     // Block human player from making opponent's moves, but allow AI moves
     if (localPlayerId && currentAction.player !== localPlayerId && currentAction.player !== 'player2') return;
@@ -857,7 +860,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   };
 
   /* Tap-to-select */
-  const canActNow = (type) => !!(currentAction && currentAction.type === type && (!localPlayerId || currentAction.player === localPlayerId));
+  const canActNow = (type) => !!(currentAction && currentAction.type === type && (!actingId || currentAction.player === actingId));
 
   // Drop the selection once that hero is gone from the pool (picked or banned).
   const availableNames = availableHeroes.map(h => h.name).join('|');
@@ -953,12 +956,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     </div>
   );
 
-  const isPickFor = (playerId) => !!(currentAction && currentAction.type === 'pick' && currentAction.player === playerId && (!localPlayerId || localPlayerId === playerId));
+  const isPickFor = (playerId) => !!(currentAction && currentAction.type === 'pick' && currentAction.player === playerId && (!actingId || actingId === playerId));
 
   /* Player sections arranged so players face each other horizontally.
      Reserves are on the outer sides (player1 reserve on left, player2 reserve on right). */
   const renderPlayerSection = (mainTiles, reserveTiles, playerLabel, playerId) => {
-    const isPickForPlayer = currentAction && currentAction.type === 'pick' && currentAction.player === playerId && (!localPlayerId || localPlayerId === playerId);
+    const isPickForPlayer = currentAction && currentAction.type === 'pick' && currentAction.player === playerId && (!actingId || actingId === playerId);
     const mainCount = mainTiles.filter(t => t.hero).length;
     const reserveCount = reserveTiles.filter(t => t.hero).length;
 
@@ -1231,7 +1234,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
                   handleBanDrop(hero);
                 }
               }}
-              active={currentAction && currentAction.type === 'ban' && (!localPlayerId || localPlayerId === currentAction.player)}
+              active={currentAction && currentAction.type === 'ban' && (!actingId || actingId === currentAction.player)}
               player={currentAction && currentAction.type === 'ban' ? currentAction.player : '—'}
             />
           </div>

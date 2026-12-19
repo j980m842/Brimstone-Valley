@@ -2026,6 +2026,40 @@ html.phone-portrait img { -webkit-user-drag: none; }
   border-left: 1px solid rgba(200, 164, 90, 0.25);
   cursor: pointer;
 }
+/* Friends */
+.fr-online { color: #7fdc93; }
+.fr-confirm { width: auto; padding: 0 10px; font-size: 0.82rem; font-weight: 700; color: #ffb0a0; }
+.duel-row-main:disabled { opacity: 1; }
+/* Watching a friend's game: the bar along the top, tap to leave. */
+.fr-watch-bar {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(6px, env(safe-area-inset-left));
+  z-index: 3000;
+  min-height: 30px;
+  padding: 4px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  white-space: nowrap;
+  font-size: 0.72rem;
+}
+.fr-watch-leave { font-size: 0.85em; opacity: 0.85; }
+/* Phones: a strip across the top, and the game moves down to make room. */
+@media (max-width: 700px) {
+  .fr-watch-bar {
+    left: 0; right: 0; top: 0;
+    width: 100%;
+    min-height: 30px;
+    padding: max(4px, env(safe-area-inset-top)) 12px 4px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 0;
+  }
+  .app-container.fr-watching { padding-top: calc(32px + env(safe-area-inset-top)); box-sizing: border-box; }
+}
 .duel-invite-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .duel-invite { align-items: center; text-align: center; }
 .duel-invite .duel-note { text-align: center; }

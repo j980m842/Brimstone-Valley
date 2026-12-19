@@ -21,6 +21,7 @@ import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
+import { createFriends } from './friends.js';
 import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
@@ -1109,6 +1110,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   createAccounts({ app, dataDir, players, matches, savePlayers, saveMatch, hashSecret, newId, cleanName, authPlayer, playerKeyFor, handler, HttpError, log });
   app.use('/async', router);
+  const friends = createFriends({ app, players, savePlayers, authPlayer, handler, HttpError });
 
   // ---------- live updates ----------
   io.on('connection', (socket) => {
@@ -1151,5 +1153,5 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     return r;
   };
 
-  return { matches, players, turnOf, playerForToken, savePlayers, rateLive };
+  return { matches, players, turnOf, playerForToken, savePlayers, rateLive, friends };
 }

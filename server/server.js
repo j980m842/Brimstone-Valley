@@ -293,9 +293,14 @@ io.use((socket, next) => {
     createBettingLobbyWithVisibility: makeRate(10, 60 * 1000, { track: false }),
     joinBettingLobby: makeRate(30, 60 * 1000, { track: false }),
     asyncWatch: makeRate(30, 60 * 1000, { track: false }),
+    watchMatch: makeRate(30, 60 * 1000, { track: false }),
   };
+  // Someone watching a friend's game can't play: anything that would change
+  // a game is dropped while they watch.
+  const WATCHER_BLOCKED = new Set(['makeMove', 'movementMove', 'movementComplete', 'stepAck', 'forceBattleSync', 'resetGame', 'setTestState']);
   socket.use(([event], go) => {
     if (!all.hit('s')) return; // dropped
+    if (socket.data && socket.data.watchingMatchId && WATCHER_BLOCKED.has(event)) return;
     if (strict[event] && !strict[event].hit('s')) {
       if (event === 'findMatch') socket.emit('matchError', { message: 'Too many tries. Wait a minute and try again' });
       return;
@@ -359,6 +364,56 @@ accountStore = await createAsyncMatches({
   io,
   dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
 });
+
+// Friends see each other's status from the live sockets here.
+const LIVE_WATCHABLE_MODES = new Set(['classic']);
+const liveGameFor = (accountId) => {
+  const id = String(accountId || '');
+  for (const s of io.sockets.sockets.values()) {
+    if (getSocketAccountId(s) !== id || !s.data.matchId) continue;
+    const match = activeMatches.get(s.data.matchId);
+    if (!match) continue;
+    return { socket: s, matchId: s.data.matchId, match };
+  }
+  return null;
+};
+const presenceFor = (accountId) => {
+  const id = String(accountId || '');
+  let online = false;
+  let searching = false;
+  for (const s of io.sockets.sockets.values()) {
+    if (getSocketAccountId(s) !== id) continue;
+    online = true;
+    if (Object.values(matchQueues).some((q) => q.includes(s.id))) searching = true;
+  }
+  const live = online ? liveGameFor(id) : null;
+  if (!live) return { online, searching };
+  const { match, matchId } = live;
+  const side = ['p1', 'p2', 'p3', 'p4'].find((k) => match[k] && String(match[k].accountId) === id) || null;
+  const names = ['p1', 'p2', 'p3', 'p4'].filter((k) => match[k]).map((k) => match[k].username || k.toUpperCase());
+  const state = matchStates.get(matchId);
+  return {
+    online,
+    searching: false,
+    game: {
+      mode: match.gameMode,
+      phase: state ? (state.phase || null) : null,
+      round: state && typeof state.roundNumber === 'number' ? state.roundNumber + 1 : null,
+      players: names,
+      side,
+      watchable: LIVE_WATCHABLE_MODES.has(match.gameMode) && !!state,
+    },
+  };
+};
+if (accountStore && accountStore.friends) accountStore.friends.setPresence(presenceFor);
+
+// Watchers of a match that has ended are told so and leave its room (the
+// players themselves have left it by then).
+const endWatchers = (matchId, reason) => {
+  if (!matchId) return;
+  io.to(matchId).emit('watchEnded', { matchId, reason });
+  io.in(matchId).socketsLeave(matchId);
+};
 
 // Bug reports from players and errors the game sends by itself.
 createBugReports({ app, dataDir: process.env.DATA_DIR || path.join(__dirname, '../data') });
@@ -3175,7 +3230,7 @@ io.on('connection', (socket) => {
   // A client that missed a battle step can't apply the next board changes;
   // send it the latest full boards to continue from.
   socket.on('requestStepSnapshot', () => {
-    const matchId = socket.data && socket.data.matchId ? socket.data.matchId : null;
+    const matchId = socket.data ? (socket.data.matchId || socket.data.watchingMatchId || null) : null;
     if (!matchId || !matchExecutionState.has(matchId)) return;
     const latest = matchExecutionState.get(matchId).stepEncoder.latest();
     if (latest) socket.emit('stepSnapshot', { matchId, ...latest });
@@ -3315,9 +3370,55 @@ io.on('connection', (socket) => {
         matchExecutionState.delete(matchId);
       }
       
+      endWatchers(matchId, 'disconnect');
       console.log(`[Matchmaking] Match ${matchId} cleaned up due to disconnect`);
     }
   });
+
+  // Watching a friend's live game. Watchers join the match room, so they get
+  // the same game states and battle steps the players get, but they are never
+  // the match's players: nothing they send moves the game, and their step
+  // acks are ignored (only a player's socket has data.matchId).
+  const stopWatching = () => {
+    const watching = socket.data && socket.data.watchingMatchId;
+    if (!watching) return;
+    socket.leave(watching);
+    socket.data.watchingMatchId = null;
+  };
+  socket.on('watchMatch', (payload = {}, callback) => {
+    const reply = (out) => { if (typeof callback === 'function') callback(out); };
+    try {
+      const me = socket.data && socket.data.account;
+      if (!me || !me.signedIn) return reply({ ok: false, error: 'Sign in to watch games' });
+      if (socket.data.matchId) return reply({ ok: false, error: "You can't watch while you're in a game" });
+      const friendId = String(payload.friendId || '');
+      const friends = accountStore && accountStore.friends;
+      if (!friends || !friends.areFriends(me.accountId, friendId)) return reply({ ok: false, error: 'You can only watch your friends' });
+      const live = liveGameFor(friendId);
+      if (!live) return reply({ ok: false, error: 'That game has ended' });
+      const { matchId, match } = live;
+      const state = matchStates.get(matchId);
+      if (!LIVE_WATCHABLE_MODES.has(match.gameMode) || !state) return reply({ ok: false, error: "This kind of game can't be watched yet" });
+      stopWatching();
+      socket.join(matchId);
+      socket.data.watchingMatchId = matchId;
+      const side = ['p1', 'p2'].find((k) => match[k] && String(match[k].accountId) === friendId) || 'p1';
+      const exec = matchExecutionState.has(matchId) ? matchExecutionState.get(matchId) : null;
+      reply({
+        ok: true,
+        matchId,
+        gameMode: match.gameMode,
+        side,
+        players: { p1: (match.p1 && match.p1.username) || 'Player 1', p2: (match.p2 && match.p2.username) || 'Player 2' },
+        state: cloneForWire(state),
+        snapshot: exec && exec.stepEncoder ? exec.stepEncoder.latest() : null,
+      });
+    } catch (e) {
+      console.error('[Watch] watchMatch failed:', e);
+      reply({ ok: false, error: 'Could not open that game' });
+    }
+  });
+  socket.on('stopWatching', () => stopWatching());
 
   // Matchmaking
   socket.on('findMatch', (payload = {}) => {
@@ -3328,6 +3429,7 @@ io.on('connection', (socket) => {
       return;
     }
     clearStaleMatchForSocket(socket, 'find-match');
+    stopWatching();
     if (socket.data.matchId) {
       socket.emit('matchError', { message: 'Already in match' });
       return;
@@ -3438,6 +3540,7 @@ io.on('connection', (socket) => {
     }
     
     socket.emit('leaveMatchResult', { ok: true });
+    endWatchers(matchId, 'left');
     console.log(`[Matchmaking] Match ${matchId} ended - player left`);
   });
 });

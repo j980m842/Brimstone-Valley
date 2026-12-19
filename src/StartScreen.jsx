@@ -99,6 +99,16 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
           </button>
 
           <button
+            className="bv-menu-btn bv-menu-btn--iron"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('friends');
+            }}
+          >
+            Friends
+          </button>
+
+          <button
             className="bv-menu-btn bv-menu-btn--gold"
             onClick={() => {
               musicManager.tryPlay();
