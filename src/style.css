@@ -3325,6 +3325,7 @@ button.map-badge:hover { filter: brightness(1.15); }
    the real border, stat numbers in the real colors and places. */
 .ts-hero { background: transparent; box-shadow: none; border: 2px solid #90a4ae; box-sizing: border-box; }
 .ts-hero-me, .ts-hero-them { box-shadow: none; }
+.ts-hero.ts-glow { transform: scale(1.1); z-index: 3; border-color: #ffd27a; box-shadow: 0 0 14px 5px rgba(255, 196, 90, 0.85); }
 .ts-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; pointer-events: none; }
 /* The numbers are the lesson, so they are big, heavily outlined so they read
    on any art, and spill past the top and sides of the tile. */
@@ -3340,6 +3341,9 @@ button.map-badge:hover { filter: brightness(1.15); }
 .ts-en { color: #ffd54f; }
 .ts-casts { position: absolute; left: -0.32em; top: 34%; color: #8c5cff; z-index: 5; }
 .ts-stat.ts-n-pop { animation: tsStatPop 0.9s ease-out both; }
+/* Held big for a whole step: "look at this number" before it acts. */
+.ts-stat.ts-n-grow { animation: tsStatGrow 0.45s ease-out both; position: relative; z-index: 3; }
+@keyframes tsStatGrow { 0% { transform: scale(1); } 60% { transform: scale(2.15); } 100% { transform: scale(1.85); } }
 @keyframes tsStatPop { 0% { transform: scale(1); } 30% { transform: scale(1.9); } 100% { transform: scale(1); } }
 /* A fallen hero: the real dead tile, faded art under a red tint. */
 .ts-hero.ts-fallen { border-color: #6b2a2a; filter: none; }

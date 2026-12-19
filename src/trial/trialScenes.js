@@ -183,16 +183,20 @@ export const LANES = {
 export const CASCADE = {
   show: ['en'],
   heroes: board({ w: { en: 3 }, dm: { en: 0 }, ax: { en: 2 }, ar: { en: 5 }, so: { en: 1 }, pa: { en: 4 }, th: { en: 1 }, im: { en: 0 }, dr: { en: 2 }, bs: { en: 0 } }),
-  // The Energy numbers grow first; then each caster's number grows as it goes.
+  // The Energy numbers grow first. Then, for each cast, the caster's number
+  // grows and is held big while its tile lights (the most Energy), and only
+  // then does the spell go off and the Energy drop.
   steps: [
-    { ms: 1600, pop: ['en'], say: 'Most Energy goes first.' },
-    { ms: 1500, pop: { ar: ['en'] }, shot: { from: 'ar', to: 'dr' }, set: { ar: { en: 2 } } },
-    { ms: 1500, pop: { pa: ['en'] }, shot: { from: 'pa', to: 'w' }, set: { pa: { en: 1 } } },
-    { ms: 1600, pop: { w: ['en'] }, shot: { from: 'w', to: 'dr' }, set: { w: { en: 1 } } },
+    { ms: 1900, pop: ['en'], say: 'Most Energy goes first.' },
+    { ms: 1100, grow: { ar: ['en'] }, glow: ['ar'] },
+    { ms: 1400, shot: { from: 'ar', to: 'dr' }, set: { ar: { en: 2 } } },
+    { ms: 1100, grow: { pa: ['en'] }, glow: ['pa'] },
+    { ms: 1400, shot: { from: 'pa', to: 'w' }, set: { pa: { en: 1 } } },
+    { ms: 1100, grow: { w: ['en'] }, glow: ['w'] },
+    { ms: 1600, shot: { from: 'w', to: 'dr' }, set: { w: { en: 1 } } },
   ],
 };
 
-// Warrior and Paladin: both 3 Energy, both #1 in book order.
 export const TIES = {
   show: ['en'], prio: 'me', focus: ['w', 'pa'],
   heroes: board({ w: { en: 3 }, pa: { en: 3 } }),

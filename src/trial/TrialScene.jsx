@@ -23,6 +23,8 @@
 //             hero card beside the bubble (lasting; via onCardFocus)
 //     pop   : ['en', ...] grow those numbers on every hero this step, or
 //             { key: ['en'] } on just those heroes
+//     grow  : { key: ['en'] } grow those numbers and hold them big for the
+//             whole step (to point at one number before something happens)
 //   A number that changes grows for a moment by itself, and a hero that
 //   appears (set hidden: false) drops into its slot.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -170,8 +172,9 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
   // at opposite corners instead of running together. A lone Energy number
   // keeps its real spot, top right.
   const shownStats = ['hp', 'armor', 'speed', 'en'].filter((f) => show.has(f));
+  const held = (k, field) => !!(step.grow && (step.grow[k] || []).includes(field));
   const stat = (k, h, field, cls) => (show.has(field) ? (
-    <span key={`${field}-${i}`} className={`ts-stat ${cls}${grew(k, field) ? ' ts-n-pop' : ''}`}
+    <span key={`${field}-${i}`} className={`ts-stat ${cls}${held(k, field) ? ' ts-n-grow' : (grew(k, field) ? ' ts-n-pop' : '')}`}
       style={{ marginLeft: shownStats.length === 1 && field === 'en' ? 'auto' : undefined }}>{h[field] != null ? h[field] : 0}</span>
   ) : null);
   const tiles = Object.entries(heroes).map(([k, h]) => {
