@@ -11,7 +11,7 @@
 //     ms    : how long it stays (default 1100)
 //     say   : the caption under the scene (stays until the next say)
 //     set   : { key: { hp, en, casts, row, lane, fallen, ... } } (lasting)
-//     shot  : { from, to, kind: 'hit'|'heal'|'magic' } a projectile
+//     shot  : { from, to, kind: 'hit'|'heal'|'magic' } a projectile (or a list of them)
 //     float : [{ at, text, kind: 'dmg'|'heal'|'en'|'info' }] rising numbers
 //     glow  : [keys] lit up this step
 //     mark  : { key: '1' } small badges (lasting; null removes)
@@ -140,14 +140,13 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
     );
   });
 
-  let shot = null;
-  if (step.shot) {
-    const a = centre(step.shot.from); const b = centre(step.shot.to);
-    if (a && b) {
-      shot = <span key={`shot-${i}`} className={`ts-shot ts-shot-${step.shot.kind || 'hit'}`}
-        style={{ left: a.x, top: a.y, '--dx': `${b.x - a.x}px`, '--dy': `${b.y - a.y}px` }} />;
-    }
-  }
+  // shot can be a list: one spell hitting several heroes at once.
+  const shot = (Array.isArray(step.shot) ? step.shot : (step.shot ? [step.shot] : [])).map((sh, n) => {
+    const a = centre(sh.from); const b = centre(sh.to);
+    if (!a || !b) return null;
+    return <span key={`shot-${i}-${n}`} className={`ts-shot ts-shot-${sh.kind || 'hit'}`}
+      style={{ left: a.x, top: a.y, '--dx': `${b.x - a.x}px`, '--dy': `${b.y - a.y}px` }} />;
+  });
   const floats = (step.float || []).map((f, n) => {
     const c = centre(f.at);
     if (!c) return null;

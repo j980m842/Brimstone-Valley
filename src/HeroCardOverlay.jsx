@@ -209,7 +209,11 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
                       <span style={{ color: STAT_COLORS[slot] }}>{casts(slot)} casts</span>
                     </span>
                   </div>
-                  {t.desc ? <div className="hc-desc">{t.desc}</div> : null}
+                  {t.desc ? (() => {
+                    // In Trial by Fire's example play, the lit spell's targeting words ("Targets ... ,") glow.
+                    const m = spellRow === slot ? /^(Targets [^,.]+)(.*)$/s.exec(t.desc) : null;
+                    return <div className="hc-desc">{m ? <><span className="hc-target-lit">{m[1]}</span>{m[2]}</> : t.desc}</div>;
+                  })() : null}
                   {extraEffect && hlSpell && normHl(t.name) === hlSpell ? (
                     <div className="hc-desc hc-hl-effect"><strong style={{ color: effectColor(extraEffect.name) }}>{extraEffect.name}</strong>{extraEffect.desc ? <>: {extraEffect.desc}</> : null}</div>
                   ) : null}

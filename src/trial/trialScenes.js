@@ -86,13 +86,13 @@ export const SPELLS_ROWS = (hero) => {
   };
 };
 
-// An example play with Warrior, the same enemy board each time: a mage in
-// front, a tank in the middle, a monster at the back. The card lights the
+// An example play with Warrior, the same enemy board each time: three in
+// front (so Cleave hits all of them), a tank in the middle, a monster at the back. The card lights the
 // row's spell, the row lights up, Warrior drops in and the spell picks its
 // own target (the real rules: Slash = most Health, Cleave = frontmost enemy
 // row, Armor Break = most Armor; Monster Slayer adds 1 against the Giant).
 export const WARRIOR_ROWS = (() => {
-  const fresh = { w: { hidden: true }, m: { hp: 7, armor: 1 }, t: { hp: 8, armor: 4 }, d: { hp: 19, armor: 0 } };
+  const fresh = { w: { hidden: true }, m: { hp: 7, armor: 1 }, m2: { hp: 7, armor: 2 }, m3: { hp: 6, armor: 1 }, t: { hp: 8, armor: 4 }, d: { hp: 19, armor: 0 } };
   const play = (card, row, lane, say, hit) => [
     { ms: 1400, card, row: null, set: fresh, say },
     { ms: 900, row },
@@ -104,12 +104,14 @@ export const WARRIOR_ROWS = (() => {
     heroes: {
       w: { side: 'me', row: 0, lane: 0, name: 'Warrior', hidden: true },
       m: { side: 'them', row: 0, lane: 0, name: 'Ice Mage', hp: 7, armor: 1 },
+      m2: { side: 'them', row: 0, lane: 1, name: 'Thief', hp: 7, armor: 2 },
+      m3: { side: 'them', row: 0, lane: 2, name: 'Archer', hp: 6, armor: 1 },
       t: { side: 'them', row: 1, lane: 1, name: 'Paladin', hp: 8, armor: 4 },
       d: { side: 'them', row: 2, lane: 2, name: 'Giant', hp: 19, armor: 0 },
     },
     steps: [
       ...play('front', 0, 0, 'Front: Slash, the most Health', { shot: { from: 'w', to: 'd' }, float: [{ at: 'd', text: '−6', kind: 'dmg' }], set: { d: { hp: 13 } } }),
-      ...play('middle', 1, 2, 'Middle: Cleave, their front row', { shot: { from: 'w', to: 'm' }, float: [{ at: 'm', text: '−4', kind: 'dmg' }], set: { m: { hp: 3 } } }),
+      ...play('middle', 1, 2, 'Middle: Cleave, their whole front row', { glow: ['w', 'm', 'm2', 'm3'], shot: [{ from: 'w', to: 'm' }, { from: 'w', to: 'm2' }, { from: 'w', to: 'm3' }], float: [{ at: 'm', text: '−4', kind: 'dmg' }, { at: 'm2', text: '−3', kind: 'dmg' }, { at: 'm3', text: '−4', kind: 'dmg' }], set: { m: { hp: 3 }, m2: { hp: 4 }, m3: { hp: 2 } } }),
       ...play('back', 2, 1, 'Back: Armor Break, the most Armor', { shot: { from: 'w', to: 't' }, float: [{ at: 't', text: '−2 Armor', kind: 'dmg' }], set: { t: { armor: 2 } } }),
       { ms: 900, card: null, row: null },
     ],
