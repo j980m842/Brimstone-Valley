@@ -12,29 +12,36 @@ const spellOf = (hero, slot) => {
 const heroNamed = (name) => HEROES.find(h => h && h.name === name);
 const otherThan = (name, a, b) => (name === a ? b : a);
 
+// Numbers are the real ones: Archer's middle-row Arrow is 5 Attack Power,
+// and Drunkard has 10 Health and no Armor.
 export const HEALTH = {
-  orient: 'h', lanes: [1], show: ['hp'],
-  heroes: { a: { side: 'me', row: 1, lane: 1, name: 'Archer' }, b: { side: 'them', row: 0, lane: 1, name: 'Warrior', hp: 10 } },
+  show: ['hp'],
+  heroes: { a: { side: 'me', row: 1, lane: 1, name: 'Archer' }, b: { side: 'them', row: 0, lane: 1, name: 'Drunkard', hp: 10 } },
   steps: [
-    { ms: 900, say: 'Warrior has 10 Health.' },
-    { ms: 1300, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−4', kind: 'dmg' }], set: { b: { hp: 6 } }, say: 'A hit for 4: 10 → 6' },
-    { ms: 1300, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−4', kind: 'dmg' }], set: { b: { hp: 2 } }, say: 'Another: 6 → 2' },
-    { ms: 1700, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−4', kind: 'dmg' }], set: { b: { hp: 0, fallen: true } }, say: '0 Health: Warrior falls.' },
+    { ms: 900, say: 'Drunkard has 10 Health.' },
+    { ms: 1500, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−5', kind: 'dmg' }], set: { b: { hp: 5 } }, say: 'A hit for 5: 10 → 5' },
+    { ms: 1900, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−5', kind: 'dmg' }], set: { b: { hp: 0, fallen: true } }, say: '0 Health: Drunkard falls.' },
   ],
 };
 
+// Archer's Arrow (5 Attack Power) against Paladin's 4 Armor; then Dark
+// Mage's front-row Drain, which ignores Armor.
 export const ARMOR = {
-  orient: 'h', lanes: [1], show: ['hp', 'armor'],
-  heroes: { a: { side: 'me', row: 1, lane: 1, name: 'Archer' }, b: { side: 'them', row: 0, lane: 1, name: 'Paladin', hp: 8, armor: 4 } },
+  show: ['hp', 'armor'],
+  heroes: {
+    a: { side: 'me', row: 1, lane: 1, name: 'Archer' },
+    m: { side: 'me', row: 0, lane: 0, name: 'Dark Mage' },
+    b: { side: 'them', row: 0, lane: 1, name: 'Paladin', hp: 8, armor: 4 },
+  },
   steps: [
     { ms: 1000, say: 'Paladin has 4 Armor (grey).' },
     { ms: 2000, shot: { from: 'a', to: 'b' }, float: [{ at: 'b', text: '−1', kind: 'dmg' }], set: { b: { hp: 7 } }, say: 'A 5 Attack Power hit: Armor blocks 4, so 1 gets through.' },
-    { ms: 2000, shot: { from: 'a', to: 'b', kind: 'magic' }, float: [{ at: 'b', text: '−5', kind: 'dmg' }], set: { b: { hp: 2 } }, say: 'A spell that ignores Armor: all 5 get through.' },
+    { ms: 2000, shot: { from: 'm', to: 'b' }, float: [{ at: 'b', text: '−5', kind: 'dmg' }], set: { b: { hp: 2 } }, say: 'A spell that ignores Armor: all 5 get through.' },
   ],
 };
 
 export const SPEED = {
-  sides: ['me'], show: ['en'],
+  show: ['en'],
   heroes: {
     a: { side: 'me', row: 0, lane: 0, name: 'Archer', en: 0 },
     b: { side: 'me', row: 1, lane: 1, name: 'Paladin', en: 0 },
@@ -65,7 +72,7 @@ export const ENERGY = (hero) => {
   steps.push({ ms: 1700, glow: ['a'], shot: { from: 'a', to: 'b', kind: 'magic' }, set: { a: { en } }, say: `Casts ${sp.name}: −${cost}, ${en} left.` });
   steps.push({ ms: 1700, float: [{ at: 'a', text: `+${speed}`, kind: 'en' }], set: { a: { en: en + speed } }, say: `Leftover Energy carries over: ${en} + ${speed} = ${en + speed}.` });
   return {
-    orient: 'h', lanes: [1], show: ['en'],
+    show: ['en'],
     heroes: { a: { side: 'me', row: 0, lane: 1, name, en: 0 }, b: { side: 'them', row: 0, lane: 1, name: otherThan(name, 'Warrior', 'Axeman') } },
     steps,
   };
@@ -76,7 +83,7 @@ export const SPELLS_ROWS = (hero) => {
   const name = (hero && hero.name) || 'Ice Mage';
   const h = hero || heroNamed(name);
   return {
-    sides: ['me'], orient: 'h', lanes: [1], rowLabels: true,
+    rowLabels: true,
     heroes: { a: { side: 'me', row: 0, lane: 1, name } },
     steps: [
       { ms: 1600, glow: ['a'], set: { a: { row: 0 } }, say: `In the Front row it casts ${spellOf(h, 'front').name}.` },
@@ -123,7 +130,7 @@ export const COST = (hero) => {
   const sp = spellOf(hero || heroNamed(name), 'front');
   const cost = Math.max(1, sp.cost || 2);
   return {
-    orient: 'h', lanes: [1], show: ['en', 'casts'],
+    show: ['en', 'casts'],
     heroes: { a: { side: 'me', row: 0, lane: 1, name, en: cost, casts: 2 }, b: { side: 'them', row: 0, lane: 1, name: otherThan(name, 'Warrior', 'Axeman') } },
     steps: [
       { ms: 1500, say: `Say ${sp.name} has 2 casts left (×2).` },
@@ -131,7 +138,7 @@ export const COST = (hero) => {
       { ms: 1000, float: [{ at: 'a', text: `+${cost}`, kind: 'en' }], set: { a: { en: cost } }, say: 'Next time it has the Energy…' },
       { ms: 1400, glow: ['a'], shot: { from: 'a', to: 'b', kind: 'magic' }, set: { a: { en: 0, casts: 0 } }, say: '…it casts again. No casts left.' },
       { ms: 1000, float: [{ at: 'a', text: `+${cost}`, kind: 'en' }], set: { a: { en: cost } }, say: '' },
-      { ms: 1800, glow: ['a'], shot: { from: 'a', to: 'b' }, float: [{ at: 'a', text: 'basic attack', kind: 'info', delay: 1 }], set: { a: { en: 0 } }, say: 'Now its Energy goes on basic attacks.' },
+      { ms: 1800, glow: ['a'], shot: { from: 'a', to: 'b', basic: true }, float: [{ at: 'a', text: 'basic attack', kind: 'info', delay: 1 }], set: { a: { en: 0 } }, say: 'Now its Energy goes on basic attacks.' },
     ],
   };
 };
@@ -162,15 +169,15 @@ export const CASCADE = {
   // The Energy numbers grow first; then each caster's number grows as it goes.
   steps: [
     { ms: 1600, pop: ['en'], say: 'Most Energy goes first.' },
-    { ms: 1500, glow: ['a'], pop: { a: ['en'] }, mark: { a: '1' }, shot: { from: 'a', to: 'c' }, set: { a: { en: 0 } } },
-    { ms: 1500, glow: ['c'], pop: { c: ['en'] }, mark: { c: '2' }, shot: { from: 'c', to: 'a' }, set: { c: { en: 0 } } },
-    { ms: 1400, glow: ['b'], pop: { b: ['en'] }, mark: { b: '3' }, shot: { from: 'b', to: 'd' }, set: { b: { en: 0 } } },
-    { ms: 1600, glow: ['d'], pop: { d: ['en'] }, mark: { d: '4' }, shot: { from: 'd', to: 'b' }, set: { d: { en: 0 } } },
+    { ms: 1500, glow: ['a'], pop: { a: ['en'] }, shot: { from: 'a', to: 'c' }, set: { a: { en: 0 } } },
+    { ms: 1500, glow: ['c'], pop: { c: ['en'] }, shot: { from: 'c', to: 'a' }, set: { c: { en: 0 } } },
+    { ms: 1400, glow: ['b'], pop: { b: ['en'] }, shot: { from: 'b', to: 'd' }, set: { b: { en: 0 } } },
+    { ms: 1600, glow: ['d'], pop: { d: ['en'] }, shot: { from: 'd', to: 'b' }, set: { d: { en: 0 } } },
   ],
 };
 
 export const TIES = {
-  lanes: [0], orient: 'h', show: ['en'], prio: 'me',
+  show: ['en'], prio: 'me',
   heroes: {
     a: { side: 'me', row: 0, lane: 0, name: 'Lancer', en: 4 },
     b: { side: 'them', row: 0, lane: 0, name: 'Axeman', en: 4 },
@@ -187,7 +194,7 @@ export const TIES = {
 };
 
 export const SAVING = {
-  orient: 'h', lanes: [1], show: ['en'], rowLabels: true,
+  show: ['en'], rowLabels: true,
   heroes: { a: { side: 'me', row: 2, lane: 1, name: 'Archer', en: 0 }, b: { side: 'them', row: 0, lane: 1, name: 'Warrior' } },
   steps: [
     { ms: 1300, say: 'In the Back row, Archer’s Dead Eye costs 9.' },
@@ -200,7 +207,7 @@ export const SAVING = {
 export const MOVING = (() => {
   const h = heroNamed('Ice Mage');
   return {
-    sides: ['me'], orient: 'h', lanes: [1], rowLabels: true,
+    rowLabels: true,
     heroes: { a: { side: 'me', row: 1, lane: 1, name: 'Ice Mage' } },
     steps: [
       { ms: 1500, glow: ['a'], say: `In the Middle row, Ice Mage casts ${spellOf(h, 'middle').name}.` },

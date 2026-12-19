@@ -4,9 +4,7 @@
 //   heroes : { key: { side: 'me'|'them', row: 0 front|1 middle|2 back,
 //                     lane: 0-2, name, hp, armor, en, casts } }
 //   show   : which numbers to draw on the tiles: 'hp', 'armor', 'en', 'casts'
-//   lanes  : which lanes to draw (default all three)
-//   sides  : ['me'] for just your own board (default both)
-//   orient : 'h' to always draw side by side (default: follow the screen)
+//   Both full boards are always drawn, in the game's own layout for the screen.
 //   steps  : played in order, then the scene loops. Each step:
 //     ms    : how long it stays (default 1100)
 //     say   : the caption under the scene (stays until the next say)
@@ -26,11 +24,36 @@
 //   appears (set hidden: false) drops into its slot.
 import React, { useEffect, useMemo, useState } from 'react';
 import getAssetPath from '../utils/assetPath';
+import { HEROES } from '../heroes.js';
+import { SPELLS } from '../spells.js';
+import { SPELL_CONFIG } from '../spellConfigs';
+import SpellAnimation from '../animations/Slash.jsx';
+import { UPRIGHT_ART } from '../animations/uprightArt.js';
 
-const portrait = (name) => getAssetPath(`/images/heroes/${name} Cropped.webp`);
+// Tiles look like the real board's: the hero's own art and its stat numbers
+// in the real colors and spots (Health, Armor, Speed, Energy across the top;
+// casts down the left). Shots play the spell's real animation: the spell the
+// caster's row gives it (or shot.spell / shot.basic for a basic attack).
+const heroArt = (name) => {
+  const h = HEROES.find((x) => x && x.name === name);
+  return getAssetPath((h && h.image) || `/images/heroes/${name}.webp`);
+};
+const ROW_SLOT = ['front', 'middle', 'back'];
+function spellAnim(casterName, row, sh) {
+  let id = sh.spell || null;
+  if (!id && !sh.basic) {
+    const h = HEROES.find((x) => x && x.name === casterName);
+    id = h && h.spells && h.spells[ROW_SLOT[row] || 'front'] ? h.spells[ROW_SLOT[row] || 'front'].id : null;
+  }
+  const def = id ? SPELLS[id] : null;
+  const name = (def && def.animation && SPELL_CONFIG[def.animation]) ? def.animation : 'Basic Attack_2x2_4frames';
+  const heal = sh.kind === 'heal' || !!(def && def.spec && def.spec.formula && def.spec.formula.type === 'heal');
+  return { name, cfg: SPELL_CONFIG[name], inplace: heal || (def && def.animationPlacement === 'inplace') };
+}
+const noop = () => {};
 
 // A step with a shot applies its `set` when the shot lands.
-const LAND_MS = 420;
+const LAND_MS = 560;
 
 function stateAt(scene, upto, landed) {
   const heroes = {};
@@ -58,6 +81,13 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
   const [i, setI] = useState(0);
   const [landed, setLanded] = useState(false);
   useEffect(() => { setI(0); }, [sceneKey]);
+  // Spell art is gone once it lands, as in the game.
+  const [shotDone, setShotDone] = useState(false);
+  useEffect(() => {
+    setShotDone(false);
+    const t = setTimeout(() => setShotDone(true), LAND_MS + 120);
+    return () => clearTimeout(t);
+  }, [i, sceneKey]);
   useEffect(() => {
     if (!steps.length) return undefined;
     const st = steps[i] || {};
@@ -78,14 +108,17 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
   const popAll = new Set(Array.isArray(step.pop) ? step.pop : []);
   const popOne = step.pop && !Array.isArray(step.pop) ? step.pop : {};
   const grew = (k, field) => popAll.has(field) || (popOne[k] || []).includes(field) || !!(before && before[k] && heroes[k] && before[k][field] !== heroes[k][field] && heroes[k][field] != null);
-  const vert = scene.orient === 'h' ? false : vertical;
-  const sides = scene.sides || ['me', 'them'];
-  const lanes = scene.lanes || [0, 1, 2];
+  // Always both full boards, laid out the way the game lays them out on this
+  // screen (side by side, or theirs above yours on a phone held upright), so
+  // the scenes look like the real game. Scenes' old sides/lanes/orient are ignored.
+  const vert = vertical;
+  const sides = ['me', 'them'];
+  const lanes = [0, 1, 2];
   const gap = 4;
   // Fit the bubble (min(90vw, 380px) less its padding).
   const room = (typeof window !== 'undefined' ? Math.min(window.innerWidth * 0.9, 380) : 380) - 40;
   const across = vert ? lanes.length : (sides.length === 2 ? 6.7 : 3);
-  const want = vert ? (lanes.length === 1 ? 40 : 34) : (lanes.length === 1 ? 50 : 42);
+  const want = vert ? 44 : 42;
   const cell = Math.max(26, Math.min(want, Math.floor((room - (Math.ceil(across) - 1) * gap) / across)));
   const mid = sides.length === 2 ? Math.round(cell * 0.7) : 0;
 
@@ -124,28 +157,45 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
 
   const glow = new Set(step.glow || []);
   const show = new Set(scene.show || []);
+  const shots = Array.isArray(step.shot) ? step.shot : (step.shot ? [step.shot] : []);
+  const casters = new Set(shots.map((sh) => sh.from));
+  const struck = new Set(landed ? shots.map((sh) => sh.to) : []);
+  const fs = Math.max(10, Math.round(cell * 0.32));
+  const stat = (k, h, field, cls) => (
+    <span key={`${field}-${i}`} className={`ts-stat ${cls}${grew(k, field) ? ' ts-n-pop' : ''}`}
+      style={{ visibility: show.has(field) && h[field] != null ? 'visible' : 'hidden' }}>{h[field] != null ? h[field] : 0}</span>
+  );
   const tiles = Object.entries(heroes).map(([k, h]) => {
     const p = at(h.side, h.row, h.lane);
     if (!p || h.hidden) return null;
+    const lit = glow.has(k) && !casters.has(k);
     return (
-      <div key={k} className={`ts-hero ts-hero-${h.side}${h.fallen ? ' ts-fallen' : ''}${glow.has(k) ? ' ts-glow' : ''}${before && before[k] && before[k].hidden ? ' ts-drop' : ''}`}
-        style={{ left: p.x, top: p.y, width: cell, height: cell, backgroundImage: `url("${portrait(h.name)}")` }}>
-        {show.has('en') && h.en != null ? <span key={`en-${i}`} className={`ts-n ts-n-en${grew(k, 'en') ? ' ts-n-pop' : ''}`}>{h.en}</span> : null}
-        {show.has('casts') && h.casts != null ? <span key={`c-${i}`} className={`ts-n ts-n-casts${grew(k, 'casts') ? ' ts-n-pop' : ''}`}>×{h.casts}</span> : null}
-        {show.has('hp') && h.hp != null ? <span key={`hp-${i}`} className={`ts-n ts-n-hp${grew(k, 'hp') ? ' ts-n-pop' : ''}`}>{h.hp}</span> : null}
-        {show.has('armor') && h.armor != null ? <span key={`ar-${i}`} className={`ts-n ts-n-armor${grew(k, 'armor') ? ' ts-n-pop' : ''}`}>{h.armor}</span> : null}
+      <div key={k} className={`ts-hero ts-hero-${h.side}${h.fallen ? ' ts-fallen' : ''}${lit ? ' ts-glow' : ''}${casters.has(k) ? ' bp-cast-glow' : ''}${struck.has(k) ? ' bp-damage-shake' : ''}${before && before[k] && before[k].hidden ? ' ts-drop' : ''}`}
+        style={{ left: p.x, top: p.y, width: cell, height: cell, fontSize: fs }}>
+        <img className="ts-art" src={heroArt(h.name)} alt="" draggable={false} />
+        {h.fallen ? null : <div className="ts-stats">
+          {stat(k, h, 'hp', 'ts-hp')}
+          {stat(k, h, 'armor', 'ts-armor')}
+          {stat(k, h, 'speed', 'ts-speed')}
+          {stat(k, h, 'en', 'ts-en')}
+        </div>}
+        {show.has('casts') && h.casts != null ? <span key={`c-${i}`} className={`ts-stat ts-casts${grew(k, 'casts') ? ' ts-n-pop' : ''}`}>{h.casts}</span> : null}
         {marks[k] ? <span className="ts-mark">{marks[k]}</span> : null}
-        {h.fallen ? <span className="ts-x">✕</span> : null}
       </div>
     );
   });
 
-  // shot can be a list: one spell hitting several heroes at once.
-  const shot = (Array.isArray(step.shot) ? step.shot : (step.shot ? [step.shot] : [])).map((sh, n) => {
+  // Each shot plays the spell's real animation: flying from the caster to the
+  // target, or on the target for spells that play in place (heals).
+  const shot = shotDone ? null : shots.map((sh, n) => {
     const a = centre(sh.from); const b = centre(sh.to);
     if (!a || !b) return null;
-    return <span key={`shot-${i}-${n}`} className={`ts-shot ts-shot-${sh.kind || 'hit'}`}
-      style={{ left: a.x, top: a.y, '--dx': `${b.x - a.x}px`, '--dy': `${b.y - a.y}px` }} />;
+    const caster = heroes[sh.from];
+    const { name, cfg, inplace } = spellAnim(caster && caster.name, caster && caster.row, sh);
+    if (!cfg) return null;
+    return <SpellAnimation key={`shot-${i}-${n}`} from={inplace ? b : a} to={b} duration={LAND_MS} onDone={noop}
+      sprite={getAssetPath(cfg.file)} frames={cfg.frames} cols={cfg.cols} rows={cfg.rows}
+      size={Math.round(cell * 1.25)} upright={UPRIGHT_ART.has(name)} />;
   });
   const floats = (step.float || []).map((f, n) => {
     const c = centre(f.at);
