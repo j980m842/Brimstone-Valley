@@ -168,14 +168,14 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
   const casters = new Set(shots.map((sh) => sh.from));
   const struck = new Set(landed ? shots.map((sh) => sh.to) : []);
   const fs = Math.max(15, Math.round(cell * 0.46));
-  // Only the stats this scene is about take up room, so two big numbers sit
-  // at opposite corners instead of running together. A lone Energy number
-  // keeps its real spot, top right.
-  const shownStats = ['hp', 'armor', 'speed', 'en'].filter((f) => show.has(f));
+  // Each stat keeps its real place on the card (HeroStatOverlay: Health,
+  // Armor, Speed, Energy across the top): Health and Armor on the left half,
+  // Speed and Energy on the right half, in that order, so the numbers sit
+  // where players will find them on the real cards.
   const held = (k, field) => !!(step.grow && (step.grow[k] || []).includes(field));
   const stat = (k, h, field, cls) => (show.has(field) ? (
     <span key={`${field}-${i}`} className={`ts-stat ${cls}${held(k, field) ? ' ts-n-grow' : (grew(k, field) ? ' ts-n-pop' : '')}`}
-      style={{ marginLeft: shownStats.length === 1 && field === 'en' ? 'auto' : undefined }}>{h[field] != null ? h[field] : 0}</span>
+      >{h[field] != null ? h[field] : 0}</span>
   ) : null);
   const tiles = Object.entries(heroes).map(([k, h]) => {
     const p = at(h.side, h.row, h.lane);
@@ -187,10 +187,8 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
         style={{ left: p.x, top: p.y, width: cell, height: cell, fontSize: fs }}>
         <img className="ts-art" src={heroArt(h.name)} alt="" draggable={false} />
         {h.fallen ? null : <div className="ts-stats">
-          {stat(k, h, 'hp', 'ts-hp')}
-          {stat(k, h, 'armor', 'ts-armor')}
-          {stat(k, h, 'speed', 'ts-speed')}
-          {stat(k, h, 'en', 'ts-en')}
+          <span className="ts-stat-half">{stat(k, h, 'hp', 'ts-hp')}{stat(k, h, 'armor', 'ts-armor')}</span>
+          <span className="ts-stat-half">{stat(k, h, 'speed', 'ts-speed')}{stat(k, h, 'en', 'ts-en')}</span>
         </div>}
         {show.has('casts') && h.casts != null ? <span key={`c-${i}`} className={`ts-stat ts-casts${grew(k, 'casts') ? ' ts-n-pop' : ''}`}>{h.casts}</span> : null}
         {marks[k] ? <span className="ts-mark">{marks[k]}</span> : null}

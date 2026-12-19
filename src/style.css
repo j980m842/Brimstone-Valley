@@ -3335,6 +3335,7 @@ button.map-badge:hover { filter: brightness(1.15); }
   -webkit-text-stroke: 0.17em #0b0704; paint-order: stroke fill;
   text-shadow: 0 0.08em 0 #0b0704, 0 0.12em 0.25em rgba(0, 0, 0, 0.85);
 }
+.ts-stat-half { display: flex; gap: 0.36em; }
 .ts-hp { color: #ff69b4; }
 .ts-armor { color: #cfd8dc; }
 .ts-speed { color: #64b5f6; }

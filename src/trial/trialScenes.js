@@ -183,16 +183,15 @@ export const LANES = {
 export const CASCADE = {
   show: ['en'],
   heroes: board({ w: { en: 3 }, dm: { en: 0 }, ax: { en: 2 }, ar: { en: 5 }, so: { en: 1 }, pa: { en: 4 }, th: { en: 1 }, im: { en: 0 }, dr: { en: 2 }, bs: { en: 0 } }),
-  // The Energy numbers grow first. Then, for each cast, the caster's number
-  // grows and is held big while its tile lights (the most Energy), and only
-  // then does the spell go off and the Energy drop.
+  // Whoever casts next has its Energy number grown and its tile lit from the
+  // moment it is next, so there is time to see it is the most Energy; then
+  // its spell goes off and the Energy drops.
   steps: [
-    { ms: 1900, pop: ['en'], say: 'Most Energy goes first.' },
-    { ms: 1100, grow: { ar: ['en'] }, glow: ['ar'] },
+    { ms: 2100, grow: { ar: ['en'] }, glow: ['ar'], say: 'Most Energy goes first.' },
     { ms: 1400, shot: { from: 'ar', to: 'dr' }, set: { ar: { en: 2 } } },
-    { ms: 1100, grow: { pa: ['en'] }, glow: ['pa'] },
+    { ms: 1500, grow: { pa: ['en'] }, glow: ['pa'] },
     { ms: 1400, shot: { from: 'pa', to: 'w' }, set: { pa: { en: 1 } } },
-    { ms: 1100, grow: { w: ['en'] }, glow: ['w'] },
+    { ms: 1500, grow: { w: ['en'] }, glow: ['w'] },
     { ms: 1600, shot: { from: 'w', to: 'dr' }, set: { w: { en: 1 } } },
   ],
 };
