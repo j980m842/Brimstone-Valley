@@ -130,8 +130,10 @@ export const WARRIOR_ROWS = (() => {
   const fresh = board();
   const reset = { w: { row: 0, lane: 0 } };
   THEIRS.forEach((k) => { reset[k] = { hp: fresh[k].hp, armor: fresh[k].armor }; });
+  // He stays where the last spell left him and moves straight on to the next
+  // row (front → middle → back); only when the scene loops does he return.
   const play = (card, row, lane, say, hit) => [
-    { ms: 1400, card, row: null, set: reset, say },
+    { ms: 1400, card, row: null, say },
     { ms: 900, row },
     ...(row === 0 ? [] : [{ ms: 900, set: { w: { row, lane } } }]),
     { ms: 2300, ...hit },
@@ -182,17 +184,22 @@ export const LANES = {
 // Archer 5 (Arrow costs 3), Paladin 4 (Justice 3), Warrior 3 (Slash 2).
 export const CASCADE = {
   show: ['en'],
-  heroes: board({ w: { en: 3 }, dm: { en: 0 }, ax: { en: 2 }, ar: { en: 5 }, so: { en: 1 }, pa: { en: 4 }, th: { en: 1 }, im: { en: 0 }, dr: { en: 2 }, bs: { en: 0 } }),
+  // Two of yours cast in a row, then two of theirs: the sides do not take
+  // turns, the most Energy simply goes next. Each caster's spell costs all
+  // it has, so no one is left able to cast again and there are no ties.
+  heroes: board({ so: { en: 5 }, ax: { en: 4 }, pa: { en: 3 }, th: { en: 2 }, w: { en: 1 }, dm: { en: 0 }, ar: { en: 1 }, im: { en: 0 }, dr: { en: 1 }, bs: { en: 0 } }),
   // Whoever casts next has its Energy number grown and its tile lit from the
   // moment it is next, so there is time to see it is the most Energy; then
   // its spell goes off and the Energy drops.
   steps: [
-    { ms: 2100, grow: { ar: ['en'] }, glow: ['ar'], say: 'Most Energy goes first.' },
-    { ms: 1400, shot: { from: 'ar', to: 'dr' }, set: { ar: { en: 2 } } },
+    { ms: 2100, grow: { so: ['en'] }, glow: ['so'], say: 'Most Energy goes first.' },
+    { ms: 1400, shot: { from: 'so', to: 'th' }, set: { so: { en: 0 } } },
+    { ms: 1500, grow: { ax: ['en'] }, glow: ['ax'] },
+    { ms: 1400, shot: { from: 'ax', to: 'pa' }, set: { ax: { en: 0 } } },
     { ms: 1500, grow: { pa: ['en'] }, glow: ['pa'] },
-    { ms: 1400, shot: { from: 'pa', to: 'w' }, set: { pa: { en: 1 } } },
-    { ms: 1500, grow: { w: ['en'] }, glow: ['w'] },
-    { ms: 1600, shot: { from: 'w', to: 'dr' }, set: { w: { en: 1 } } },
+    { ms: 1400, shot: { from: 'pa', to: 'w' }, set: { pa: { en: 0 } } },
+    { ms: 1500, grow: { th: ['en'] }, glow: ['th'] },
+    { ms: 1600, shot: { from: 'th', to: 'w' }, set: { th: { en: 0 } } },
   ],
 };
 
