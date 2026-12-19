@@ -608,8 +608,11 @@ function applyValidatedMoveDecisionToBoards(boards, decision) {
     dstArr[dst.index]._mine = destinationMineMeta;
   }
 
-  markHeroMovedThisPhase(srcArr[src.index]);
-  markHeroMovedThisPhase(dstArr[dst.index]);
+  // A skip (a hero "moved" onto its own tile) is not a move: Pay The Toll ignores it.
+  if (srcArr !== dstArr || src.index !== dst.index) {
+    markHeroMovedThisPhase(srcArr[src.index]);
+    markHeroMovedThisPhase(dstArr[dst.index]);
+  }
   return true;
 }
 

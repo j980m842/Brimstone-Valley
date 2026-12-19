@@ -2866,8 +2866,11 @@ io.on('connection', (socket) => {
           boardB[dst.index]._mine = destinationMineMeta;
         }
 
-        markHeroMovedThisPhase(boardA[src.index]);
-        markHeroMovedThisPhase(boardB[dst.index]);
+        // A skip (a hero "moved" onto its own tile) is not a move: Pay The Toll ignores it.
+        if (src.boardName !== dst.boardName || src.index !== dst.index) {
+          markHeroMovedThisPhase(boardA[src.index]);
+          markHeroMovedThisPhase(boardB[dst.index]);
+        }
 
         const nextIndex = mp.index + 1;
         if (nextIndex >= mp.sequence.length) {
@@ -3082,8 +3085,11 @@ io.on('connection', (socket) => {
         boardB[dst.index]._mine = destinationMineMeta;
       }
 
-      markHeroMovedThisPhase(boardA[src.index]);
-      markHeroMovedThisPhase(boardB[dst.index]);
+      // A skip (a hero "moved" onto its own tile) is not a move: Pay The Toll ignores it.
+      if (src.boardName !== dst.boardName || src.index !== dst.index) {
+        markHeroMovedThisPhase(boardA[src.index]);
+        markHeroMovedThisPhase(boardB[dst.index]);
+      }
 
       const nextIndex = mp.index + 1;
       if (nextIndex >= mp.sequence.length) {
