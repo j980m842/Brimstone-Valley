@@ -3349,3 +3349,34 @@ button.map-badge:hover { filter: brightness(1.15); }
 .ts-float-heal { color: #43a047; }
 /* The real spell art sits above the tiles. */
 .ts-stage > canvas { z-index: 6; pointer-events: none; }
+
+/* Trial scenes: a spell's Attack/Heal Power rides beside it as it flies.
+   The outer span moves with the spell; the inner one grows in, then fades on landing. */
+.ts-power-move {
+  position: absolute; z-index: 7; pointer-events: none; width: 0; height: 0;
+  /* the same ease-out-cubic curve the spell art flies on (animations/Slash.jsx) */
+  animation-name: tsPowerMove; animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); animation-fill-mode: forwards;
+}
+@keyframes tsPowerMove {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(var(--dx), var(--dy)); }
+}
+.ts-power {
+  /* a plain bold number like the game's tile stats and damage numbers: no box */
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+  color: #ff9800; /* Attack Power is orange, here and in the combat log */
+  font-weight: 800; line-height: 1; white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.95), 0 3px 6px rgba(0, 0, 0, 0.65);
+  animation-name: tsPowerPop; animation-timing-function: ease-out; animation-fill-mode: forwards;
+}
+.ts-power-heal { color: #43a047; }
+@keyframes tsPowerPop {
+  0%   { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  15%  { transform: translate(-50%, -50%) scale(1.35); opacity: 1; }
+  35%  { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+  85%  { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.3); opacity: 0; }
+}
+
+/* Trial scenes: heroes that don't matter to this scene fade back. */
+.ts-hero.ts-dim { opacity: 0.3; filter: grayscale(0.7) brightness(0.8); }

@@ -233,7 +233,7 @@ export function reduceCombatLog(entries, event) {
 // ---- Rendering ----
 
 const SIDE_COLORS = { p1: '#4fc3f7', p2: '#ffb74d', p3: '#ce93d8' };
-const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#f0b87a', energy: '#ffd54f', muted: '#b9aa98' };
+const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#f0b87a', energy: '#ffd54f', attack: '#ff9800', muted: '#b9aa98' };
 
 // Effect names are colored by what they do: helpful (buff) aqua green,
 // harmful (debuff) a muddy red-brown, anything else warm tan.
@@ -361,7 +361,7 @@ export function aimPhrase(target) {
 export const LogDetailContext = React.createContext(false);
 
 const signed = (v) => (v < 0 ? ` − ${Math.abs(v)}` : ` + ${v}`);
-// "5 base + 2 Enraged − 4 target's Armor = 3"
+// "5 Attack Power + 2 Enraged − 4 target's Armor = 3"
 function MathLine({ who, m }) {
   const parts = m.why || [];
   const color = m.action === 'heal' ? C.heal : C.dmg;
@@ -371,6 +371,8 @@ function MathLine({ who, m }) {
       <span style={{ color: C.muted }}>{': '}
         {parts.map((p, i) => {
           if (!p.v && i > 0) return <span key={i}>{` (${p.l})`}</span>;
+          // A damage spell's base number is its Attack Power (always orange).
+          if (i === 0 && p.l === 'base' && m.action !== 'heal') return <span key={i} style={{ color: C.attack }}>{`${p.v} Attack Power`}</span>;
           return <span key={i}>{i === 0 ? `${p.v} ${p.l}` : `${signed(p.v)} ${p.l}`}</span>;
         })}
         {` = ${m.amount}`}

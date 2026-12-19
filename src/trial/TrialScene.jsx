@@ -4,12 +4,15 @@
 //   heroes : { key: { side: 'me'|'them', row: 0 front|1 middle|2 back,
 //                     lane: 0-2, name, hp, armor, en, casts } }
 //   show   : which numbers to draw on the tiles: 'hp', 'armor', 'en', 'casts'
+//   focus  : [keys] the heroes that matter here; the rest fade back
 //   Both full boards are always drawn, in the game's own layout for the screen.
 //   steps  : played in order, then the scene loops. Each step:
 //     ms    : how long it stays (default 1100)
 //     say   : the caption under the scene (stays until the next say)
 //     set   : { key: { hp, en, casts, row, lane, fallen, ... } } (lasting)
-//     shot  : { from, to, kind: 'hit'|'heal'|'magic' } a projectile (or a list of them)
+//     shot  : { from, to, kind: 'hit'|'heal'|'magic', power, heal } a projectile (or a
+//             list of them); `power` rides beside the spell as it flies (orange
+//             for Attack Power, green with `heal: true` for Heal Power)
 //     float : [{ at, text, kind: 'dmg'|'heal'|'en'|'info' }] rising numbers
 //     glow  : [keys] lit up this step
 //     mark  : { key: '1' } small badges (lasting; null removes)
@@ -157,6 +160,8 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
 
   const glow = new Set(step.glow || []);
   const show = new Set(scene.show || []);
+  // Heroes that don't matter to this scene fade back (the board stays whole).
+  const focus = scene.focus ? new Set(scene.focus) : null;
   const shots = Array.isArray(step.shot) ? step.shot : (step.shot ? [step.shot] : []);
   const casters = new Set(shots.map((sh) => sh.from));
   const struck = new Set(landed ? shots.map((sh) => sh.to) : []);
@@ -169,8 +174,9 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
     const p = at(h.side, h.row, h.lane);
     if (!p || h.hidden) return null;
     const lit = glow.has(k) && !casters.has(k);
+    const dim = focus && !focus.has(k);
     return (
-      <div key={k} className={`ts-hero ts-hero-${h.side}${h.fallen ? ' ts-fallen' : ''}${lit ? ' ts-glow' : ''}${casters.has(k) ? ' bp-cast-glow' : ''}${struck.has(k) ? ' bp-damage-shake' : ''}${before && before[k] && before[k].hidden ? ' ts-drop' : ''}`}
+      <div key={k} className={`ts-hero ts-hero-${h.side}${h.fallen ? ' ts-fallen' : ''}${lit ? ' ts-glow' : ''}${dim ? ' ts-dim' : ''}${casters.has(k) ? ' bp-cast-glow' : ''}${struck.has(k) ? ' bp-damage-shake' : ''}${before && before[k] && before[k].hidden ? ' ts-drop' : ''}`}
         style={{ left: p.x, top: p.y, width: cell, height: cell, fontSize: fs }}>
         <img className="ts-art" src={heroArt(h.name)} alt="" draggable={false} />
         {h.fallen ? null : <div className="ts-stats">
@@ -197,6 +203,31 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
       sprite={getAssetPath(cfg.file)} frames={cfg.frames} cols={cfg.cols} rows={cfg.rows}
       size={Math.round(cell * 1.25)} upright={UPRIGHT_ART.has(name)} />;
   });
+  // The spell's Attack (or Heal) Power travels with it, just above its path.
+  // ONE Attack (or Heal) Power number per cast, carried on the spell itself:
+  // it rides on the spell art from the caster to the target. A spell that
+  // hits several heroes still carries a single number, flying from the
+  // caster to the middle of everyone it hits.
+  const powers = (() => {
+    if (shotDone) return null;
+    const withPower = shots.filter((sh) => sh.power != null);
+    if (!withPower.length) return null;
+    const sh = withPower[0];
+    const a = centre(sh.from);
+    const ends = withPower.map((x) => centre(x.to)).filter(Boolean);
+    if (!a || !ends.length) return null;
+    const b = { x: ends.reduce((t, p) => t + p.x, 0) / ends.length, y: ends.reduce((t, p) => t + p.y, 0) / ends.length };
+    const caster = heroes[sh.from];
+    const { inplace } = spellAnim(caster && caster.name, caster && caster.row, sh);
+    // A single spell that plays on its target (a heal, say) holds the number there.
+    const start = inplace && withPower.length === 1 ? b : a;
+    return (
+      <span key={`pw-${i}`} className="ts-power-move"
+        style={{ left: start.x, top: start.y, '--dx': `${b.x - start.x}px`, '--dy': `${b.y - start.y}px`, animationDuration: `${LAND_MS}ms` }}>
+        <span className={`ts-power${sh.heal ? ' ts-power-heal' : ''}`} style={{ animationDuration: `${LAND_MS + 120}ms`, fontSize: Math.max(14, Math.round(cell * 0.46)) }}>{sh.power}</span>
+      </span>
+    );
+  })();
   const floats = (step.float || []).map((f, n) => {
     const c = centre(f.at);
     if (!c) return null;
@@ -219,6 +250,7 @@ export default function TrialScene({ scene, vertical = false, onCardFocus = null
         {slots}
         {tiles}
         {shot}
+        {powers}
         {floats}
         {prioEl}
         {step.big ? <span key={`big-${i}`} className="ts-big">{step.big}</span> : null}
