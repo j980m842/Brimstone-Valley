@@ -25,7 +25,7 @@
  * ================================================================
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 // Track last pulse/emote seen for deduplication
 const lastPulseSeenRef = { current: {} };
 import { stripBackgroundFromImageData, BG_TRANSPARENCY_TOLERANCE } from './animations/utils';
@@ -781,6 +781,7 @@ import GuidePanel from './trial/GuidePanel.jsx';
 import { marksFor } from './trial/boardMarks.js';
 import { decideMove as simDecideMove } from './ai/playAnySide.js';
 import { setExperience, markTrialDone, noteGameFinished, shouldAskFullCast } from './experience.js';
+import { useGameRelay, relayStep, describeGame } from './online/gameRelay.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
@@ -856,7 +857,16 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null, simulation = null, spectating = false }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null, simulation = null, spectating = false, relayKind = null }){
+  // Friends can watch this battle (see online/gameRelay.js); not simulations
+  // or someone else's game being watched.
+  const relayOn = !spectating && !simulation;
+  const relayOnRef = useRef(relayOn);
+  relayOnRef.current = relayOn;
+  const relayInfo = useMemo(() => describeGame({ aiDifficulty, trial, towerLevel, asyncDuel, story: relayKind === 'story', matchPlayers, localSide, gameMode: (gameState && gameState.gameMode) || 'classic' }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [aiDifficulty, trial, towerLevel, asyncDuel, relayKind, JSON.stringify(matchPlayers || null), localSide, gameState && gameState.gameMode]);
+  useGameRelay(relayOn, relayInfo, gameState);
   // simulation: { level, moveTimeMs } - the computer plays both sides (the
   // rest of a forfeited game), straight through, nothing recorded.
   // Trial by Fire: explain rounds before the first one starts, and the first
@@ -1689,6 +1699,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         }
         recordRoundStep(step);
         enqueueAnimation(step);
+        if (relayOnRef.current && step && step.state) relayStep(step);
       });
       socket.on('stepSnapshot', (snapshot) => {
         decoder.acceptSnapshot(snapshot);

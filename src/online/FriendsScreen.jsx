@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './asyncApi.js';
 
 // Friends: add players by username (they accept or decline), see who is
-// online or in a live game, and tap a friend's live game to watch it.
+// online or in a game, and tap a friend's game to watch it.
 // Accounts only. The list refreshes every few seconds while it's open.
 
 const REFRESH_MS = 8000;
@@ -13,6 +13,7 @@ function statusLine(f) {
     const others = (f.game.players || []).filter((n) => n !== f.username);
     const vs = others.length ? ` vs ${others.join(' & ')}` : '';
     const when = f.game.phase === 'draft' ? ' · drafting' : (f.game.round ? ` · round ${f.game.round}` : '');
+    if (f.game.label) return `Playing ${f.game.label}${when}`;
     return `In ${MODE_NAMES[f.game.mode] || 'a game'}${vs}${when}`;
   }
   if (f.searching) return 'Looking for a game';

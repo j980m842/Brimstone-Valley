@@ -38,7 +38,7 @@ import { fileURLToPath } from 'url';
 import { makeEmptyMain, makeReserve, processMove, isValidMove, deepClone } from '../shared/gameLogic.js';
 import { pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
-import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
+import { cloneForWire, createStepEncoder, createStepDecoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
@@ -294,12 +294,17 @@ io.use((socket, next) => {
     joinBettingLobby: makeRate(30, 60 * 1000, { track: false }),
     asyncWatch: makeRate(30, 60 * 1000, { track: false }),
     watchMatch: makeRate(30, 60 * 1000, { track: false }),
+    playing: makeRate(120, 60 * 1000, { track: false }),
+    relayState: makeRate(600, 60 * 1000, { track: false }),
+    relayStep: makeRate(3000, 60 * 1000, { track: false }),
   };
+  // A watched battle can send many steps; they have their own limit above.
+  const OWN_LIMIT_ONLY = new Set(['relayStep', 'relayState']);
   // Someone watching a friend's game can't play: anything that would change
   // a game is dropped while they watch.
   const WATCHER_BLOCKED = new Set(['makeMove', 'movementMove', 'movementComplete', 'stepAck', 'forceBattleSync', 'resetGame', 'setTestState']);
   socket.use(([event], go) => {
-    if (!all.hit('s')) return; // dropped
+    if (!OWN_LIMIT_ONLY.has(event) && !all.hit('s')) return; // dropped
     if (socket.data && socket.data.watchingMatchId && WATCHER_BLOCKED.has(event)) return;
     if (WATCHER_BLOCKED.has(event) && !(socket.data && socket.data.matchId)) socket.join(LEGACY_ROOM);
     if (strict[event] && !strict[event].hit('s')) {
@@ -366,6 +371,62 @@ accountStore = await createAsyncMatches({
   dataDir: process.env.DATA_DIR || path.join(__dirname, '../data')
 });
 
+// Games that run on a player's own device (against the computer, Trial by
+// Fire, duels, the Story, the Tower) can be watched too: the player's app
+// says what it is playing ('playing'), and while friends watch it sends its
+// game ('relayState') and battle steps ('relayStep'), which go to the
+// watchers' room as normal game states and steps. Nothing a watcher sends
+// reaches the player.
+const relayRoomOf = (socketId) => `relay:${socketId}`;
+const RELAY_SIDES = ['p1', 'p2', 'p3', 'p4'];
+const cleanText = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+const cleanPlaying = (p) => {
+  if (!p || typeof p !== 'object') return null;
+  const players = {};
+  RELAY_SIDES.forEach((k) => { const n = cleanText(p.players && p.players[k], 40); if (n) players[k] = n; });
+  const round = p.round == null ? NaN : Number(p.round);
+  return {
+    label: cleanText(p.label, 80) || 'a game',
+    side: RELAY_SIDES.includes(p.side) ? p.side : 'p1',
+    players,
+    mode: cleanText(p.mode, 20) || 'classic',
+    phase: cleanText(p.phase, 20),
+    round: Number.isFinite(round) ? Math.max(0, Math.min(999, Math.floor(round))) : null,
+  };
+};
+// The socket of this account that is playing a watchable game on its device.
+const relayFor = (accountId) => {
+  const id = String(accountId || '');
+  for (const s of io.sockets.sockets.values()) {
+    if (getSocketAccountId(s) === id && !s.data.matchId && s.data.playing) return s;
+  }
+  return null;
+};
+// What the player is playing, with their own name on their side.
+const relayPlaying = (s) => {
+  const p = s.data.playing;
+  const me = s.data.account && s.data.account.username;
+  if (!p || !me || p.players[p.side]) return p;
+  return { ...p, players: { ...p.players, [p.side]: me } };
+};
+const relayWatcherCount = (playerSocketId) => {
+  const room = io.sockets.adapter.rooms.get(relayRoomOf(playerSocketId));
+  return room ? room.size : 0;
+};
+// Tell the player how many friends are watching (their app only sends the
+// game while someone is). With nobody left, forget the relayed game.
+const relayWatchersChanged = (playerSocketId) => {
+  const player = io.sockets.sockets.get(playerSocketId);
+  if (!player) return;
+  const count = relayWatcherCount(playerSocketId);
+  if (!count) {
+    player.data.relayLastState = null;
+    player.data.relaySnap = null;
+    player.data.relayDecoder = null;
+  }
+  player.emit('watchersChanged', { count });
+};
+
 // Friends see each other's status from the live sockets here.
 const LIVE_WATCHABLE_MODES = new Set(['classic']);
 const liveGameFor = (accountId) => {
@@ -388,7 +449,24 @@ const presenceFor = (accountId) => {
     if (Object.values(matchQueues).some((q) => q.includes(s.id))) searching = true;
   }
   const live = online ? liveGameFor(id) : null;
-  if (!live) return { online, searching };
+  if (!live) {
+    const relay = online ? relayFor(id) : null;
+    if (!relay) return { online, searching };
+    const p = relayPlaying(relay);
+    return {
+      online,
+      searching: false,
+      game: {
+        mode: p.mode,
+        label: p.label,
+        phase: p.phase,
+        round: p.round,
+        players: Object.values(p.players || {}).filter(Boolean),
+        side: p.side,
+        watchable: true,
+      },
+    };
+  }
   const { match, matchId } = live;
   const side = ['p1', 'p2', 'p3', 'p4'].find((k) => match[k] && String(match[k].accountId) === id) || null;
   const names = ['p1', 'p2', 'p3', 'p4'].filter((k) => match[k]).map((k) => match[k].username || k.toUpperCase());
@@ -412,7 +490,7 @@ if (accountStore && accountStore.friends) accountStore.friends.setPresence(prese
 // players themselves have left it by then).
 const endWatchers = (matchId, reason) => {
   if (!matchId) return;
-  io.to(matchId).emit('watchEnded', { matchId, reason });
+  io.to(matchId).emit('watchEnded', { matchId, reason, relay: matchId.startsWith('relay:') });
   io.in(matchId).socketsLeave(matchId);
 };
 
@@ -3238,6 +3316,13 @@ io.on('connection', (socket) => {
   // A client that missed a battle step can't apply the next board changes;
   // send it the latest full boards to continue from.
   socket.on('requestStepSnapshot', () => {
+    if (socket.data && socket.data.watchingRelayOf) {
+      const player = io.sockets.sockets.get(socket.data.watchingRelayOf);
+      const snap = player && player.data.relaySnap;
+      if (snap) socket.emit('stepSnapshot', { matchId: socket.data.watchingMatchId, ...snap });
+      else if (player) player.emit('relayWanted');
+      return;
+    }
     const matchId = socket.data ? (socket.data.matchId || socket.data.watchingMatchId || null) : null;
     if (!matchId || !matchExecutionState.has(matchId)) return;
     const latest = matchExecutionState.get(matchId).stepEncoder.latest();
@@ -3297,6 +3382,8 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', async () => {
     console.log('Player disconnected:', socket.id);
+    if (socket.data.playing) endWatchers(relayRoomOf(socket.id), 'disconnect');
+    if (socket.data.watchingRelayOf) relayWatchersChanged(socket.data.watchingRelayOf);
     bettingModeManager.onDisconnect(socket);
     // Remove from queue if present
     const queuedMode = socket.data?.queueMode ? normalizeGameMode(socket.data.queueMode) : null;
@@ -3392,7 +3479,40 @@ io.on('connection', (socket) => {
     if (!watching) return;
     socket.leave(watching);
     socket.data.watchingMatchId = null;
+    const relayOf = socket.data.watchingRelayOf;
+    socket.data.watchingRelayOf = null;
+    if (relayOf) relayWatchersChanged(relayOf);
   };
+  // This player's own game, for friends watching it (see relayRoomOf).
+  socket.on('playing', (info) => {
+    if (socket.data.watchingMatchId) return;
+    const before = socket.data.playing;
+    socket.data.playing = cleanPlaying(info);
+    if (before && !socket.data.playing) endWatchers(relayRoomOf(socket.id), 'ended');
+  });
+  socket.on('relayState', (payload) => {
+    if (!socket.data.playing || socket.data.matchId || !payload || payload.state == null || typeof payload.state !== 'object') return;
+    if (!relayWatcherCount(socket.id)) return;
+    socket.data.relayLastState = payload.state;
+    io.to(relayRoomOf(socket.id)).emit('gameState', payload.state);
+  });
+  socket.on('relayStep', (wire) => {
+    if (!socket.data.playing || socket.data.matchId || !wire || typeof wire !== 'object') return;
+    if (!relayWatcherCount(socket.id)) return;
+    const room = relayRoomOf(socket.id);
+    // Keep the full latest state, for watchers who need to catch up.
+    if (!socket.data.relayDecoder) socket.data.relayDecoder = createStepDecoder();
+    const { step, needsResync } = socket.data.relayDecoder.decode(wire);
+    if (needsResync) {
+      // A step went missing: ask the player for the whole game again.
+      const now = Date.now();
+      if (now - (socket.data.relayAskedAt || 0) > 1000) { socket.data.relayAskedAt = now; socket.emit('relayWanted'); }
+    } else if (step && step.state != null && typeof wire.snapId === 'number') {
+      socket.data.relaySnap = { snapId: wire.snapId, state: step.state };
+    }
+    io.to(room).emit('step', { ...wire, matchId: room });
+  });
+
   socket.on('watchMatch', (payload = {}, callback) => {
     const reply = (out) => { if (typeof callback === 'function') callback(out); };
     try {
@@ -3403,7 +3523,33 @@ io.on('connection', (socket) => {
       const friends = accountStore && accountStore.friends;
       if (!friends || !friends.areFriends(me.accountId, friendId)) return reply({ ok: false, error: 'You can only watch your friends' });
       const live = liveGameFor(friendId);
-      if (!live) return reply({ ok: false, error: 'That game has ended' });
+      if (!live) {
+        // A game on the friend's own device.
+        const player = relayFor(friendId);
+        if (!player) return reply({ ok: false, error: 'That game has ended' });
+        if (player.id === socket.id) return reply({ ok: false, error: "That's you" });
+        const room = relayRoomOf(player.id);
+        stopWatching();
+        socket.leave(LEGACY_ROOM);
+        socket.join(room);
+        socket.data.watchingMatchId = room;
+        socket.data.watchingRelayOf = player.id;
+        const p = relayPlaying(player);
+        reply({
+          ok: true,
+          matchId: room,
+          relay: true,
+          gameMode: p.mode,
+          label: p.label,
+          side: p.side,
+          players: { p1: p.players.p1 || 'Player 1', p2: p.players.p2 || 'Player 2', ...(p.players.p3 ? { p3: p.players.p3 } : {}) },
+          state: player.data.relayLastState || null,
+          snapshot: player.data.relaySnap || null,
+        });
+        relayWatchersChanged(player.id);
+        player.emit('relayWanted');
+        return;
+      }
       const { matchId, match } = live;
       const state = matchStates.get(matchId);
       if (!LIVE_WATCHABLE_MODES.has(match.gameMode) || !state) return reply({ ok: false, error: "This kind of game can't be watched yet" });

@@ -36,6 +36,7 @@ import { getMap } from '../shared/maps.js';
 import { flushPending as flushAchievements } from './achievements/achievementsClient.js';
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
 import FriendsScreen from './online/FriendsScreen.jsx';
+import { setRelaySocket, describeGame } from './online/gameRelay.js';
 import { syncExperience, watchIdentityForExperience, usesStarterHeroes } from './experience.js';
 import UpdateBanner from './UpdateBanner.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
@@ -243,6 +244,7 @@ function App() {
     });
     setSocket(newSocket);
     setOnlineSocket(newSocket); // Keep reference to online socket
+    setRelaySocket(newSocket); // friends can watch this player's games
 
     newSocket.on('connect', () => {
       
@@ -281,6 +283,7 @@ function App() {
       if (!isSinglePlayerRef.current && !asyncActiveRef.current) {
         if (watchingRef.current && watchRejoinRef.current) return;
         setGameState(state);
+        if (watchingRef.current) setForceDraft(false);
         if (state && state.phase === 'draft') {
           setForceDraft(false);
         }
@@ -295,6 +298,30 @@ function App() {
     newSocket.on('watchEnded', (payload) => {
       const w = watchingRef.current;
       if (!w || !payload || payload.matchId !== w.matchId) return;
+      if (payload.relay && payload.reason === 'disconnect') {
+        // The game runs on the friend's device, which lost its connection:
+        // it usually comes back in a moment, so keep trying for a while.
+        let tries = 0;
+        const retry = () => {
+          const cur = watchingRef.current;
+          if (!cur || cur.friendId !== w.friendId || cur.ended) return;
+          newSocket.emit('watchMatch', { friendId: w.friendId }, (reply) => {
+            const now = watchingRef.current;
+            if (!now || now.friendId !== w.friendId) return;
+            if (reply && reply.ok && reply.relay) {
+              setWatching((c) => (c ? { ...c, matchId: reply.matchId, reconnecting: false } : c));
+              if (reply.state) setGameState(reply.state);
+            } else if ((tries += 1) < 10) {
+              setTimeout(retry, 3000);
+            } else {
+              setWatching((c) => (c ? { ...c, ended: true, reconnecting: false } : c));
+            }
+          });
+        };
+        setWatching((cur) => (cur ? { ...cur, reconnecting: true } : cur));
+        setTimeout(retry, 2000);
+        return;
+      }
       setWatching((cur) => (cur ? { ...cur, ended: true } : cur));
     });
 
@@ -971,9 +998,9 @@ function App() {
       setGameMode(reply.gameMode || 'classic');
       setLocalSide(reply.side || 'p1');
       setMatchPlayers(reply.players || null);
-      setWatching({ friend: friend.username, friendId: friend.id, matchId: reply.matchId, ended: false });
+      setWatching({ friend: friend.username, friendId: friend.id, matchId: reply.matchId, relay: !!reply.relay, ended: false });
       setGameState(reply.state || null);
-      setForceDraft(!reply.state);
+      setForceDraft(reply.relay ? false : !reply.state);
       setCurrentScreen('draft');
     });
   };
@@ -1157,7 +1184,12 @@ function App() {
             <div className="duel-note">Opening your duel…</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && <DraftBoard key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
+        {currentScreen === 'draft' && watching && !gameState && (
+          <div className="bv-menu duel-screen" style={{ justifyContent: 'center' }}>
+            <div className="duel-note">{watching.ended ? 'The game has ended' : `Opening ${watching.friend}’s game…`}</div>
+          </div>
+        )}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}
@@ -1170,7 +1202,7 @@ function App() {
             onGameEnd={watching ? stopWatching : (asyncMatchId ? leaveToOpenMatches : handleBackToMenu)}
             onForfeit={watching || (gameState && gameState.winner) ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}
-            trial={trialMode || !!(gameState && gameState.trial)}
+            trial={!watching && (trialMode || !!(gameState && gameState.trial))}
             resultMode={watching || trialMode || (gameState && gameState.trial) ? null : (aiDifficulty ? 'cpu' : (asyncMatchId ? 'duel' : (localSide ? 'online' : null)))}
             autoPlay={autoPlayLocal || !!aiDifficulty || !!localSide}
             localSide={localSide}
@@ -1180,7 +1212,7 @@ function App() {
         )}
         {currentScreen === 'draft' && watching && (
           <button className="bv-menu-btn bv-menu-btn-small bv-menu-btn--tide fr-watch-bar" onClick={stopWatching} title="Stop watching">
-            <span className="fr-watch-title">{watching.ended ? 'The game has ended' : `Watching ${watching.friend}`}</span>
+            <span className="fr-watch-title">{watching.ended ? 'The game has ended' : (watching.reconnecting ? `${watching.friend} lost connection…` : `Watching ${watching.friend}`)}</span>
             <span className="fr-watch-leave">Leave ›</span>
           </button>
         )}

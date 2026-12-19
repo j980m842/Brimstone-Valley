@@ -758,6 +758,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
         socket={socket}
         onGameEnd={onBattleEnd}
         aiDifficulty={getStoryEnemyTeam(node.enemyTeam)?.aiDifficulty}
+        relayKind="story"
         autoPlay={true}
         showReturnToMenu={false}
         battleSpeedMultiplier={battleSpeedMultiplier}

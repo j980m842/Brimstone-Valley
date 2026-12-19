@@ -16,6 +16,7 @@ import GuidePanel from './trial/GuidePanel.jsx';
 import { marksFor } from './trial/boardMarks.js';
 import { draftActions, teamSize } from '../shared/maps.js';
 import MapBadge, { omenClass } from './maps/MapBadge.jsx';
+import { useGameRelay } from './online/gameRelay.js';
 import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 
 /* --- SVG Icons --- */
@@ -552,7 +553,9 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false }) {
+export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
+  // Friends can watch this game (see online/gameRelay.js).
+  useGameRelay(!spectating && !!relayInfo, relayInfo, gameState);
   // "Report a bug" during the draft sends the draft as it stands.
   const bugDraftRef = React.useRef(null);
   bugDraftRef.current = { screen: 'draft', aiDifficulty, localSide, matchPlayers, gameState };
@@ -649,9 +652,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // The hero pool is as wide as the boards, so fit again when that changes.
   useFitTileSize(draftRootRef, draftRowRef, { enabled: !(isPhone && gameMode !== 'ffa3'), watch: boardsWidth });
 
-  const isTrial = !!(gameState && gameState.trial);
+  // Trial by Fire's draft (no bans, no map). Someone watching one follows the
+  // same draft but sees no lessons (isTrial is the lessons).
+  const trialRules = !!(gameState && gameState.trial);
+  const isTrial = !spectating && trialRules;
   const noBans = !!(gameState && gameState.noBans);
-  const actions = useMemo(() => ((gameMode === 'ffa3' || isTrial) ? buildActionQueue(gameMode, { noBans: isTrial }) : draftActions(mapId, { noBans: !!noBans })), [gameMode, isTrial, mapId, noBans]);
+  const actions = useMemo(() => ((gameMode === 'ffa3' || trialRules) ? buildActionQueue(gameMode, { noBans: trialRules }) : draftActions(mapId, { noBans: !!noBans })), [gameMode, trialRules, mapId, noBans]);
   const currentAction = actions[step] || null;
   const countPicks = (main, reserve) => main.filter(t => t.hero).length + reserve.filter(t => t.hero).length;
   const finished = gameMode === 'ffa3'
@@ -1113,10 +1119,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       <DndProvider backend={HTML5Backend}>
         <div className="draft-board-root draft-portrait">
           {renderPortraitSide(topId)}
-          {onExitMatch || (gameMode !== 'ffa3' && !isTrial && gameState?.mapId) ? (
+          {onExitMatch || (gameMode !== 'ffa3' && !trialRules && gameState?.mapId) ? (
             <div className="db-portrait-middle">
               {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
-              <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} round={1} inline />
+              <MapBadge mapId={gameMode === 'ffa3' || trialRules ? null : (gameState?.mapId || null)} round={1} inline />
             </div>
           ) : null}
           {renderPortraitSide(bottomId)}
@@ -1141,7 +1147,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   return (
     <DndProvider backend={HTML5Backend}>
-      <MapBadge mapId={gameMode === 'ffa3' || isTrial ? null : (gameState?.mapId || null)} round={1} />
+      <MapBadge mapId={gameMode === 'ffa3' || trialRules ? null : (gameState?.mapId || null)} round={1} />
       <div className="draft-board-root" ref={draftRootRef} style={{
         display: 'flex', 
         flexDirection: 'column',
