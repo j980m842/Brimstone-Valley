@@ -301,6 +301,7 @@ io.use((socket, next) => {
   socket.use(([event], go) => {
     if (!all.hit('s')) return; // dropped
     if (socket.data && socket.data.watchingMatchId && WATCHER_BLOCKED.has(event)) return;
+    if (WATCHER_BLOCKED.has(event) && !(socket.data && socket.data.matchId)) socket.join(LEGACY_ROOM);
     if (strict[event] && !strict[event].hit('s')) {
       if (event === 'findMatch') socket.emit('matchError', { message: 'Too many tries. Wait a minute and try again' });
       return;
@@ -1130,6 +1131,12 @@ process.on('unhandledRejection', (err) => {
 
 // Basic game state (in-memory for now; use DB later)
 // This is only used for non-match games (local testing, single player spectate, etc.)
+// The old single shared game (no match): used by the developer battle test
+// page and by older client code paths. Its updates go only to sockets that
+// are using it (they join this room when they send it a game event), never
+// to everyone, so nothing from it can reach players in live matches.
+const LEGACY_ROOM = 'legacy-shared-game';
+
 let gameState = {
   // Placeholder initial state - we'll expand this
   p1Main: makeEmptyMain('player1'),
@@ -1342,7 +1349,7 @@ const startMovementPhase = (state, matchId = null) => {
         io.to(matchId).emit('gameState', cloneForWire(state));
       } else {
         gameState = state;
-        io.emit('gameState', cloneForWire(gameState));
+        io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
       }
       return;
     }
@@ -1367,7 +1374,7 @@ const startMovementPhase = (state, matchId = null) => {
     io.to(matchId).emit('gameState', cloneForWire(state));
   } else {
     gameState = state;
-    io.emit('gameState', cloneForWire(gameState));
+    io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
   }
 };
 
@@ -1458,7 +1465,7 @@ const sendNextStep = () => {
   }
   const step = stepQueue[stepIndex];
   awaitingAck = true;
-  io.emit('step', cloneForWire(withTimelineMeta(step)));
+  io.to(LEGACY_ROOM).emit('step', cloneForWire(withTimelineMeta(step)));
   startStepTimeout();
 };
 
@@ -2378,6 +2385,7 @@ const startQueuedMatchIfReady = (gameMode) => {
 
     picked.forEach((s) => {
       s.data.matchId = matchId;
+      s.leave(LEGACY_ROOM);
       s.join(matchId);
     });
 
@@ -2678,7 +2686,7 @@ io.on('connection', (socket) => {
             io.to(matchId).emit('gameState', cloneForWire(nextState));
           } else {
             gameState = nextState;
-            io.emit('gameState', cloneForWire(gameState));
+            io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
           }
           if (action && action.type === 'syncBattleState') {
             socket.emit('syncBattleAck', { requestId: action.requestId || null });
@@ -2798,7 +2806,7 @@ io.on('connection', (socket) => {
         io.to(matchId).emit('gameState', cloneForWire(state));
       } else {
         gameState = state;
-        io.emit('gameState', cloneForWire(gameState));
+        io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
       }
     } catch (error) {
       console.error('Error handling movementComplete:', error);
@@ -3027,7 +3035,7 @@ io.on('connection', (socket) => {
             io.to(matchId).emit('gameState', cloneForWire(state));
           } else {
             gameState = state;
-            io.emit('gameState', cloneForWire(gameState));
+            io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
           }
           return;
         }
@@ -3058,7 +3066,7 @@ io.on('connection', (socket) => {
             io.to(matchId).emit('gameState', cloneForWire(state));
           } else {
             gameState = state;
-            io.emit('gameState', cloneForWire(gameState));
+            io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
           }
           return;
         }
@@ -3104,7 +3112,7 @@ io.on('connection', (socket) => {
             io.to(matchId).emit('gameState', cloneForWire(state));
           } else {
             gameState = state;
-            io.emit('gameState', cloneForWire(gameState));
+            io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
           }
           return;
         }
@@ -3166,7 +3174,7 @@ io.on('connection', (socket) => {
         io.to(matchId).emit('gameState', cloneForWire(state));
       } else {
         gameState = state;
-        io.emit('gameState', cloneForWire(gameState));
+        io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState));
       }
     } catch (error) {
       console.error('Error handling movementMove:', error);
@@ -3263,7 +3271,7 @@ io.on('connection', (socket) => {
     isRunningRound = false;
     pendingMovementStart = null;
     clearStepTimeout();
-    io.emit('gameState', cloneForWire(gameState)); // Broadcast reset state to all players
+    io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState)); // Broadcast reset state to all players
   });
 
   // Handle test state setup
@@ -3281,7 +3289,7 @@ io.on('connection', (socket) => {
       pendingMovementStart = null;
       clearStepTimeout();
       if (gameState.movementPhase) delete gameState.movementPhase;
-      io.emit('gameState', cloneForWire(gameState)); // Use cloneForWire to handle circular refs
+      io.to(LEGACY_ROOM).emit('gameState', cloneForWire(gameState)); // Use cloneForWire to handle circular refs
     } catch (error) {
       console.error('Error setting test state:', error);
     }
@@ -3400,6 +3408,7 @@ io.on('connection', (socket) => {
       const state = matchStates.get(matchId);
       if (!LIVE_WATCHABLE_MODES.has(match.gameMode) || !state) return reply({ ok: false, error: "This kind of game can't be watched yet" });
       stopWatching();
+      socket.leave(LEGACY_ROOM);
       socket.join(matchId);
       socket.data.watchingMatchId = matchId;
       const side = ['p1', 'p2'].find((k) => match[k] && String(match[k].accountId) === friendId) || 'p1';
