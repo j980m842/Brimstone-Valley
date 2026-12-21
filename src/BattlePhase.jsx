@@ -860,7 +860,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, resultMode = null, simulation = null, spectating = false, relayKind = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null }){
   // Friends can watch this battle (see online/gameRelay.js); not simulations
   // or someone else's game being watched.
   const relayOn = !spectating && !simulation;
@@ -875,8 +875,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // Trial by Fire: explain rounds before the first one starts, and the first
   // move between rounds.
   // In a duel (logKey set) each is shown once, even across visits.
+  // guide (Trial by Ice): { intro: steps before the first round, move: the
+  // step for the first move, hero: name for {hero} }, instead of Trial by Fire's.
+  const guided = trial || !!guide;
   const trialSeen = (what) => {
-    if (!trial) return true;
+    if (!guided) return true;
+    if (what === 'intro' && guide && !(guide.intro && guide.intro.length)) return true;
     if (!logKey) return false;
     try { return localStorage.getItem(`bv-trial-${what}:${logKey}`) === '1'; } catch (e) { return false; }
   };
@@ -1641,7 +1645,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [resultsOpen, setResultsOpen] = useState(true);
   useEffect(() => {
     const r = gameState && gameState.lastAction && gameState.lastAction.gameResults;
-    if (spectating) return;
+    if (spectating || guide) return; // Trial by Ice fights aren't scored
     if (r && r[mySideKey] && (!gameResult || gameResult.gameId !== r[mySideKey].gameId)) {
       // What kind of game it was (for computer wins and the daily challenge).
       const kind = resultMode ? {
@@ -1667,6 +1671,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   useEffect(() => {
     if (!gameOver || countedGameRef.current || simulation || spectating) return;
     countedGameRef.current = true;
+    if (guide) return;
     if (trial) {
       markTrialDone();
       recordProgress({ trial: true });
@@ -3996,7 +4001,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         <div className="bp-portrait-middle" ref={portraitMiddleRef}>
           {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
-          <MapBadge mapId={gameState?.mapId || null} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} inline />
+          <MapBadge mapId={gameState?.ice?.plan ? null : (gameState?.mapId || null)} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} inline />
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
             <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} tieFrom={priorityHandoff.from ? (priorityHandoff.from === top ? 'up' : 'down') : null} tieLabel={priorityHandoff.label} size={84} />
@@ -4088,7 +4093,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     : null;
   return (
     <OmenContext.Provider value={omenTileClass}>
-    {!usePortrait ? <MapBadge mapId={gameState?.mapId || null} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
+    {!usePortrait ? <MapBadge mapId={gameState?.ice?.plan ? null : (gameState?.mapId || null)} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
     <div ref={battleRootRef} className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
       {!usePortrait && (
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
@@ -4181,7 +4186,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 ? 'The battle ends in a draw'
                 : `${gameOver === 'player1' ? (matchPlayers?.p1 || 'Player 1') : (gameOver === 'player2' ? (matchPlayers?.p2 || 'Player 2') : (matchPlayers?.p3 || 'Player 3'))} is victorious`}
             </div>
-            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? (spectating ? 'Tap here to stop watching' : (asyncDuel ? 'Look over the board, then tap here for your duels' : 'Look over the board, then tap here for the main menu')) : 'The clash is settled'}</div>
+            <div className="bv-instruction-sub">{showReturnToMenu && onGameEnd ? (guide ? 'Look over the board, then tap here to go on' : spectating ? 'Tap here to stop watching' : (asyncDuel ? 'Look over the board, then tap here for your duels' : 'Look over the board, then tap here for the main menu')) : 'The clash is settled'}</div>
           </button>
         </div>
       ) : awaitingSwipe && !replaying ? (
@@ -4232,8 +4237,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         ) : null}
         <button className="bp-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu" title="Menu"><GearIcon /></button>
       </div>
-      {trial && !trialIntroDone && !menuOpen ? (() => {
-        const steps = [...BATTLE_INTRO, playMode === 'auto' ? BATTLE_GO_AUTO : BATTLE_GO_SWIPE];
+      {guided && !trialIntroDone && !menuOpen ? (() => {
+        const steps = [...(guide ? guide.intro : BATTLE_INTRO), playMode === 'auto' ? BATTLE_GO_AUTO : BATTLE_GO_SWIPE];
         const st = steps[Math.min(trialIntroIdx, steps.length - 1)];
         return (
           <GuidePanel
@@ -4251,9 +4256,9 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           />
         );
       })() : null}
-      {trial && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === (localSide === 'p2' ? 'p2' : 'p1') || movementSide === (localSide === 'p2' ? 'player2' : 'player1')) ? (() => {
-        const st = isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP;
-        return <GuidePanel title={st.title} text={st.text} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={() => setTrialMoveShown(true)} />;
+      {guided && !(guide && guide.move === false) && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === (localSide === 'p2' ? 'p2' : 'p1') || movementSide === (localSide === 'p2' ? 'player2' : 'player1')) ? (() => {
+        const st = (guide && guide.move) || (isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP);
+        return <GuidePanel title={st.title} text={String(st.text || '').replace(/\{hero\}/g, (guide && guide.hero) || 'a hero')} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={() => setTrialMoveShown(true)} />;
       })() : null}
       {menuOpen && (
         <OptionsModal

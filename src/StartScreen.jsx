@@ -3,6 +3,7 @@ import OnlineLobby from './online/OnlineLobby.jsx';
 import OptionsModal from './OptionsModal';
 import musicManager from './MusicManager';
 import { TRIAL_NAME, TRIAL_NOTE } from './trial/trialScript.js';
+import { ICE_NAME, ICE_TAG } from './trial/iceScript.js';
 import { useExperience, isTrialDone, getShowTrial } from './experience.js';
 import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
@@ -181,6 +182,19 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
             ) : TRIAL_NAME}
           </button>
           ) : null}
+
+          <button
+            className="bv-menu-btn bv-menu-btn--tide"
+            onClick={() => {
+              musicManager.tryPlay();
+              onSelectMode('ice');
+            }}
+          >
+            <span className="bv-menu-btn-stack">
+              <span>{ICE_NAME}</span>
+              <span className="bv-menu-btn-note">{ICE_TAG}</span>
+            </span>
+          </button>
 
           <button
             className="bv-menu-btn bv-menu-btn--ember"

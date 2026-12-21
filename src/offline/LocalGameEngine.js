@@ -411,6 +411,8 @@ class LocalGameEngine {
       gameMode: this.gameMode,
       ...(isTrial ? { trial: true } : {}),
       ...(isStarter ? { starter: true, noBans: true } : {}),
+      // Trial by Ice's Skirmish: which stage's lessons the draft shows.
+      ...(payload && payload.ice ? { ice: payload.ice } : {}),
       ...(unlockedNoBans ? { noBans: true } : {})
     };
     // Maps (not for Trial or 3-player games).

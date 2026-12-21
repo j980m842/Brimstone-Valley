@@ -19,6 +19,7 @@ import MapBadge, { omenClass } from './maps/MapBadge.jsx';
 import { useGameRelay } from './online/gameRelay.js';
 import { PriorityArrow } from './BattlePhase.jsx';
 import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
+import { iceDraftScript } from './trial/iceScript.js';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -693,19 +694,34 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // Trial by Fire's draft (no bans, no map). Someone watching one follows the
   // same draft but sees no lessons (isTrial is the lessons).
   const trialRules = !!(gameState && gameState.trial);
-  const isTrial = !spectating && trialRules;
+  // Trial by Ice (gameState.ice): its own lessons per stage, and the small
+  // fights have their own draft (ice.plan) and team sizes (ice.totals).
+  const iceRules = (gameState && gameState.ice) || null;
+  const iceScript = iceRules ? iceDraftScript(iceRules.stage) : null;
+  const isTrial = !spectating && (trialRules || !!iceScript);
   const noBans = !!(gameState && gameState.noBans);
-  const actions = useMemo(() => ((gameMode === 'ffa3' || trialRules) ? buildActionQueue(gameMode, { noBans: trialRules }) : draftActions(mapId, { noBans: !!noBans })), [gameMode, trialRules, mapId, noBans]);
+  const icePlanKey = iceRules && iceRules.plan ? JSON.stringify(iceRules.plan) : '';
+  const actions = useMemo(() => (icePlanKey ? JSON.parse(icePlanKey) : (gameMode === 'ffa3' || trialRules) ? buildActionQueue(gameMode, { noBans: trialRules }) : draftActions(mapId, { noBans: !!noBans })), [gameMode, trialRules, mapId, noBans, icePlanKey]);
+  const iceTotals = (iceRules && iceRules.totals) || null;
+  // The guide's lists: Trial by Fire's, or this Trial by Ice stage's.
+  const G = iceScript ? {
+    intro: iceScript.intro || [], pick: iceScript.pick || DRAFT_PICK_PROMPT, wait: iceScript.wait || DRAFT_WAIT_PROMPT,
+    card: iceScript.card || [], place: iceScript.place || [], placePrompt: PLACE_PROMPT, placeNoHero: PLACE_PROMPT_NO_HERO, after: iceScript.after || [],
+  } : { intro: DRAFT_INTRO, pick: DRAFT_PICK_PROMPT, wait: DRAFT_WAIT_PROMPT, card: CARD_STEPS, place: PLACE_STEPS, placePrompt: PLACE_PROMPT, placeNoHero: PLACE_PROMPT_NO_HERO, after: DRAFT_AFTER };
   const currentAction = actions[step] || null;
   const countPicks = (main, reserve) => main.filter(t => t.hero).length + reserve.filter(t => t.hero).length;
   const finished = gameMode === 'ffa3'
     ? (countPicks(p1Main, p1Reserve) >= 7 && countPicks(p2Main, p2Reserve) >= 7 && countPicks(p3Main, p3Reserve) >= 7)
-    : (countPicks(p1Main, p1Reserve) >= teamTotal && countPicks(p2Main, p2Reserve) >= teamTotal);
+    : iceTotals
+      ? (countPicks(p1Main, p1Reserve) >= iceTotals.player1 && countPicks(p2Main, p2Reserve) >= iceTotals.player2)
+      : (countPicks(p1Main, p1Reserve) >= teamTotal && countPicks(p2Main, p2Reserve) >= teamTotal);
 
   // Trial by Fire guide through the draft:
   //   intro -> pick (tap a hero) -> card (its card, part by part) -> place
   //   (combat/reserve explained) -> placeWait (tap a slot) -> after -> done
-  const myPickCount = localPlayerId === 'player2' ? countPicks(p2Main, p2Reserve) : countPicks(p1Main, p1Reserve);
+  // Trial by Ice can start with heroes kept from the last fight already on
+  // the board: those aren't picks made here.
+  const myPickCount = (localPlayerId === 'player2' ? countPicks(p2Main, p2Reserve) : countPicks(p1Main, p1Reserve)) - ((iceRules && iceRules.preplaced) || 0);
   const myTurnToPick = !!(currentAction && currentAction.type === 'pick' && (!actingId || currentAction.player === actingId));
   // Coming back to a duel already under way: the guide has been seen.
   const [trialStage, setTrialStage] = useState(() => (myPickCount >= 1 ? 'done' : 'intro'));
@@ -723,8 +739,14 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   }, [isTrial, myPickCount, trialStage]);
   const trialCardSteps = useMemo(() => {
     const hasPassive = !!(trialHero && ((trialHero.passives && trialHero.passives.length) || trialHero.positionalModifiers));
-    return CARD_STEPS.filter(st => !st.onlyIfPassive || hasPassive);
-  }, [trialHero]);
+    return G.card.filter(st => !st.onlyIfPassive || hasPassive);
+  }, [trialHero, G.card]);
+  // A stage with nothing to say is skipped.
+  useEffect(() => {
+    if (!isTrial) return;
+    const skip = { intro: ['pick', G.intro], card: ['place', trialCardSteps], place: ['placeWait', G.place], after: ['done', G.after] }[trialStage];
+    if (skip && !(skip[1] && skip[1].length)) { setTrialStage(skip[0]); setTrialIdx(0); }
+  }, [isTrial, trialStage, G, trialCardSteps]);
   const trialNext = (list, nextStage) => () => {
     if (trialIdx + 1 < list.length) setTrialIdx(trialIdx + 1);
     else { setTrialStage(nextStage); setTrialIdx(0); }
@@ -739,22 +761,22 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       const marks = st.marks ? marksFor(st.marks, { side: localPlayerId || 'player1' }) : null;
       return <GuidePanel key={`${trialStage}-${trialIdx}`} title={fill(st.title, heroName)} text={fill(st.text, heroName)} at={st.at || at} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={trialNext(list, nextStage)} progress={{ index: trialIdx, total: list.length }} scene={scene} marks={marks} onCardFocus={setTrialSpellRow} />;
     };
-    if (trialStage === 'intro') trialPanel = panelFor(DRAFT_INTRO, 'pick', 'bottom');
+    if (trialStage === 'intro' && G.intro.length) trialPanel = panelFor(G.intro, 'pick', 'bottom');
     else if (trialStage === 'pick') {
-      const st = myTurnToPick ? DRAFT_PICK_PROMPT : DRAFT_WAIT_PROMPT;
+      const st = myTurnToPick ? G.pick : G.wait;
       trialPanel = <GuidePanel key={st.title} title={st.title} text={st.text} at="bottom" anchor={st.anchor} place={st.place} />;
     }
-    else if (trialStage === 'card' && trialHero) {
+    else if (trialStage === 'card' && trialHero && trialCardSteps.length) {
       const st = trialCardSteps[trialIdx] || trialCardSteps[0];
       // A step can show another hero's card for its example (cardHero).
       const cardHero = (st.cardHero && HEROES.find(h => h && h.name === st.cardHero)) || trialHero;
       trialCard = <HeroCardOverlay key={cardHero.name} tile={{ hero: cardHero }} guide={{ focus: st.focus || null, spellRow: st.cardHero ? trialSpellRow : null }} onClose={() => {}} />;
       trialPanel = panelFor(trialCardSteps, 'place', 'bottom');
-    } else if (trialStage === 'place') trialPanel = panelFor(PLACE_STEPS, 'placeWait', 'bottom');
+    } else if (trialStage === 'place' && G.place.length) trialPanel = panelFor(G.place, 'placeWait', 'bottom');
     else if (trialStage === 'placeWait') {
-      const st = selectedHero ? PLACE_PROMPT : PLACE_PROMPT_NO_HERO;
+      const st = selectedHero ? G.placePrompt : G.placeNoHero;
       trialPanel = <GuidePanel title={fill(st.title, selectedHero && selectedHero.name)} text={fill(st.text, selectedHero && selectedHero.name)} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} />;
-    } else if (trialStage === 'after') trialPanel = panelFor(DRAFT_AFTER, 'done', 'bottom');
+    } else if (trialStage === 'after' && G.after.length) trialPanel = panelFor(G.after, 'done', 'bottom');
   }
 
   // Draft done: show "Let the battle begin!" and start on its own. Only one
@@ -1141,7 +1163,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           <div className="db-portrait-row">
             <div className={`bv-side-name db-player-label ${playerId === 'player2' ? 'db-player2' : 'db-player1'}`}>
               <span className="bv-side-name-text">{side.label}</span>
-              <span className="bv-side-name-count">{mainCount + reserveCount}/{teamTotal}</span>
+              <span className="bv-side-name-count">{mainCount + reserveCount}/{iceTotals ? iceTotals[playerId] : teamTotal}</span>
             </div>
             {renderMainGrid(side.main, side.label, playerId, isPick, mainCount, { order, showEffects: false, hideLabel: true })}
             {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { showEffects: false, hideLabel: true })}
@@ -1160,7 +1182,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           {onExitMatch || priorityKey || (gameMode !== 'ffa3' && !trialRules && gameState?.mapId) ? (
             <div className="db-portrait-middle" ref={portraitMiddleRef}>
               {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
-              <MapBadge mapId={gameMode === 'ffa3' || trialRules ? null : (gameState?.mapId || null)} round={1} inline />
+              <MapBadge mapId={gameMode === 'ffa3' || trialRules || (iceRules && iceRules.plan) ? null : (gameState?.mapId || null)} round={1} inline />
               {priorityKey ? (
                 <div className="bp-portrait-sign db-priority-sign" style={signPos ? { left: signPos.left, ...(signPos.top != null ? { top: signPos.top } : null) } : { right: 8 }}>
                   <PriorityArrow direction={priorityKey === topId ? 'up' : 'down'} spinKey={prioritySpin} size={96} />
@@ -1190,7 +1212,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   return (
     <DndProvider backend={HTML5Backend}>
-      <MapBadge mapId={gameMode === 'ffa3' || trialRules ? null : (gameState?.mapId || null)} round={1} />
+      <MapBadge mapId={gameMode === 'ffa3' || trialRules || (iceRules && iceRules.plan) ? null : (gameState?.mapId || null)} round={1} />
       <div className="draft-board-root" ref={draftRootRef} style={{
         display: 'flex', 
         flexDirection: 'column',

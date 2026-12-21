@@ -15,6 +15,7 @@ import OpenMatchesScreen from './online/OpenMatchesScreen.jsx';
 import getAssetPath from "./utils/assetPath";
 import { TowerMode } from "./tower";
 import { StoryMode } from "./story";
+import TrialIce from "./trial/TrialIce.jsx";
 import League4Mode from "./League4Mode";
 import BettingMode from "./BettingMode";
 import { usePhoneLayoutRoot } from "./phoneLayout.js";
@@ -829,6 +830,12 @@ function App() {
       setCurrentScreen('tower');
       return;
     }
+    if (mode === 'ice') {
+      setIsSinglePlayer(true);
+      isSinglePlayerRef.current = true;
+      setCurrentScreen('ice');
+      return;
+    }
     if (mode === 'story') {
       setIsSinglePlayer(true);
       isSinglePlayerRef.current = true;
@@ -1171,6 +1178,7 @@ function App() {
         )}
         {currentScreen === 'tower' && <TowerMode onExit={handleBackToMenu} />}
         {currentScreen === 'story' && <StoryMode onExit={handleBackToMenu} />}
+        {currentScreen === 'ice' && <TrialIce onExit={handleBackToMenu} />}
         {currentScreen === 'league4' && <League4Mode gameState={gameState} socket={socket} localSide={localSide} matchPlayers={matchPlayers} onExit={handleBackToMenu} />}
         {currentScreen === 'forfeitSim' && forfeitSim && (
           <ForfeitSim
