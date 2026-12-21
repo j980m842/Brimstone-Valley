@@ -30,7 +30,7 @@
  * ================================================================
  */
 
-import { processMove, makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
+import { processMove, makeEmptyMain, makeReserve, firstPriority } from '../../shared/gameLogic.js';
 import { applyMapToNewGame } from '../../shared/mapSetup.js';
 import { HEROES } from '../heroes.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
@@ -396,7 +396,7 @@ class LocalGameEngine {
       ...(isFfa3 ? { p3Main: makeEmptyMain('player3'), p3Reserve: makeReserve('player3') } : {}),
       availableHeroes,
       bans: [],
-      priorityPlayer: 'player1',
+      ...firstPriority(this.gameMode),
       gameMode: this.gameMode,
       ...(isTrial ? { trial: true } : {}),
       ...(isStarter ? { starter: true, noBans: true } : {})

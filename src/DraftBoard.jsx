@@ -17,6 +17,7 @@ import { marksFor } from './trial/boardMarks.js';
 import { draftActions, teamSize } from '../shared/maps.js';
 import MapBadge, { omenClass } from './maps/MapBadge.jsx';
 import { useGameRelay } from './online/gameRelay.js';
+import { PriorityArrow } from './BattlePhase.jsx';
 import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 
 /* --- SVG Icons --- */
@@ -590,6 +591,43 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     return undefined;
   }, [bans.length]);
   const step = gameState?.step || 0;
+  // Who has priority in the first round: flipped when the draft starts and
+  // shown on the same sign the battle uses (it spins once at the start).
+  const priorityKey = gameState && gameState.priorityDecided ? gameState.priorityPlayer : null;
+  const [prioritySpin, setPrioritySpin] = useState(0);
+  const spunRef = useRef(false);
+  useEffect(() => {
+    if (!priorityKey || spunRef.current) return undefined;
+    spunRef.current = true;
+    if (step > 0) return undefined; // came back to a draft already under way
+    const t = setTimeout(() => setPrioritySpin(1), 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priorityKey]);
+  // Phone: the sign sits between the two reserve columns, as in the battle.
+  const portraitMiddleRef = useRef(null);
+  const [signPos, setSignPos] = useState(null);
+  useEffect(() => {
+    const mid = portraitMiddleRef.current;
+    if (!mid || typeof ResizeObserver === 'undefined') return undefined;
+    const boards = mid.parentElement;
+    const measure = () => {
+      const sides = boards.querySelectorAll(':scope > .db-portrait-side');
+      const reserveOf = (side) => { const row = side && side.querySelector('.db-portrait-row'); return row && row.children[row.children.length - 1]; };
+      const bottom = reserveOf(sides[sides.length - 1]);
+      const top = sides.length > 1 ? reserveOf(sides[0]) : null;
+      if (!bottom) return;
+      const r = bottom.getBoundingClientRect();
+      const m = mid.getBoundingClientRect();
+      const t = top ? top.getBoundingClientRect() : null;
+      const next = { left: Math.round(r.left + r.width / 2 - m.left), top: t ? Math.round((t.bottom + r.top) / 2 - m.top) : null };
+      setSignPos((cur) => (cur && cur.left === next.left && cur.top === next.top ? cur : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(boards);
+    return () => ro.disconnect();
+  }, [priorityKey]);
   const inBattle = gameState?.inBattle || false;
   const localPlayerId = localSide === 'p1' ? 'player1' : (localSide === 'p2' ? 'player2' : (localSide === 'p3' ? 'player3' : (aiDifficulty ? 'player1' : null)));
   // Watching a friend's game: the board faces the friend's side, but it is
@@ -1119,10 +1157,15 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
       <DndProvider backend={HTML5Backend}>
         <div className="draft-board-root draft-portrait">
           {renderPortraitSide(topId)}
-          {onExitMatch || (gameMode !== 'ffa3' && !trialRules && gameState?.mapId) ? (
-            <div className="db-portrait-middle">
+          {onExitMatch || priorityKey || (gameMode !== 'ffa3' && !trialRules && gameState?.mapId) ? (
+            <div className="db-portrait-middle" ref={portraitMiddleRef}>
               {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
               <MapBadge mapId={gameMode === 'ffa3' || trialRules ? null : (gameState?.mapId || null)} round={1} inline />
+              {priorityKey ? (
+                <div className="bp-portrait-sign db-priority-sign" style={signPos ? { left: signPos.left, ...(signPos.top != null ? { top: signPos.top } : null) } : { right: 8 }}>
+                  <PriorityArrow direction={priorityKey === topId ? 'up' : 'down'} spinKey={prioritySpin} size={96} />
+                </div>
+              ) : null}
             </div>
           ) : null}
           {renderPortraitSide(bottomId)}
@@ -1185,6 +1228,11 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
               }}
             >
               {renderPlayerSection(p1Main, p1Reserve, matchPlayers?.p1 || 'Player 1', 'player1')}
+              {priorityKey && gameMode !== 'ffa3' ? (
+                <div className="db-priority-sign" style={{ alignSelf: 'center', flex: 'none' }}>
+                  <PriorityArrow direction={priorityKey === 'player1' ? 'left' : 'right'} spinKey={prioritySpin} size={104} />
+                </div>
+              ) : null}
               {renderPlayerSection(p2Main, p2Reserve, matchPlayers?.p2 || 'Player 2', 'player2')}
             </div>
 

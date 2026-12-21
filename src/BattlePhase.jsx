@@ -194,7 +194,7 @@ const SIGN_SPIN_MS = 1900;
 // now, with a label (tieLabel), so the hand-over can't be missed.
 const SIGN_TIE_HOLD_MS = 550;
 const SIGN_TIE_MS = 1700;
-function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0, tieFrom = null, tieLabel = 'Tie! Priority used' }) {
+export function PriorityArrow({ direction = 'left', spinKey = 0, size = 92, tieKey = 0, tieFrom = null, tieLabel = 'Tie! Priority used' }) {
   const target = SIGN_ANGLES[direction] ?? 0;
   const [angle, setAngle] = useState(target);
   const [mode, setMode] = useState('idle'); // idle | pulse | spin
@@ -487,8 +487,9 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
     if (canShowCard) { onShowCard(tile, player, index, isReserve); return; }
     if (onHoverTile) onHoverTile(tile, player, index);
   };
-  // Holding a hero always opens its card, even mid-move.
-  const longPress = useLongPress(() => { if (canShowCard) onShowCard(tile, player, index, isReserve); });
+  // Holding a hero always opens its card, even mid-move, and even once it
+  // has died (a tap on a dead hero does what it did before).
+  const longPress = useLongPress(() => { if (onShowCard && tile && tile.hero) onShowCard(tile, player, index, isReserve); });
   const nativeDraggable = draggable && !isPhonePortraitViewport(); // a hold would start a drag on phones
 
   if (isEmpty) {
@@ -543,6 +544,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
           onMouseLeave={() => { setHover(false); onUnhoverTile && onUnhoverTile(); }}
           onWheel={e => { onTileWheel && onTileWheel(e); }}
           onClick={handleTap}
+          {...longPress}
         >
           {tile.hero?.image ? (
             <img className="db-tile-dead-art" src={getAssetPath(tile.hero.image)} alt="" draggable={false} />
@@ -782,6 +784,7 @@ import { marksFor } from './trial/boardMarks.js';
 import { decideMove as simDecideMove } from './ai/playAnySide.js';
 import { setExperience, markTrialDone, noteGameFinished, shouldAskFullCast } from './experience.js';
 import { useGameRelay, relayStep, describeGame } from './online/gameRelay.js';
+import { noteRivalBeaten } from './ai/rivalLadder.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
@@ -1310,13 +1313,15 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // Expanded hero card (phone): opened by tapping or holding a hero.
   const [cardTile, setCardTile] = useState(null); // { tile, player, index, isReserve }
   const openHeroCard = useCallback((tile, player, index, isReserve) => {
-    if (tile && tile.hero && !tile._dead) setCardTile({ tile, player, index, isReserve: !!isReserve });
+    if (tile && tile.hero) setCardTile({ tile, player, index, isReserve: !!isReserve });
   }, []);
 
   // Why things happened: spell costs paid before a cast, passives that answer
   // a cast (e.g. Smolder burning the attacker), reactions owned by a hero.
   const preCastPulsesRef = useRef(null);
   const castOpenRef = useRef(false);
+  // Dodges (Specter's Ghost) arrive just before the cast they dodged.
+  const pendingMissRef = useRef([]);
   // Each cast target's visible effects when the cast began, to tell which
   // effects the spell removed (Brimberry Leaves, cleanses).
   const castTargetEffectsRef = useRef([]);
@@ -1453,6 +1458,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           };
         }),
       });
+      pendingMissRef.current.forEach(m => logCombat(m));
+      pendingMissRef.current = [];
       (preCastPulsesRef.current || []).forEach(p => {
         if (p.target && (p.action === 'damage' || p.action === 'heal')) {
           logCombat({ type: 'pulse', who: tokenWho(p.target), effect: 'Spell', action: p.action, amount: p.amount, pre: true });
@@ -1488,6 +1495,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     } else if (action.type === 'effectPulse' && action.target && action.action === 'energy' && castOpenRef.current && (!action.effectName || action.effectName === 'Spell')) {
       // Energy a spell gives or takes (Brimberry Leaves: +2).
       logCombat({ type: 'castEnergy', who: tokenWho(action.target), amount: action.amount });
+    } else if (action.type === 'spellMiss' && action.target) {
+      // The target dodged the spell (Specter's Ghost: a 5 or 6 on a die).
+      // The engine reports it before the cast, so it's added once the cast is.
+      pendingMissRef.current.push({ type: 'castMiss', who: tokenWho(action.target), effect: action.effectName || 'Ghost', roll: action.roll, faces: action.faces });
     } else if (action.type === 'energyIncrement' && action.target) {
       logCombat({ type: 'energy', who: tokenWho(action.target), effect: action.effectName || null, amount: action.amount });
     } else if (action.type === 'effectApplied' && action.target && action.effectName) {
@@ -1639,6 +1650,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         day: dayKey(),
       } : {};
       setGameResult({ ...r[mySideKey], ...kind });
+      // Beating a rival (Trial by Fire too) opens the next one on the ladder.
+      if (r[mySideKey].won && (resultMode === 'cpu' || trial) && COMPUTER_LEVEL_BY_ID[aiDifficulty]) {
+        noteRivalBeaten(COMPUTER_LEVEL_BY_ID[aiDifficulty]);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState?.lastAction, mySideKey]);
@@ -2848,8 +2863,20 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       }
 
       emoteDelayRef.current = 0;
-    } else if (lastAction.type === 'spellMiss') {
-      const missRef = (lastAction && lastAction.caster) || (lastAction && lastAction.target);
+    } else if (lastAction.type === 'spellMiss' || lastAction.type === 'dodgeRoll') {
+      // Specter's Ghost rolls to dodge a spell aimed at it: the die is shown
+      // (like Wild Punch's), then the spell misses (5-6) or lands.
+      const dodged = lastAction.type === 'spellMiss';
+      if (lastAction.roll) {
+        const tref = lastAction.target || {};
+        const tside = tref.boardName ? boardNameToSide(tref.boardName) : null;
+        const tboard = tside && lastAction.state ? (String(tref.boardName).includes('Reserve') ? lastAction.state[`${tside}Reserve`] : lastAction.state[`${tside}Main`]) : null;
+        const who = (tboard && tboard[tref.index] && tboard[tref.index].hero && tboard[tref.index].hero.name) || 'Specter';
+        setDiceRoll({ dodge: true, dodged, die: lastAction.faces || 6, roll: lastAction.roll, minRoll: lastAction.minRoll || 5, who, effectName: lastAction.effectName || 'Ghost' });
+        await sleep(scaleClientDelay(1500));
+        setDiceRoll(null);
+      }
+      const missRef = dodged ? ((lastAction && lastAction.caster) || (lastAction && lastAction.target)) : null;
       if (missRef && missRef.boardName && typeof missRef.index === 'number') {
         const side = boardNameToSide(missRef.boardName);
         const missId = (typeof lastAction.seq === 'number')
@@ -3468,13 +3495,16 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     if (!gameState || gameState.phase !== 'battle' || gameState.lastAction) return;
     
     hasStartedRef.current = true;
-    setPrioritySpinKey(k => k + 1);
+    // Priority flipped at the start of the draft was shown there: the sign
+    // just stays put. Older games flip now, and the sign spins to show it.
+    const shownInDraft = !!gameState.priorityDecided;
+    if (!shownInDraft) setPrioritySpinKey(k => k + 1);
     firstRoundTimerRef.current = setTimeout(() => {
       if (runRoundRef.current) {
         runRoundRef.current();
       }
       firstRoundTimerRef.current = null;
-    }, SIGN_SPIN_MS + 500); // the sign settles, then half a second before the first round
+    }, shownInDraft ? 800 : SIGN_SPIN_MS + 500); // the sign settles, then half a second before the first round
     
     return () => {
       if (firstRoundTimerRef.current) {
@@ -4017,7 +4047,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
                 }
               `}</style>
               <div style={{ fontSize: 11, color: '#b39ddb', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>
-                Rolling d{diceRoll.die}
+                {diceRoll.dodge ? `${diceRoll.who} rolls to dodge` : `Rolling d${diceRoll.die}`}
               </div>
               <div style={{
                 display: 'inline-flex',
@@ -4036,12 +4066,19 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               }}>
                 {diceRoll.roll}
               </div>
+              {diceRoll.dodge ? (
+                <div style={{ fontSize: 14, color: '#e8e8e8', marginTop: 4 }}>
+                  <div style={{ color: '#aaa', fontSize: 12 }}>{`${diceRoll.minRoll}${diceRoll.minRoll < diceRoll.die ? `–${diceRoll.die}` : ''} dodges`}</div>
+                  <div style={{ color: diceRoll.dodged ? '#2ecc71' : '#e57373', fontWeight: 700, fontSize: 18 }}>{diceRoll.dodged ? 'Dodged!' : 'No dodge'}</div>
+                </div>
+              ) : (
               <div style={{ fontSize: 14, color: '#e8e8e8', marginTop: 4 }}>
                 <span style={{ color: '#aaa' }}>{diceRoll.base} + </span>
                 <span style={{ color: '#f39c12', fontWeight: 700 }}>{diceRoll.roll}</span>
                 <span style={{ color: '#aaa' }}> = </span>
                 <span style={{ color: '#2ecc71', fontWeight: 700, fontSize: 18 }}>{diceRoll.total}</span>
               </div>
+              )}
             </div>
           );
 

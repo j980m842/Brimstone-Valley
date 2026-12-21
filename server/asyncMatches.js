@@ -16,7 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import express from 'express';
-import { makeEmptyMain, makeReserve, processMove, indexToRow } from '../shared/gameLogic.js';
+import { makeEmptyMain, makeReserve, processMove, indexToRow, firstPriority } from '../shared/gameLogic.js';
 import { cloneForWire, createStepEncoder } from '../shared/statePatch.js';
 import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
@@ -362,7 +362,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   const startBattle = async (m) => {
     m.state.phase = 'battle';
-    m.state.priorityPlayer = crypto.randomInt(2) === 0 ? 'player1' : 'player2';
+    // Flipped when the draft started; duels begun before that flip now.
+    if (!(m.state.priorityDecided && m.state.priorityPlayer)) m.state.priorityPlayer = crypto.randomInt(2) === 0 ? 'player1' : 'player2';
     await runRound(m);
   };
 
@@ -635,7 +636,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   const achievementView = (p) => {
     const progress = p.achievements || {};
     const level = levelFor(totalPoints(progress));
-    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null };
+    // createdAt: accounts made from the rival ladder's start climb it (src/ai/rivalLadder.js).
+    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null, createdAt: p.createdAt || null };
   };
   const achievementLimit = limit(120, 60 * 60 * 1000, 'Too many updates. Try again later', byPlayer);
 
@@ -901,7 +903,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         p2Reserve: makeReserve('player2'),
         availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE)),
         bans: [],
-        priorityPlayer: 'player1',
+        ...firstPriority('classic'),
         gameMode: 'classic',
         ...(m.trial ? { trial: true } : {})
       };

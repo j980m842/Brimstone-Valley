@@ -1,15 +1,27 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { TRIAL_NAME } from './trial/trialScript.js';
 import { COMPUTERS } from './ai/computers.js';
-import { isSignedIn, cachedAchievements } from './achievements/achievementsClient.js';
+import { isSignedIn, loadAchievements, ACHIEVEMENTS_EVENT } from './achievements/achievementsClient.js';
+import { beatenLevels, highestOpenLevel, LADDER_EVENT } from './ai/rivalLadder.js';
 
 // The eight computers, weakest first. `highlight` (from the daily challenge)
 // marks the levels that count for today's challenge.
 export default function DifficultySelect({ onSelectDifficulty, onBack, trial = false, onDuelFriend = null, highlight = null }) {
   // The guided first game offers only the gentler computers.
   const list = trial ? COMPUTERS.filter((c) => c.level <= 4) : COMPUTERS;
-  const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : {};
-  const beaten = (level) => !!(progress.cpu && progress.cpu[level] && progress.cpu[level].wins > 0);
+  // New players unlock the rivals in order (see ai/rivalLadder.js).
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const again = () => setTick((n) => n + 1);
+    window.addEventListener(ACHIEVEMENTS_EVENT, again);
+    window.addEventListener(LADDER_EVENT, again);
+    if (isSignedIn()) loadAchievements().catch(() => {});
+    return () => { window.removeEventListener(ACHIEVEMENTS_EVENT, again); window.removeEventListener(LADDER_EVENT, again); };
+  }, []);
+  const won = beatenLevels();
+  const beaten = (level) => won.has(level);
+  const openTo = highestOpenLevel();
+  const nameOf = (level) => (COMPUTERS.find((x) => x.level === level) || {}).name || 'the rival before';
 
   return (
     <div className="bv-menu foe-screen">
@@ -38,17 +50,19 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
       <div className="foe-list">
         {list.map((c) => {
           const counts = highlight && highlight.levels ? highlight.levels.includes(c.level) : false;
+          const locked = c.level > openTo;
           return (
             <button
               key={c.id}
-              className={`bv-menu-btn foe-btn foe-btn--lv${c.level}${counts ? ' foe-btn--daily' : ''}`}
-              onClick={() => onSelectDifficulty(c.id)}
+              className={`bv-menu-btn foe-btn foe-btn--lv${c.level}${counts && !locked ? ' foe-btn--daily' : ''}${locked ? ' foe-btn--locked' : ''}`}
+              onClick={() => (locked ? null : onSelectDifficulty(c.id))}
+              aria-disabled={locked || undefined}
             >
-              <span className="foe-level">{c.level}</span>
+              <span className="foe-level">{locked ? '🔒' : c.level}</span>
               <span className="bv-menu-btn-stack foe-text">
                 <span className="foe-name">{c.name}{beaten(c.level) ? <span className="foe-beaten" title="You've beaten this rival"> ✓</span> : null}</span>
                 <span className="foe-title">{c.title}</span>
-                <span className="bv-menu-btn-note">{c.blurb}</span>
+                <span className="bv-menu-btn-note">{locked ? `Beat ${nameOf(c.level - 1)} to unlock` : c.blurb}</span>
               </span>
             </button>
           );

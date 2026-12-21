@@ -3101,7 +3101,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                       target: { boardName: tref.boardName, index: tref.index },
                       effectName: ghostPassive.name || 'Ghost',
                       roll,
-                      faces
+                      faces,
+                      minRoll
                     }
                   });
                 }
@@ -3115,6 +3116,25 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               });
               return;
             }
+            // Rolled too low to dodge: the roll is still shown, then the spell lands.
+            try {
+              if (typeof onStep === 'function') {
+                onStep({
+                  p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3),
+                  p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3),
+                  priorityPlayer,
+                  lastAction: {
+                    type: 'dodgeRoll',
+                    caster: { boardName: src.boardName, index: src.index },
+                    target: { boardName: tref.boardName, index: tref.index },
+                    effectName: ghostPassive.name || 'Ghost',
+                    roll,
+                    faces,
+                    minRoll
+                  }
+                });
+              }
+            } catch (e) {}
           }
         } catch (e) {}
         try {

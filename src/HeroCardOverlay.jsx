@@ -125,7 +125,9 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
   if (!hero) return null;
 
   const pick = (runtime, base) => (typeof runtime === 'number' ? runtime : (typeof base === 'number' ? base : 0));
-  const hp = pick(tile.currentHealth, pick(hero.currentHealth, hero.health));
+  const rawHp = pick(tile.currentHealth, pick(hero.currentHealth, hero.health));
+  // A dead hero's card shows 0 Health, not the overkill.
+  const hp = tile._dead && typeof rawHp === 'number' ? Math.max(0, rawHp) : rawHp;
   const armor = pick(tile.currentArmor, pick(hero.currentArmor, hero.armor));
   const speed = pick(tile.currentSpeed, pick(hero.currentSpeed, hero.speed));
   const energy = pick(tile.currentEnergy, pick(hero.currentEnergy, hero.energy));

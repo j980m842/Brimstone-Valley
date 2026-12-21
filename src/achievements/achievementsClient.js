@@ -23,7 +23,9 @@ export const cachedAchievements = () => {
 const remember = (view) => {
   const who = getIdentity();
   if (!who || !view || !view.progress) return;
-  writeJson(CACHE_KEY, { username: who.username, view: { progress: view.progress, level: view.level, titles: view.titles, title: view.title } });
+  const before = cachedAchievements();
+  const createdAt = typeof view.createdAt === 'number' ? view.createdAt : (before && typeof before.createdAt === 'number' ? before.createdAt : null);
+  writeJson(CACHE_KEY, { username: who.username, view: { progress: view.progress, level: view.level, titles: view.titles, title: view.title, createdAt } });
   try { window.dispatchEvent(new Event(ACHIEVEMENTS_EVENT)); } catch (e) { /* ignore */ }
 };
 

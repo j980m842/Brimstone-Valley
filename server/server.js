@@ -35,7 +35,7 @@ import compression from 'compression';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { makeEmptyMain, makeReserve, processMove, isValidMove, deepClone } from '../shared/gameLogic.js';
+import { makeEmptyMain, makeReserve, processMove, isValidMove, deepClone, firstPriority } from '../shared/gameLogic.js';
 import { pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../shared/statePatch.js';
@@ -2400,6 +2400,7 @@ const initializeMatchState = (matchId, gameMode, mapChoice = null) => {
         step: 0,
         roundNumber: 0,
         phase: 'draft',
+        ...firstPriority(gameMode),
         gameMode
       };
 
@@ -3348,6 +3349,7 @@ io.on('connection', (socket) => {
       step: 0,
       roundNumber: 0,
       phase: 'draft',
+      ...firstPriority(gameMode),
       gameMode
     };
     stepQueue = [];

@@ -187,6 +187,12 @@ export function reduceCombatLog(entries, event) {
       return updateCastTarget(entries, ci, event.who, t => ({ ...t, energy: (t.energy || 0) + amount }));
     }
 
+    case 'castMiss': {
+      const ci = openCastIndex(entries);
+      if (!event.who || ci < 0) return entries;
+      return updateCastTarget(entries, ci, event.who, t => ({ ...t, dodged: { effect: event.effect || 'Ghost', roll: event.roll, faces: event.faces } }));
+    }
+
     case 'castRemoved': {
       const ci = openCastIndex(entries);
       if (!event.who || !Array.isArray(event.effects) || !event.effects.length || ci < 0) return entries;
@@ -322,6 +328,7 @@ function CastTarget({ t, entry }) {
   if (t.energy) bits.push(<span key="n" style={{ color: C.energy }}>{` ${t.energy > 0 ? '+' : '−'}${Math.abs(t.energy)} energy`}</span>);
   if (t.effects.length) bits.push(<span key="e"> {joinWith(t.effects, n => <Fx name={n} owner={entry?.caster} spell={entry?.spell} />)}</span>);
   if (t.removed && t.removed.length) bits.push(<span key="r"><span style={{ color: C.muted }}> cleared </span>{joinWith(t.removed, n => <Fx name={n} />)}</span>);
+  if (t.dodged) bits.push(<span key="m" style={{ color: C.muted }}>{` dodged it (${t.dodged.effect}${t.dodged.roll ? `, rolled ${t.dodged.roll} of ${t.dodged.faces || 6}` : ''})`}</span>);
   return <><Who who={t.who} />{bits}</>;
 }
 
@@ -450,7 +457,7 @@ function RobustCast({ entry }) {
 // picked its targets (the spell's targeting rule), then the usual shorthand.
 function ExpandedEntry({ entry }) {
   if (entry.kind !== 'cast') return <div className="cl-x"><CombatLogLine entry={entry} /></div>;
-  const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length));
+  const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length) || t.dodged);
   return (
     <div className="cl-x">
       <div className="cl-line">
@@ -492,7 +499,7 @@ export function CombatLogLine({ entry, expanded = false }) {
     case 'round':
       return <RoundLine entry={entry} />;
     case 'cast': {
-      const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length));
+      const shown = entry.targets.filter(t => t.dmg > 0 || t.heal > 0 || t.effects.length || t.energy || (t.removed && t.removed.length) || t.dodged);
       return (
         <div className="cl-line">
           <Who who={entry.caster} /> <span style={{ color: C.muted }}>used</span> <SpellName entry={entry} />

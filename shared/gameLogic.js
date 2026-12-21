@@ -708,6 +708,14 @@ export function makeReserve(playerId) {
 }
 
 // Placeholder for game state update function
+// The coin flip for who has priority in the first round, made when a draft
+// starts so both players can see it while drafting. Put on new game states
+// as { priorityPlayer, priorityDecided: true }.
+export function firstPriority(gameMode = 'classic') {
+  const contenders = gameMode === 'ffa3' ? ['player1', 'player2', 'player3'] : ['player1', 'player2'];
+  return { priorityPlayer: contenders[Math.floor(Math.random() * contenders.length)], priorityDecided: true };
+}
+
 export async function processMove(gameState, action, io = null, options = {}) {
   const newState = { ...gameState };
   const returnSteps = !!options.returnSteps;
@@ -772,10 +780,13 @@ export async function processMove(gameState, action, io = null, options = {}) {
       break;
     case 'startBattle':
       newState.phase = 'battle';
-      // Who acts first is decided by a coin flip (the battle screen spins the
-      // priority sign to show it), unless the caller already chose.
+      // Who acts first is decided by a coin flip when the draft starts (the
+      // draft shows it; see firstPriority), unless the caller chose. Games
+      // that began before that flip it here, as they always did.
       if (action.priorityPlayer) {
         newState.priorityPlayer = action.priorityPlayer;
+      } else if (newState.priorityDecided && newState.priorityPlayer) {
+        // already flipped at the start of the draft
       } else {
         const contenders = newState.gameMode === 'ffa3' ? ['player1', 'player2', 'player3'] : ['player1', 'player2'];
         newState.priorityPlayer = contenders[Math.floor(Math.random() * contenders.length)];
