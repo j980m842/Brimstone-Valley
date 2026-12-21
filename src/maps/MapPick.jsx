@@ -1,6 +1,7 @@
 import React from 'react';
 import { MAPS } from '../../shared/maps.js';
 import { getMarketTeam, getEnabledMaps } from './mapSettings.js';
+import { unlockedMaps, mapUnlockNote } from '../unlocks/heroUnlocksClient.js';
 
 // Choosing the map for a game against the computer. "Random" picks from the
 // maps turned on in the Maps menu; any map can also be chosen directly.
@@ -9,6 +10,7 @@ const LOOK = { grand: 'iron', omens: 'arcane', skirmish: 'jade', queen: 'gold', 
 export default function MapPick({ foeName, onPick, onOpenMaps, onBack }) {
   const team = getMarketTeam();
   const enabled = getEnabledMaps();
+  const have = unlockedMaps();
   const randomNote = enabled.length && enabled.length < MAPS.length
     ? `From your ${enabled.length} map${enabled.length === 1 ? '' : 's'} turned on in Maps`
     : 'Any map';
@@ -24,17 +26,19 @@ export default function MapPick({ foeName, onPick, onOpenMaps, onBack }) {
           </span>
         </button>
         {MAPS.map((m) => {
-          const needsTeam = m.id === 'market' && !team;
+          const locked = !have.has(m.id);
+          const needsTeam = !locked && m.id === 'market' && !team;
           return (
             <button
               key={m.id}
               type="button"
-              className={`bv-menu-btn bv-menu-btn--${LOOK[m.id] || 'iron'} foe-btn map-pick-btn${needsTeam ? ' map-pick-btn--locked' : ''}`}
-              onClick={() => (needsTeam ? onOpenMaps() : onPick(m.id))}
+              aria-disabled={locked}
+              className={`bv-menu-btn bv-menu-btn--${LOOK[m.id] || 'iron'} foe-btn map-pick-btn${needsTeam ? ' map-pick-btn--locked' : ''}${locked ? ' foe-btn--locked' : ''}`}
+              onClick={() => (locked ? null : needsTeam ? onOpenMaps() : onPick(m.id))}
             >
               <span className="bv-menu-btn-stack foe-text">
-                <span className="foe-name">{m.name}</span>
-                <span className="bv-menu-btn-note">{needsTeam ? 'Hire your team in Maps first (tap to open)' : m.short}</span>
+                <span className="foe-name">{locked ? `🔒 ${m.name}` : m.name}</span>
+                <span className="bv-menu-btn-note">{locked ? mapUnlockNote(m.id) : needsTeam ? 'Hire your team in Maps first (tap to open)' : m.short}</span>
               </span>
             </button>
           );

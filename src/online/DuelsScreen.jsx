@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { getMarketTeam } from '../maps/mapSettings.js';
-import { MAP_IDS } from '../../shared/maps.js';
+import { getMarketTeam, playableMapIds } from '../maps/mapSettings.js';
 // Games against other players use every map (the Maps menu only shapes
 // Random against the computer).
 import * as api from './asyncApi.js';
@@ -294,7 +293,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     setBusy(true);
     setError('');
     try {
-      const m = await api.createChallenge(localOpenCount, { trial, maps: MAP_IDS, marketTeam: getMarketTeam() });
+      const m = await api.createChallenge(localOpenCount, { trial, maps: playableMapIds(), marketTeam: getMarketTeam() });
       const result = await shareChallenge(m.code, me && me.name);
       setShareState({ code: m.code, result });
       load();

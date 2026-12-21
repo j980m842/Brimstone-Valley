@@ -3,7 +3,7 @@ import { OmensPattern } from './MapBadge.jsx';
 import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
-import { unlockedHeroList } from '../unlocks/heroUnlocksClient.js';
+import { unlockedHeroList, unlockedMaps, mapUnlockNote } from '../unlocks/heroUnlocksClient.js';
 import { MiniTile } from '../DraftBoard.jsx';
 import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, MAPS_EVENT } from './mapSettings.js';
 
@@ -71,6 +71,7 @@ function MarketBuilder({ onDone }) {
 
 export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu' }) {
   const [enabled, setEnabled] = useState(getEnabledMaps);
+  const have = unlockedMaps();
   const [team, setTeam] = useState(getMarketTeam);
   const [building, setBuilding] = useState(false);
   useEffect(() => {
@@ -92,9 +93,20 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
   return (
     <div className="bv-menu duel-screen maps-screen">
       <h1 className="bv-menu-heading">Maps</h1>
-      <div className="lb-small maps-note">When you choose Random for a game against a rival, it picks from the maps turned on here. Games against other players can be on any map.</div>
+      <div className="lb-small maps-note">When you choose Random for a game against a rival, it picks from the maps turned on here. New maps unlock as you level up and beat rivals.</div>
       {MAPS.map((m) => {
         const on = enabled.includes(m.id);
+        if (!have.has(m.id)) {
+          return (
+            <div key={m.id} className={`maps-card maps-card--${m.id} maps-card--off maps-card--locked`} style={m.tint ? { '--map-tint': m.tint } : null}>
+              <div className="maps-card-top">
+                <h2 className="maps-card-name">🔒 {m.name}</h2>
+              </div>
+              <div className="maps-card-short">{m.short}</div>
+              <div className="maps-card-lock">{mapUnlockNote(m.id)}</div>
+            </div>
+          );
+        }
 
         return (
           <div key={m.id} className={`maps-card maps-card--${m.id}${on ? '' : ' maps-card--off'}`} style={m.tint ? { '--map-tint': m.tint } : null}>

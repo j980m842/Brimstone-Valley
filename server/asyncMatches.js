@@ -26,7 +26,7 @@ import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } f
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
 import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
-import { rivalsBeatenIn } from '../shared/heroUnlocks.js';
+import { rivalsBeatenIn, unlockedMapIds } from '../shared/heroUnlocks.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -699,7 +699,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       // Rivals in the challenge go no higher than the player has open (as it stood before this game).
       const ladder = typeof p.createdAt === 'number' && p.createdAt >= RIVAL_LADDER_FROM;
       const maxRival = openRivalLevel(rivalsBeatenIn(before), ladder);
-      const challenge = challengeForDay(day, DRAFTABLE_NAMES, { maxRival });
+      const maps = [...unlockedMapIds({ level: levelFor(totalPoints(before)).level, rivals: rivalsBeatenIn(before), all: !!p.unlockAll })];
+      const challenge = challengeForDay(day, DRAFTABLE_NAMES, { maxRival, maps });
       const milestone = compareProgress(before, after).changes.some((c) => c.reached.length > 0);
       const done = completes(challenge, { ...clean, milestone });
       const wasDone = !!(after.daily && after.daily.last === day);

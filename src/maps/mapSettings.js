@@ -1,7 +1,7 @@
 // Which maps can come up in a normal game, and your Mercenary Market team.
 import { MAP_IDS, checkMarketTeam, teamCost, pickMap, randomMarketTeam, HERO_PRICES } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
-import { unlockedHeroes } from '../unlocks/heroUnlocksClient.js';
+import { unlockedHeroes, unlockedMaps } from '../unlocks/heroUnlocksClient.js';
 
 const ENABLED_KEY = 'bv-maps-enabled';
 const MARKET_KEY = 'bv-market-team';
@@ -10,15 +10,22 @@ export const MAPS_EVENT = 'bv-maps-changed';
 const heroNames = () => new Set(HEROES.filter((h) => h && h.draftable !== false).map((h) => h.name));
 const tell = () => { try { window.dispatchEvent(new Event(MAPS_EVENT)); } catch (e) { /* ignore */ } };
 
+// Turned on in Maps (all by default), and only maps the player has unlocked.
 export function getEnabledMaps() {
+  const have = unlockedMaps();
   try {
     const v = JSON.parse(localStorage.getItem(ENABLED_KEY) || 'null');
-    if (Array.isArray(v)) return v.filter((id) => MAP_IDS.includes(id));
+    if (Array.isArray(v)) return v.filter((id) => MAP_IDS.includes(id) && have.has(id));
   } catch (e) { /* ignore */ }
-  return MAP_IDS.slice(); // all on by default
+  return MAP_IDS.filter((id) => have.has(id));
 }
+// Maps for games against other players: the unlocked ones.
+export const playableMapIds = () => MAP_IDS.filter((id) => unlockedMaps().has(id));
 export function setMapEnabled(id, on) {
-  const now = new Set(getEnabledMaps());
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(ENABLED_KEY) || 'null'); } catch (e) { /* ignore */ }
+  // Keep the choices for maps still locked (so they come on when unlocked).
+  const now = new Set(Array.isArray(saved) ? saved : MAP_IDS);
   if (on) now.add(id); else now.delete(id);
   const list = MAP_IDS.filter((m) => now.has(m));
   try { localStorage.setItem(ENABLED_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }

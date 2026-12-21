@@ -68,3 +68,23 @@ export function rivalsBeatenIn(progress) {
   const cpu = (progress && progress.cpu) || {};
   return Object.keys(cpu).filter((lv) => cpu[lv] && cpu[lv].wins > 0).map(Number);
 }
+
+// Maps unlock on the same events as the first heroes. Everyone starts with
+// Grand Battlefield.
+export const STARTER_MAPS = ['grand'];
+export const MAP_UNLOCKS = [
+  { map: 'skirmish', level: 2 },
+  { map: 'queen', level: 3 },
+  { map: 'omens', rival: 1 },
+  { map: 'market', level: 4 },
+];
+export const MAP_UNLOCK_BY_ID = Object.fromEntries(MAP_UNLOCKS.map((u) => [u.map, u]));
+
+export function unlockedMapIds({ level = 1, rivals = [], all = false } = {}) {
+  const beaten = new Set([...(rivals || [])].map(Number));
+  const out = new Set(STARTER_MAPS);
+  for (const u of MAP_UNLOCKS) {
+    if (all || (u.level != null && level >= u.level) || (u.rival != null && beaten.has(u.rival))) out.add(u.map);
+  }
+  return out;
+}

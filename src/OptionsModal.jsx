@@ -4,7 +4,7 @@ import sfxManager from './SfxManager';
 import { getExperience, setExperience, getShowTrial, setShowTrial } from './experience.js';
 import { applyUnlockKey, isSignedIn } from './achievements/achievementsClient.js';
 import { markHeroesSeen, notifyUnlocksChanged } from './unlocks/heroUnlocksClient.js';
-import { HERO_UNLOCKS } from '../shared/heroUnlocks.js';
+import { HERO_UNLOCKS, MAP_UNLOCKS } from '../shared/heroUnlocks.js';
 import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
 import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail } from './playbackSettings.js';
@@ -100,7 +100,7 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
     setKeyMsg(null);
     try {
       await applyUnlockKey(keyText.trim());
-      markHeroesSeen(HERO_UNLOCKS.map((u) => u.hero));
+      markHeroesSeen([...HERO_UNLOCKS.map((u) => u.hero), ...MAP_UNLOCKS.map((u) => `map:${u.map}`)]);
       notifyUnlocksChanged();
       setKeyText('');
       setKeyMsg({ ok: true, text: 'Every hero is unlocked on this account.' });

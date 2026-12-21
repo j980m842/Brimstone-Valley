@@ -8,7 +8,8 @@ import { cachedAchievements, guestProgress, isSignedIn, ACHIEVEMENTS_EVENT } fro
 import { beatenLevels, LADDER_EVENT } from '../ai/rivalLadder.js';
 import { levelFor, totalPoints } from '../../shared/achievements.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
-import { unlockedHeroNames, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES } from '../../shared/heroUnlocks.js';
+import { unlockedHeroNames, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
+import { MAP_IDS } from '../../shared/maps.js';
 
 export const UNLOCKS_EVENT = 'bv-hero-unlocks';
 const SEEN_KEY = 'bv-heroes-seen'; // { [username or '#guest']: [hero names shown] }
@@ -29,9 +30,30 @@ export function playerLevel() {
 
 export const hasUnlockAll = () => !!(isSignedIn() && (cachedAchievements() || {}).unlockAll);
 
-export function unlockedHeroes() {
+const rivalsBeaten = () => {
   const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress();
-  const rivals = new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]);
+  return new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]);
+};
+
+// Map ids this player has (Grand Battlefield, then MAP_UNLOCKS).
+export function unlockedMaps() {
+  const have = unlockedMapIds({ level: playerLevel(), rivals: rivalsBeaten(), all: hasUnlockAll() });
+  MAP_IDS.forEach((id) => { if (!MAP_UNLOCK_BY_ID[id] && id !== 'grand') have.add(id); });
+  return have;
+}
+export function mapUnlockNote(id) {
+  const u = MAP_UNLOCK_BY_ID[id];
+  if (!u) return '';
+  return u.rival != null ? `Beat ${COMPUTER_NAMES[u.rival]} to unlock` : `Reach level ${u.level} to unlock`;
+}
+export function mapUnlockReason(id) {
+  const u = MAP_UNLOCK_BY_ID[id];
+  if (!u) return '';
+  return u.rival != null ? `For beating ${COMPUTER_NAMES[u.rival]} for the first time` : `For reaching level ${u.level}`;
+}
+
+export function unlockedHeroes() {
+  const rivals = rivalsBeaten();
   const have = unlockedHeroNames({ level: playerLevel(), rivals, all: hasUnlockAll() });
   // Heroes that aren't in the unlock order at all (added later) are open.
   for (const h of HEROES) {
@@ -91,17 +113,32 @@ export function markHeroesSeen(names) {
 export function pendingUnlocks() {
   // An account's level isn't known until the server has answered once.
   if (isSignedIn() && !cachedAchievements()) return [];
+  // Heroes by name; maps as 'map:<id>'. A hero and a map from the same
+  // event come in that order.
   const all = readSeen();
   const key = whoKey();
-  const have = unlockedHeroes();
+  const have = new Set([...unlockedHeroes(), ...[...unlockedMaps()].map((id) => `map:${id}`)]);
   if (!all[key]) {
     all[key] = [...have];
     writeSeen(all);
     return [];
   }
-  if (hasUnlockAll()) return [];
   const seen = new Set(all[key]);
-  return HERO_UNLOCKS.map((u) => u.hero).filter((n) => have.has(n) && !seen.has(n));
+  // Maps were added after heroes: a player seen before then gets the maps
+  // they already have without a screen for each.
+  if (!seen.has('map:grand')) {
+    [...have].filter((n) => n.startsWith('map:')).forEach((n) => seen.add(n));
+    seen.add('map:grand');
+    all[key] = [...seen];
+    writeSeen(all);
+  }
+  if (hasUnlockAll()) return [];
+  const order = [];
+  HERO_UNLOCKS.forEach((u) => {
+    order.push(u.hero);
+    MAP_UNLOCKS.filter((m) => (m.level != null && m.level === u.level) || (m.rival != null && m.rival === u.rival)).forEach((m) => order.push(`map:${m.map}`));
+  });
+  return order.filter((n) => have.has(n) && !seen.has(n));
 }
 
 // Calls back whenever unlocks may have changed.

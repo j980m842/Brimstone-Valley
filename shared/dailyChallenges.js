@@ -161,7 +161,7 @@ export function openRivalLevel(beaten, onLadder = true) {
 // The hero to win with is always one of the starting heroes (everyone has
 // them), and a rival to beat is never above maxRival, the highest one the
 // player has open, so the same day can read differently for two players.
-export function challengeForDay(key, heroNames = [], { maxRival = 8 } = {}) {
+export function challengeForDay(key, heroNames = [], { maxRival = 8, maps = null } = {}) {
   const rand = seeded(dayNumber(key) * 2654435761);
   const total = KIND_WEIGHTS.reduce((n, [, w]) => n + w, 0);
   let roll = rand() * total;
@@ -171,10 +171,15 @@ export function challengeForDay(key, heroNames = [], { maxRival = 8 } = {}) {
     roll -= w;
   }
   if (kind === 'heroWin' && !heroNames.length) kind = 'score';
+  // maps: the map ids the player has unlocked (null: all). The Market
+  // challenge needs the Market; other map challenges fall back to Grand.
+  const mapOk = (id) => !maps || maps.includes(id);
+  if (kind === 'budget' && !mapOk('market')) kind = 'score';
   const starters = STARTER_HEROES.filter((n) => !heroNames.length || heroNames.includes(n)).sort();
   const params = paramsFor(kind, rand, starters.length ? starters : [...heroNames].sort());
   const cap = Math.max(1, Math.min(8, Math.floor(Number(maxRival) || 8)));
   if (typeof params.level === 'number' && params.level > cap) params.level = cap;
+  if (params.map && !mapOk(params.map)) params.map = 'grand';
   return { day: key, kind, params, text: KINDS[kind].text(params) };
 }
 
