@@ -25,7 +25,8 @@ import { createFriends } from './friends.js';
 import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
-import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES } from '../shared/dailyChallenges.js';
+import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
+import { rivalsBeatenIn } from '../shared/heroUnlocks.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -637,9 +638,24 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const progress = p.achievements || {};
     const level = levelFor(totalPoints(progress));
     // createdAt: accounts made from the rival ladder's start climb it (src/ai/rivalLadder.js).
-    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null, createdAt: p.createdAt || null };
+    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null, createdAt: p.createdAt || null, unlockAll: !!p.unlockAll };
   };
   const achievementLimit = limit(120, 60 * 60 * 1000, 'Too many updates. Try again later', byPlayer);
+
+  // The admin key unlocks every hero for an account. Only the key's SHA-256
+  // is kept here (this code is public).
+  const UNLOCK_ALL_KEY_SHA256 = 'b504543539b7c17674d61839c801a5b28254eb251bd8d269b03b6cbfc743448b';
+  const unlockKeyLimit = limit(8, 60 * 60 * 1000, 'Too many tries. Try again later', byPlayer);
+  router.post('/achievements/unlock-all', unlockKeyLimit, handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    const key = String((req.body && req.body.key) || '').trim().slice(0, 200);
+    const hash = crypto.createHash('sha256').update(key).digest();
+    const want = Buffer.from(UNLOCK_ALL_KEY_SHA256, 'hex');
+    if (!key || !crypto.timingSafeEqual(hash, want)) throw new HttpError(403, 'That key is not right');
+    if (!p.unlockAll) { p.unlockAll = true; savePlayers(); }
+    return { ok: true, ...achievementView(p) };
+  }));
 
   router.get('/achievements', handler((req) => {
     const p = authPlayer(req);
@@ -680,7 +696,10 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     let daily = null;
     const day = typeof game.day === 'string' ? game.day : null;
     if (day && dayIsCurrent(day)) {
-      const challenge = challengeForDay(day, DRAFTABLE_NAMES);
+      // Rivals in the challenge go no higher than the player has open (as it stood before this game).
+      const ladder = typeof p.createdAt === 'number' && p.createdAt >= RIVAL_LADDER_FROM;
+      const maxRival = openRivalLevel(rivalsBeatenIn(before), ladder);
+      const challenge = challengeForDay(day, DRAFTABLE_NAMES, { maxRival });
       const milestone = compareProgress(before, after).changes.some((c) => c.reached.length > 0);
       const done = completes(challenge, { ...clean, milestone });
       const wasDone = !!(after.daily && after.daily.last === day);

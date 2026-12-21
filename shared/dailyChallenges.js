@@ -1,3 +1,4 @@
+import { STARTER_HEROES } from './heroUnlocks.js';
 // Daily challenges: one puzzle a day, the same for everyone, picked from the
 // date. Finish it in any game that counts (vs the computer, a duel, or an
 // online match) to keep your streak going.
@@ -143,8 +144,24 @@ function paramsFor(kind, rand, heroNames) {
   }
 }
 
+// The rival ladder (src/ai/rivalLadder.js): accounts made from this time
+// beat rivals in order, so only some are open to them.
+export const RIVAL_LADDER_FROM = Date.parse('2026-12-19T22:46:00Z');
+// The highest rival level open to a player: 8 off the ladder, else one past
+// the run of rivals beaten in order from Dimwick.
+export function openRivalLevel(beaten, onLadder = true) {
+  if (!onLadder) return 8;
+  const b = new Set([...(beaten || [])].map(Number));
+  let lv = 1;
+  while (lv < 8 && b.has(lv)) lv += 1;
+  return lv;
+}
+
 // The challenge for a day. heroNames: the heroes that can be drafted.
-export function challengeForDay(key, heroNames = []) {
+// The hero to win with is always one of the starting heroes (everyone has
+// them), and a rival to beat is never above maxRival, the highest one the
+// player has open, so the same day can read differently for two players.
+export function challengeForDay(key, heroNames = [], { maxRival = 8 } = {}) {
   const rand = seeded(dayNumber(key) * 2654435761);
   const total = KIND_WEIGHTS.reduce((n, [, w]) => n + w, 0);
   let roll = rand() * total;
@@ -154,7 +171,10 @@ export function challengeForDay(key, heroNames = []) {
     roll -= w;
   }
   if (kind === 'heroWin' && !heroNames.length) kind = 'score';
-  const params = paramsFor(kind, rand, [...heroNames].sort());
+  const starters = STARTER_HEROES.filter((n) => !heroNames.length || heroNames.includes(n)).sort();
+  const params = paramsFor(kind, rand, starters.length ? starters : [...heroNames].sort());
+  const cap = Math.max(1, Math.min(8, Math.floor(Number(maxRival) || 8)));
+  if (typeof params.level === 'number' && params.level > cap) params.level = cap;
   return { day: key, kind, params, text: KINDS[kind].text(params) };
 }
 

@@ -37,7 +37,9 @@ import { flushPending as flushAchievements } from './achievements/achievementsCl
 import LeaderboardScreen from './online/LeaderboardScreen.jsx';
 import FriendsScreen from './online/FriendsScreen.jsx';
 import { setRelaySocket, describeGame } from './online/gameRelay.js';
-import { syncExperience, watchIdentityForExperience, usesStarterHeroes } from './experience.js';
+import { syncExperience, watchIdentityForExperience } from './experience.js';
+import { unlockedHeroList } from './unlocks/heroUnlocksClient.js';
+import HeroUnlockCelebration from './unlocks/HeroUnlockCelebration.jsx';
 import UpdateBanner from './UpdateBanner.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
 
@@ -931,8 +933,8 @@ function App() {
       if (dailySetup.hero) setup = { ...setup, includeHeroes: [dailySetup.hero] };
       setDailySetup(null);
     }
-    // New players draft from the 16 starting heroes (see experience.js).
-    if (usesStarterHeroes()) setup = { ...setup, starter: true };
+    // Players draft from the heroes they've unlocked (src/unlocks/heroUnlocksClient.js).
+    setup = { ...setup, heroPool: unlockedHeroList().map((h) => h.name) };
     newLocalSocket.emit('resetGame', setup);
     
     setCurrentScreen('draft');
@@ -1062,6 +1064,8 @@ function App() {
   return (
     <div className={`app-container${watching && currentScreen === 'draft' ? ' fr-watching' : ''}`}>
       <UpdateBanner />
+      {/* A newly unlocked hero: its own screen, and the full card to read. */}
+      <HeroUnlockCelebration />
       {/* Static Background Image */}
       <img
         className="video-background"

@@ -90,8 +90,9 @@ export const noteGameFinished = () => {
   try { localStorage.setItem(GAMES_KEY, String(n)); } catch (e) {}
   return n;
 };
-// Ask about the full hero cast after this game?
-export const shouldAskFullCast = () => usesStarterHeroes() && getGamesFinished() >= FULL_CAST_ASK_AFTER;
+// Ask about the full hero cast after this game? Not any more: heroes are
+// unlocked by levels and rivals now (src/unlocks), so the setting does nothing.
+export const shouldAskFullCast = () => false;
 
 // Finishing Trial by Fire takes the "Start here" mark off it (the hero limit stays).
 export const isTrialDone = () => {

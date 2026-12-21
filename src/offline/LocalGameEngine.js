@@ -32,6 +32,7 @@
 
 import { processMove, makeEmptyMain, makeReserve, firstPriority } from '../../shared/gameLogic.js';
 import { applyMapToNewGame } from '../../shared/mapSetup.js';
+import { teamSize } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
@@ -369,13 +370,23 @@ class LocalGameEngine {
     // New players (payload.starter): the same 16 starting heroes on every
     // map, and no bans, since 16 heroes can't cover both bans and picks.
     const isStarter = !isTrial && !isFfa3 && !!(payload && payload.starter);
+    // Unlocked heroes (payload.heroPool: names): the draft uses only those.
+    // Until there are enough for bans as well as picks, there are no bans.
+    const poolNames = !isTrial && !isFfa3 && payload && Array.isArray(payload.heroPool) ? new Set(payload.heroPool) : null;
+    const unlockedPool = poolNames ? DRAFTABLE_HEROES.filter((h) => poolNames.has(h.name)) : null;
+    const size = teamSize(payload && payload.mapId);
+    const picksNeeded = 2 * (size.total - (size.preplaced || 0));
+    const useUnlocked = !!(unlockedPool && unlockedPool.length >= picksNeeded);
+    const unlockedNoBans = useUnlocked && unlockedPool.length < 2 * picksNeeded + 2;
     // Sample heroes for the draft pool
     const availableHeroes = (isTrial || isStarter)
       ? sampleHeroes(trialHeroes(), TRIAL_POOL_SIZE)
-      : sampleHeroes(
-        DRAFTABLE_HEROES,
-        isFfa3 ? FFA3_DRAFT_POOL_SIZE : CLASSIC_DRAFT_POOL_SIZE
-      );
+      : useUnlocked
+        ? sampleHeroes(unlockedPool, Math.min(unlockedPool.length, CLASSIC_DRAFT_POOL_SIZE))
+        : sampleHeroes(
+          DRAFTABLE_HEROES,
+          isFfa3 ? FFA3_DRAFT_POOL_SIZE : CLASSIC_DRAFT_POOL_SIZE
+        );
     // Daily challenge: make sure its hero is in the pool.
     if (!isTrial && payload && Array.isArray(payload.includeHeroes)) {
       for (const name of payload.includeHeroes) {
@@ -399,7 +410,8 @@ class LocalGameEngine {
       ...firstPriority(this.gameMode),
       gameMode: this.gameMode,
       ...(isTrial ? { trial: true } : {}),
-      ...(isStarter ? { starter: true, noBans: true } : {})
+      ...(isStarter ? { starter: true, noBans: true } : {}),
+      ...(unlockedNoBans ? { noBans: true } : {})
     };
     // Maps (not for Trial or 3-player games).
     if (!isTrial && !isFfa3 && payload && payload.mapId) {

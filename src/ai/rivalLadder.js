@@ -1,3 +1,4 @@
+import { RIVAL_LADDER_FROM } from '../../shared/dailyChallenges.js';
 // The rival ladder: new players unlock the rivals one at a time, by beating
 // the one below. Level 1 (Dimwick) is always open.
 //
@@ -15,7 +16,7 @@ import { COMPUTERS } from './computers.js';
 import { getIdentity } from '../online/asyncApi.js';
 import { cachedAchievements } from '../achievements/achievementsClient.js';
 
-export const LADDER_FROM = Date.parse('2026-12-19T22:46:00Z');
+export const LADDER_FROM = RIVAL_LADDER_FROM;
 const DEVICE_KEY = 'bv-rival-ladder'; // 'open' or 'ladder', decided once per device
 const BEATEN_KEY = 'bv-rivals-beaten'; // { [username or '#guest']: [levels] }
 export const LADDER_EVENT = 'bv-rival-ladder';

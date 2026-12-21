@@ -8,6 +8,7 @@ import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
 import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
 import { ACHIEVEMENTS_EVENT } from './achievements/achievementsClient.js';
+import { onlineStatus, watchUnlocks, ONLINE_LEVEL } from './unlocks/heroUnlocksClient.js';
 
 export default function StartScreen({ onSelectMode, onMatchFound, onAccount, socket, onlineUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
@@ -19,6 +20,8 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
   const [showOptions, setShowOptions] = useState(false);
   const [showBugReport, setShowBugReport] = useState(false);
   const [daily, setDaily] = useState(() => dailyStatus());
+  const [online, setOnline] = useState(() => onlineStatus());
+  useEffect(() => watchUnlocks(() => setOnline(onlineStatus())), []);
   useEffect(() => {
     const refresh = () => setDaily(dailyStatus());
     window.addEventListener(DAILY_EVENT, refresh);
@@ -224,13 +227,22 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
           </button>
 
           <button
-            className="bv-menu-btn bv-menu-btn--tide"
+            className={`bv-menu-btn bv-menu-btn--tide${online.open ? '' : ' bv-menu-btn--locked'}`}
+            aria-disabled={!online.open}
             onClick={() => {
+              if (!online.open) return;
               musicManager.tryPlay();
               setShowOnlineMenu(true);
             }}
           >
-            Multiplayer Online
+            {online.open ? 'Multiplayer Online' : (
+              <span className="bv-menu-btn-stack">
+                <span>🔒 Multiplayer Online</span>
+                <span className="bv-menu-btn-note">
+                  {[online.beatMnemos ? null : 'Beat Mnemos', online.level >= ONLINE_LEVEL ? null : `Reach level ${ONLINE_LEVEL} (you're ${online.level})`].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+            )}
           </button>
 
           <button className="bv-menu-back" onClick={() => setMenuView('main')}>

@@ -72,13 +72,38 @@ export const tracksFor = (progress) => [
   ...topHeroes(progress).map(heroTrack),
 ];
 
-export function totalPoints(progress) {
+// XP: achievement points count double, plus XP for every game played and
+// every daily challenge finished. Levels unlock heroes (shared/heroUnlocks.js).
+export const ACHIEVEMENT_XP_MULTIPLIER = 2;
+export const XP_PER_WIN = 10;
+export const XP_PER_LOSS = 3;
+export const XP_PER_DAILY = 150;
+
+export const achievementPoints = (progress) => {
   const p = progress || {};
   return tracksFor(p).reduce((n, t) => n + pointsFor(t, tiersReached(t, t.value(p))), 0);
+};
+export const playXp = (progress) => {
+  const p = progress || {};
+  const wins = Math.max(0, p.wins || 0);
+  const losses = Math.max(0, (p.games || 0) - wins);
+  return wins * XP_PER_WIN + losses * XP_PER_LOSS;
+};
+export const dailyXp = (progress) => XP_PER_DAILY * Math.max(0, (progress && progress.daily && progress.daily.total) || 0);
+
+export function totalPoints(progress) {
+  return achievementPoints(progress) * ACHIEVEMENT_XP_MULTIPLIER + playXp(progress) + dailyXp(progress);
 }
 
-// Level n needs 25·n·(n−1) points: 50 for level 2, 150 for 3, 300 for 4…
-export const pointsForLevel = (level) => 25 * level * (level - 1);
+// XP for each level: going from level n to n+1 costs 50·n, at most 500.
+// So level 2 needs 50, level 5 500, level 11 2750, then 500 more per level.
+const LEVEL_STEP = 50;
+const LEVEL_STEP_MAX = 500;
+export const pointsForLevel = (level) => {
+  let total = 0;
+  for (let n = 1; n < level; n += 1) total += Math.min(LEVEL_STEP_MAX, LEVEL_STEP * n);
+  return total;
+};
 export function levelFor(points) {
   let level = 1;
   while (pointsForLevel(level + 1) <= points) level += 1;

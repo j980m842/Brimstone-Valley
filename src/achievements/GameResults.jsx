@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { recordGame } from './achievementsClient.js';
+import { XP_PER_DAILY } from '../../shared/achievements.js';
 import { getSpellById } from '../spells.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
@@ -50,7 +51,7 @@ export function LevelBar({ level, before }) {
     <div className={`ach-level${up ? ' ach-level--up' : ''}`}>
       <div className="ach-level-top">
         <span className="ach-level-num">{up ? `Level up! Level ${level.level}` : `Level ${level.level}`}</span>
-        <span className="ach-level-pts">{fmt(level.points)} / {fmt(level.to)} points</span>
+        <span className="ach-level-pts">{before && level.points > before.points ? <b className="ach-level-gain">+{fmt(level.points - before.points)} XP · </b> : null}{fmt(level.points)} / {fmt(level.to)} XP</span>
       </div>
       <div className="ach-bar"><div className="ach-bar-now" style={{ width: `${pct}%` }} /></div>
     </div>
@@ -109,6 +110,7 @@ export default function GameResults({ game, onAccount }) {
             {shown.daily.justDone ? 'Daily challenge complete!' : shown.daily.done ? 'Daily challenge done for today' : 'Daily challenge not finished yet'}
           </div>
           <div className="daily-result-text">{shown.daily.text}</div>
+          {shown.daily.justDone ? <div className="daily-result-xp">+{XP_PER_DAILY} XP</div> : <div className="daily-result-reward">Finish it for +{XP_PER_DAILY} XP</div>}
           {shown.daily.done ? (
             <div className="daily-result-streak">🔥 {shown.daily.streak} {shown.daily.streak === 1 ? 'day' : 'days'} in a row · longest {shown.daily.best}</div>
           ) : null}
@@ -120,12 +122,12 @@ export default function GameResults({ game, onAccount }) {
           {shown.changes.slice(0, 8).map((c) => <TrackBar key={c.id} change={c} />)}
         </div>
       ) : null}
-      {shown && !shown.guest ? <LevelBar level={shown.levelAfter} before={shown.levelBefore} /> : null}
+      {shown ? <LevelBar level={shown.levelAfter} before={shown.levelBefore} /> : null}
 
       {shown && shown.guest ? (
         <div className="ach-guest">
-          Playing as a guest: this progress isn’t saved, so every game starts over.
-          {onAccount ? <button type="button" className="lb-link" onClick={onAccount}>Make an account to keep your achievements</button> : null}
+          Playing as a guest: your level and heroes are kept on this device only.
+          {onAccount ? <button type="button" className="lb-link" onClick={onAccount}>Make an account to keep them everywhere</button> : null}
         </div>
       ) : shown && shown.offline ? (
         <div className="ach-guest">Couldn’t reach the server: this game is saved on this device and will be added next time.</div>

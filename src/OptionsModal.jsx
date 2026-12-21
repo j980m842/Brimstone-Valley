@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import musicManager from './MusicManager';
 import sfxManager from './SfxManager';
 import { getExperience, setExperience } from './experience.js';
+import { applyUnlockKey, isSignedIn } from './achievements/achievementsClient.js';
+import { markHeroesSeen, notifyUnlocksChanged } from './unlocks/heroUnlocksClient.js';
+import { HERO_UNLOCKS } from '../shared/heroUnlocks.js';
 import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
 import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail } from './playbackSettings.js';
@@ -84,6 +87,28 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   const [logDetail, setLogDetailState] = useState(getLogDetail());
   const [showBugReport, setShowBugReport] = useState(false);
   const chooseExperience = (v) => { setExperienceState(v); setExperience(v); };
+  // The admin key: every hero unlocked for this account.
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [keyText, setKeyText] = useState('');
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyMsg, setKeyMsg] = useState(null);
+  const submitKey = async (e) => {
+    e.preventDefault();
+    if (!keyText.trim() || keyBusy) return;
+    setKeyBusy(true);
+    setKeyMsg(null);
+    try {
+      await applyUnlockKey(keyText.trim());
+      markHeroesSeen(HERO_UNLOCKS.map((u) => u.hero));
+      notifyUnlocksChanged();
+      setKeyText('');
+      setKeyMsg({ ok: true, text: 'Every hero is unlocked on this account.' });
+    } catch (err) {
+      setKeyMsg({ ok: false, text: (err && err.message) || 'That key did not work.' });
+    } finally {
+      setKeyBusy(false);
+    }
+  };
 
   // Update music manager when settings change
   const handleMusicTypeChange = (type) => {
@@ -236,8 +261,11 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
 
         {/* Hero cast: 'new' (Beginner, the 16 starting heroes) or 'experienced' (Full cast) */}
         <div style={inGame ? { display: 'none' } : sectionStyle}>
-          <label style={labelStyle}>🛡️ Hero cast</label>
-          <div style={toggleContainerStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <label style={labelStyle}>🛡️ Hero cast</label>
+            <button type="button" className="opt-key-btn" aria-label="Enter a key" title="Enter a key" onClick={() => { setKeyOpen((v) => !v); setKeyMsg(null); }}>🔑</button>
+          </div>
+          <div style={{ ...toggleContainerStyle, opacity: 0.45, pointerEvents: 'none' }}>
             {[{ value: 'new', label: 'Beginner' }, { value: 'experienced', label: 'Full cast' }].map((o) => (
               <button key={o.value} style={toggleButtonStyle(experience === o.value)} onClick={() => chooseExperience(o.value)}>
                 {o.label}
@@ -245,8 +273,19 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
             ))}
           </div>
           <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#888' }}>
-            Beginner: you draft from the 16 starting heroes. Choose Full cast when you're ready for every hero.
+            Heroes now unlock as you level up and beat rivals, so this setting is off for now.
           </div>
+          {keyOpen ? (
+            <form className="opt-key-form" onSubmit={submitKey}>
+              {isSignedIn() ? (
+                <>
+                  <input className="opt-key-input" type="password" autoComplete="off" placeholder="Key" value={keyText} onChange={(e) => setKeyText(e.target.value)} />
+                  <button type="submit" className="opt-key-go" disabled={!keyText.trim() || keyBusy}>{keyBusy ? '…' : 'Unlock'}</button>
+                </>
+              ) : <div className="opt-key-msg">Sign in to an account to use a key.</div>}
+              {keyMsg ? <div className={`opt-key-msg${keyMsg.ok ? ' opt-key-msg--ok' : ''}`}>{keyMsg.text}</div> : null}
+            </form>
+          ) : null}
         </div>
 
         {/* Music Type Toggle */}

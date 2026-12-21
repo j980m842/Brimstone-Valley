@@ -4,12 +4,15 @@
 import { HEROES } from '../heroes.js';
 import { challengeForDay, dayKey, completes, addDaily, currentStreak, doneToday } from '../../shared/dailyChallenges.js';
 import { isSignedIn, cachedAchievements } from '../achievements/achievementsClient.js';
+import { highestOpenLevel } from '../ai/rivalLadder.js';
 
 const GUEST_KEY = 'bv-daily-guest';
 export const DAILY_EVENT = 'bv-daily';
 
 export const draftableHeroNames = () => HEROES.filter((h) => h && h.name && h.draftable !== false).map((h) => h.name);
-export const todaysChallenge = (date = new Date()) => challengeForDay(dayKey(date), draftableHeroNames());
+// Rivals above the highest one this player has open aren't asked for.
+const maxRival = () => { try { return highestOpenLevel(); } catch (e) { return 8; } };
+export const todaysChallenge = (date = new Date()) => challengeForDay(dayKey(date), draftableHeroNames(), { maxRival: maxRival() });
 
 const readGuest = () => { try { return JSON.parse(localStorage.getItem(GUEST_KEY) || 'null') || {}; } catch (e) { return {}; } };
 const writeGuest = (p) => { try { localStorage.setItem(GUEST_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ } };
@@ -39,7 +42,7 @@ export function dailyStatus(date = new Date()) {
 // decides and saves it; this is the guest's copy and the offline guess.)
 export function checkGameLocally(game, { milestone = false, save = false } = {}) {
   const today = game && game.day ? game.day : dayKey();
-  const challenge = challengeForDay(today, draftableHeroNames());
+  const challenge = challengeForDay(today, draftableHeroNames(), { maxRival: maxRival() });
   const before = dailyProgress();
   const wasDone = doneToday(before, today);
   const done = completes(challenge, { ...game, milestone });

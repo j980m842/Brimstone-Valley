@@ -1,8 +1,7 @@
 // Which maps can come up in a normal game, and your Mercenary Market team.
 import { MAP_IDS, checkMarketTeam, teamCost, pickMap, randomMarketTeam, HERO_PRICES } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
-import { usesStarterHeroes } from '../experience.js';
-import { TRIAL_HERO_NAMES } from '../trial/trialHeroes.js';
+import { unlockedHeroes } from '../unlocks/heroUnlocksClient.js';
 
 const ENABLED_KEY = 'bv-maps-enabled';
 const MARKET_KEY = 'bv-market-team';
@@ -62,8 +61,8 @@ export function gameSetupForMap(mapId) {
   const team = getMarketTeam();
   if (mapId !== 'market') return { mapId };
   if (!team) return null;
-  // New players: the computer hires from the 16 starting heroes too.
-  const starter = usesStarterHeroes() ? new Set(TRIAL_HERO_NAMES) : null;
-  const ai = randomMarketTeam(Object.keys(HERO_PRICES).filter((n) => heroNames().has(n) && (!starter || starter.has(n))));
+  // The computer hires from the heroes the player has unlocked too.
+  const have = unlockedHeroes();
+  const ai = randomMarketTeam(Object.keys(HERO_PRICES).filter((n) => heroNames().has(n) && have.has(n)));
   return { mapId, marketTeams: { player1: team, player2: ai, cost: { player1: teamCost(team), player2: teamCost(ai) } } };
 }
