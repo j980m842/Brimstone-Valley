@@ -1,25 +1,9 @@
-// Trial by Fire (the guided first game) drafts from this fixed list of 16
-// heroes, picked by hand as the beginner set. Change it here.
+// Trial by Fire (the guided first game) drafts from the starting heroes.
 import { HEROES } from '../heroes.js';
+import { STARTER_HEROES } from '../../shared/heroUnlocks.js';
 
-export const TRIAL_HERO_NAMES = [
-  'Lancer',
-  'Axeman',
-  'Archer',
-  'Drunkard',
-  'Blacksmith',
-  'Alchemist',
-  'Paladin',
-  'Sorceress',
-  'Angel',
-  'Thief',
-  'Inn Keeper',
-  'Prisoner',
-  'Elder',
-  'Dark Mage',
-  'Ice Mage',
-  'Warrior',
-];
+// The 14 starting heroes everyone has (shared/heroUnlocks.js).
+export const TRIAL_HERO_NAMES = [...STARTER_HEROES];
 
 export const TRIAL_POOL_SIZE = TRIAL_HERO_NAMES.length;
 

@@ -18,11 +18,11 @@ const heroNamed = (name) => HEROES.find(h => h && h.name === name);
 //
 //   Their board          front: Paladin(0) Thief(1) Ice Mage(2)
 //                        middle: Drunkard(1)   back: Blacksmith(2)
-//   Your board           front: Warrior(0) Dark Mage(2)
-//                        middle: Axeman(0) Archer(1)   back: Sorceress(1)
+//   Your board           front: Warrior(0)
+//                        middle: Axeman(0) Archer(1) Prisoner(2)   back: Sorceress(1)
 const CAST = {
   w: { side: 'me', row: 0, lane: 0, name: 'Warrior' },
-  dm: { side: 'me', row: 0, lane: 2, name: 'Dark Mage' },
+  pr: { side: 'me', row: 1, lane: 2, name: 'Prisoner' },
   ax: { side: 'me', row: 1, lane: 0, name: 'Axeman' },
   ar: { side: 'me', row: 1, lane: 1, name: 'Archer' },
   so: { side: 'me', row: 2, lane: 1, name: 'Sorceress' },
@@ -32,7 +32,7 @@ const CAST = {
   dr: { side: 'them', row: 1, lane: 1, name: 'Drunkard' },
   bs: { side: 'them', row: 2, lane: 2, name: 'Blacksmith' },
 };
-const MINE = ['w', 'dm', 'ax', 'ar', 'so'];
+const MINE = ['w', 'pr', 'ax', 'ar', 'so'];
 const THEIRS = ['pa', 'th', 'im', 'dr', 'bs'];
 // The whole cast with real Health/Armor/Speed, Energy 0, plus any changes.
 const board = (changes = {}) => {
@@ -57,14 +57,14 @@ export const HEALTH = {
 };
 
 // Axeman's Axe Throw (5, a projectile down its column) meets Paladin's 4
-// Armor; then Dark Mage's Drain (most Armor, ignores Armor).
+// Armor; then Prisoner's Usurp (6 at the most Armor, ignores Armor).
 export const ARMOR = {
-  show: ['hp', 'armor'], focus: ['ax', 'dm', 'pa'],
+  show: ['hp', 'armor'], focus: ['ax', 'pr', 'pa'],
   heroes: board(),
   steps: [
     { ms: 1000, say: 'Paladin has 4 Armor (grey).' },
     { ms: 2000, shot: { from: 'ax', to: 'pa', power: 5 }, float: [{ at: 'pa', text: '−1', kind: 'dmg' }], set: { pa: { hp: 7 } }, say: 'A 5 Attack Power hit: Armor blocks 4, so 1 gets through.' },
-    { ms: 2000, shot: { from: 'dm', to: 'pa', power: 5 }, float: [{ at: 'pa', text: '−5', kind: 'dmg' }], set: { pa: { hp: 2 } }, say: 'A spell that ignores Armor: all 5 get through.' },
+    { ms: 2000, shot: { from: 'pr', to: 'pa', power: 6 }, float: [{ at: 'pa', text: '−6', kind: 'dmg' }], set: { pa: { hp: 1 } }, say: 'A spell that ignores Armor: all 6 get through.' },
   ],
 };
 
@@ -187,7 +187,7 @@ export const CASCADE = {
   // Two of yours cast in a row, then two of theirs: the sides do not take
   // turns, the most Energy simply goes next. Each caster's spell costs all
   // it has, so no one is left able to cast again and there are no ties.
-  heroes: board({ so: { en: 5 }, ax: { en: 4 }, pa: { en: 3 }, th: { en: 2 }, w: { en: 1 }, dm: { en: 0 }, ar: { en: 1 }, im: { en: 0 }, dr: { en: 1 }, bs: { en: 0 } }),
+  heroes: board({ so: { en: 5 }, ax: { en: 4 }, pa: { en: 3 }, th: { en: 2 }, w: { en: 1 }, pr: { en: 0 }, ar: { en: 1 }, im: { en: 0 }, dr: { en: 1 }, bs: { en: 0 } }),
   // Whoever casts next has its Energy number grown and its tile lit from the
   // moment it is next, so there is time to see it is the most Energy; then
   // its spell goes off and the Energy drops.
@@ -251,7 +251,7 @@ export const WINNING = {
     { ms: 1200, say: 'Knock out every enemy in their Combat area.' },
     { ms: 800, shot: { from: 'w', to: 'pa' }, set: { pa: { fallen: true } } },
     { ms: 800, shot: { from: 'so', to: 'th' }, set: { th: { fallen: true } } },
-    { ms: 800, shot: { from: 'dm', to: 'im' }, set: { im: { fallen: true } } },
+    { ms: 800, shot: { from: 'pr', to: 'im' }, set: { im: { fallen: true } } },
     { ms: 800, shot: { from: 'ar', to: 'dr' }, set: { dr: { fallen: true } } },
     { ms: 800, shot: { from: 'ax', to: 'bs' }, set: { bs: { fallen: true } } },
     { ms: 1800, big: 'Victory!', say: 'Heroes still in their Reserve don’t count.' },

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import musicManager from './MusicManager';
 import sfxManager from './SfxManager';
-import { getExperience, setExperience } from './experience.js';
+import { getExperience, setExperience, getShowTrial, setShowTrial } from './experience.js';
 import { applyUnlockKey, isSignedIn } from './achievements/achievementsClient.js';
 import { markHeroesSeen, notifyUnlocksChanged } from './unlocks/heroUnlocksClient.js';
 import { HERO_UNLOCKS } from '../shared/heroUnlocks.js';
@@ -87,6 +87,7 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   const [logDetail, setLogDetailState] = useState(getLogDetail());
   const [showBugReport, setShowBugReport] = useState(false);
   const chooseExperience = (v) => { setExperienceState(v); setExperience(v); };
+  const [showTrial, setShowTrialState] = useState(getShowTrial());
   // The admin key: every hero unlocked for this account.
   const [keyOpen, setKeyOpen] = useState(false);
   const [keyText, setKeyText] = useState('');
@@ -286,6 +287,21 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
               {keyMsg ? <div className={`opt-key-msg${keyMsg.ok ? ' opt-key-msg--ok' : ''}`}>{keyMsg.text}</div> : null}
             </form>
           ) : null}
+        </div>
+
+        {/* Trial by Fire leaves the Play menu once played; this brings it back. */}
+        <div style={inGame ? { display: 'none' } : sectionStyle}>
+          <label style={labelStyle}>🔥 Trial by Fire on the Play menu</label>
+          <div style={toggleContainerStyle}>
+            {[{ value: false, label: 'Hidden' }, { value: true, label: 'Shown' }].map((o) => (
+              <button key={o.label} style={toggleButtonStyle(showTrial === o.value)} onClick={() => { setShowTrialState(o.value); setShowTrial(o.value); }}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#888' }}>
+            The guided first game. It's always on the menu until you've played it once.
+          </div>
         </div>
 
         {/* Music Type Toggle */}

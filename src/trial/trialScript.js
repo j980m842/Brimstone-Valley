@@ -32,7 +32,7 @@ export const TRIAL_NOTE = 'Start here';
 // Draft: before the first pick.
 export const DRAFT_INTRO = [
   { title: TRIAL_NAME, at: 'center', text: 'Pick seven heroes. Each one goes straight onto your board, where it will fight. We’ll show you the rest as you go.' },
-  { title: 'The draft', anchor: POOL, place: 'above', text: 'You and your opponent take turns picking from these 16 heroes until you each have seven.' },
+  { title: 'The draft', anchor: POOL, place: 'above', text: 'You and your opponent take turns picking from these 14 heroes until you each have seven.' },
 ];
 export const DRAFT_PICK_PROMPT = { title: 'Your first pick', anchor: POOL, place: 'above', text: 'Tap any hero below to pick it.' };
 export const DRAFT_WAIT_PROMPT = { title: 'Your opponent picks first', anchor: POOL, place: 'above', text: 'When it’s your turn, tap any hero below to pick it.' };

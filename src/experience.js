@@ -102,3 +102,13 @@ export const markTrialDone = () => {
   try { localStorage.setItem(TRIAL_DONE_KEY, '1'); } catch (e) {}
   try { window.dispatchEvent(new Event(EVENT)); } catch (e) {}
 };
+
+// Once played, Trial by Fire leaves the Play menu; Options can bring it back.
+const SHOW_TRIAL_KEY = 'bv-show-trial';
+export const getShowTrial = () => {
+  try { return localStorage.getItem(SHOW_TRIAL_KEY) === '1'; } catch (e) { return false; }
+};
+export const setShowTrial = (on) => {
+  try { localStorage.setItem(SHOW_TRIAL_KEY, on ? '1' : '0'); } catch (e) {}
+  try { window.dispatchEvent(new Event(EVENT)); } catch (e) {}
+};
