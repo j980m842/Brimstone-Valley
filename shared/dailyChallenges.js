@@ -39,17 +39,19 @@ function seeded(seed) {
 }
 const choose = (rand, list) => list[Math.floor(rand() * list.length)];
 
-// ---- the computers (levels 1-8), named in src/ai/computers.js ----
+// ---- the computers (levels 1-9), named in src/ai/computers.js ----
 // The server can't import the game's computer code, so the names live here too.
-export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Perplexa', 6: 'Vaultmind', 7: 'Sapiento', 8: 'Mnemos' };
-export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7, cpu8: 8 };
+export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Perplexa', 6: 'Vaultmind', 7: 'Sapiento', 8: 'Mnemos', 9: 'Hokmash' };
+// How many rivals there are (the top level).
+export const RIVAL_COUNT = Object.keys(COMPUTER_NAMES).length;
+export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7, cpu8: 8, cpu9: 9 };
 const cpuName = (level) => `${COMPUTER_NAMES[level]} (level ${level})`;
 const mapName = (id) => (MAPS.find((m) => m.id === id) || {}).name || id;
 
 // ---- the kinds of challenge ----
 // Each: text(params), check(game, params) -> true when this game completes it.
 // `game` is a gameSummary (shared/gameStats.js) plus:
-//   mode: 'cpu' | 'duel' | 'online', cpuLevel: 1-8 (vs the computer),
+//   mode: 'cpu' | 'duel' | 'online', cpuLevel: 1-RIVAL_COUNT (vs the computer),
 //   milestone: true when the game reached a new achievement milestone.
 const won = (g) => !!(g && g.won);
 const score = (g) => Number(g && g.score) || 0;
@@ -147,13 +149,13 @@ function paramsFor(kind, rand, heroNames) {
 // The rival ladder (src/ai/rivalLadder.js): accounts made from this time
 // beat rivals in order, so only some are open to them.
 export const RIVAL_LADDER_FROM = Date.parse('2026-12-19T22:46:00Z');
-// The highest rival level open to a player: 8 off the ladder, else one past
+// The highest rival level open to a player: the top one off the ladder, else one past
 // the run of rivals beaten in order from Dimwick.
 export function openRivalLevel(beaten, onLadder = true) {
-  if (!onLadder) return 8;
+  if (!onLadder) return RIVAL_COUNT;
   const b = new Set([...(beaten || [])].map(Number));
   let lv = 1;
-  while (lv < 8 && b.has(lv)) lv += 1;
+  while (lv < RIVAL_COUNT && b.has(lv)) lv += 1;
   return lv;
 }
 
@@ -161,7 +163,7 @@ export function openRivalLevel(beaten, onLadder = true) {
 // The hero to win with is always one of the starting heroes (everyone has
 // them), and a rival to beat is never above maxRival, the highest one the
 // player has open, so the same day can read differently for two players.
-export function challengeForDay(key, heroNames = [], { maxRival = 8, maps = null } = {}) {
+export function challengeForDay(key, heroNames = [], { maxRival = RIVAL_COUNT, maps = null } = {}) {
   const rand = seeded(dayNumber(key) * 2654435761);
   const total = KIND_WEIGHTS.reduce((n, [, w]) => n + w, 0);
   let roll = rand() * total;
@@ -177,7 +179,7 @@ export function challengeForDay(key, heroNames = [], { maxRival = 8, maps = null
   if (kind === 'budget' && !mapOk('market')) kind = 'score';
   const starters = STARTER_HEROES.filter((n) => !heroNames.length || heroNames.includes(n)).sort();
   const params = paramsFor(kind, rand, starters.length ? starters : [...heroNames].sort());
-  const cap = Math.max(1, Math.min(8, Math.floor(Number(maxRival) || 8)));
+  const cap = Math.max(1, Math.min(RIVAL_COUNT, Math.floor(Number(maxRival) || RIVAL_COUNT)));
   if (typeof params.level === 'number' && params.level > cap) params.level = cap;
   if (params.map && !mapOk(params.map)) params.map = 'grand';
   return { day: key, kind, params, text: KINDS[kind].text(params) };

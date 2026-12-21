@@ -1,5 +1,5 @@
 /**
- * The eight computer opponents, weakest to strongest.
+ * The computer opponents (rivals), weakest to strongest.
  *
  * `id` is what saved games store, so it never changes; the older levels keep
  * their old ids ('super-easy', 'easy', 'medium').
@@ -53,6 +53,10 @@ export const SEARCH_LEVELS = {
   // (learned from Grand Battlefield games; used on every map). Beat Sapiento
   // 73-29 over 102 complete Grand Battlefield games.
   cpu8: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: {} },
+  // Hokmash: Mnemos with draft judges for each map learned from ~10,000 games
+  // each (draftMapJudgesFull.js). On The Throne it drafts the way Sapiento
+  // does, which did better there. Beat Mnemos 324-176 over all five maps.
+  cpu9: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] } },
 };
 
 export const COMPUTERS = [
@@ -64,6 +68,7 @@ export const COMPUTERS = [
   { id: 'cpu6', level: 6, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
   { id: 'cpu7', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
   { id: 'cpu8', level: 8, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
+  { id: 'cpu9', level: 9, name: 'Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);

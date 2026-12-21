@@ -13,13 +13,17 @@
 // their own (draftMapJudges.js) use it; the rest use the Grand Battlefield one.
 import { DRAFT_JUDGE } from './draftJudge.js';
 import { MAP_JUDGES } from './draftMapJudges.js';
+import { FULL_MAP_JUDGES } from './draftMapJudgesFull.js';
 import { draftActions, teamSize } from '../../shared/maps.js';
 import { indexToRow } from '../../shared/gameLogic.js';
 
 // The judge in use. Every judge shares the same role tags. Set at the start
 // of each pick or ban; the whole look-ahead runs synchronously after that.
 let J = DRAFT_JUDGE;
-const useJudgeFor = (mapId) => { J = MAP_JUDGES[mapId] || DRAFT_JUDGE; };
+// options.judges === 'full': the judges learned from ~10,000 games on each map.
+const useJudgeFor = (mapId, options) => {
+  J = (options && options.judges === 'full' && FULL_MAP_JUDGES[mapId]) || MAP_JUDGES[mapId] || DRAFT_JUDGE;
+};
 const NT = J.tags.length;
 const RESERVE = 3;
 
@@ -166,7 +170,7 @@ function chooseScored(scored, temperature) {
 
 // The hero and row to pick. Returns { name, row } or null.
 export function brainPick(poolNames, state, side, mapId, options) {
-  useJudgeFor(mapId);
+  useJudgeFor(mapId, options);
   const cfg = settings(options);
   const teams = teamsFromState(state, mapId);
   const foe = side === 'p1' ? 'p2' : 'p1';
@@ -201,7 +205,7 @@ export function brainPick(poolNames, state, side, mapId, options) {
 
 // The hero to ban. Returns a name or null.
 export function brainBan(poolNames, state, side, mapId, options) {
-  useJudgeFor(mapId);
+  useJudgeFor(mapId, options);
   const cfg = settings(options);
   const teams = teamsFromState(state, mapId);
   const foe = side === 'p1' ? 'p2' : 'p1';

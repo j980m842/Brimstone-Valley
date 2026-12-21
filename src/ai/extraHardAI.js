@@ -35,6 +35,9 @@ export const DEFAULT_SETTINGS = {
 };
 export const SETTINGS = DEFAULT_SETTINGS;
 const cfgOf = (options) => ({ ...DEFAULT_SETTINGS, ...(options || {}) });
+// options.onMap: { mapId: { ...settings } } changes the settings on one map
+// only (used to keep each rival stronger than the one below it on every map).
+const forMap = (cfg, mapId) => (cfg.onMap && mapId && cfg.onMap[mapId] ? { ...cfg, ...cfg.onMap[mapId] } : cfg);
 
 const inBrowser = typeof window !== 'undefined';
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -344,7 +347,7 @@ export async function chooseMove(state, side, movementPhase, options = {}) {
   const roundPriority = playerOf(other(sequence[0] || side));
   const base = { ...state, priorityPlayer: roundPriority, winner: null };
   const movers = sequence.slice(index + 1);
-  const cfg = cfgOf(options);
+  const cfg = forMap(cfgOf(options), state && state.mapId);
   const clock = makeClock(cfg.timeLimitMs);
 
   // First look: every move, with nobody moving after it. Moves are tried in
@@ -446,9 +449,10 @@ function learnedSlotValue(hero, slot, side) {
 export async function choosePick(pool, state, side, mapId = null, options = {}) {
   const slots = validDraftSlots(state, side, mapId);
   if (!pool?.length || !slots.length) return null;
-  const cfg = cfgOf(options);
+  const cfg = forMap(cfgOf(options), mapId);
   // The draft brain learned from Grand Battlefield games; it drafts every map.
-  if (cfg.draftBrain) {
+  // draftBrain.notOn: maps where it drafts the older way instead.
+  if (cfg.draftBrain && !(cfg.draftBrain.notOn || []).includes(mapId)) {
     const choice = brainPick(pool.map((h) => h.name), state, side, mapId, cfg.draftBrain);
     const hero = choice && pool.find((h) => h.name === choice.name);
     if (hero) {
@@ -490,8 +494,8 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
 
 export function chooseBan(pool, state, side, options = {}) {
   if (!pool?.length) return null;
-  const cfg = cfgOf(options);
-  if (cfg.draftBrain && state && (state.p1Main || state.p2Main)) {
+  const cfg = forMap(cfgOf(options), state && (state.mapId || 'grand'));
+  if (cfg.draftBrain && state && (state.p1Main || state.p2Main) && !(cfg.draftBrain.notOn || []).includes(state.mapId || 'grand')) {
     const name = brainBan(pool.map((h) => h.name), state, side, state.mapId || 'grand', cfg.draftBrain);
     const hero = name && pool.find((h) => h.name === name);
     if (hero) return hero;

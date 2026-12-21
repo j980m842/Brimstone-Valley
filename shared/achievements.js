@@ -1,4 +1,4 @@
-import { COMPUTER_NAMES } from './dailyChallenges.js';
+import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 // Achievements: what they are, their milestones, points and account levels.
 // Shared by the server (which saves progress for accounts) and the game
 // (which shows results after each game, for guests too).
@@ -12,8 +12,9 @@ import { COMPUTER_NAMES } from './dailyChallenges.js';
 
 // Points for reaching each milestone of a track: later milestones are worth more.
 const TIER_POINTS = [10, 20, 35, 50, 75, 100, 150, 200];
-// Beating each computer for the first time, levels 1-8.
-const CPU_POINTS = [10, 15, 25, 40, 60, 100, 150, 250];
+// Beating each computer for the first time, by level: each rival is worth
+// about 1.6 times the one before.
+const CPU_POINTS = [10, 15, 25, 40, 60, 100, 150, 250, 400];
 const HERO_TIER_POINTS = [5, 10, 20, 30, 50, 75];
 
 export const ACHIEVEMENTS = [
@@ -29,9 +30,9 @@ export const ACHIEVEMENTS = [
   { id: 'bestScore', group: 'records', name: 'Best Score', unit: 'points in one game', icon: '⭐', tiers: [110, 125, 140, 160, 180], value: (p) => p.bestScore || 0, record: true },
   { id: 'dailyTotal', group: 'daily', name: 'Daily Challenges', unit: 'daily challenges finished', one: 'daily challenge finished', icon: '📅', tiers: [1, 7, 30, 100, 200, 365], value: (p) => (p.daily && p.daily.total) || 0 },
   { id: 'dailyStreak', group: 'daily', name: 'Daily Streak', unit: 'days in a row', one: 'day in a row', icon: '🗓️', tiers: [3, 7, 14, 30, 60, 100, 200, 365], value: (p) => (p.daily && p.daily.best) || 0, record: true },
-  ...[1, 2, 3, 4, 5, 6, 7, 8].map((level) => ({
+  ...Array.from({ length: RIVAL_COUNT }, (_, i) => i + 1).map((level) => ({
     id: `cpu${level}`, group: 'computers', name: `Beat ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤺',
-    tiers: [1], points: [CPU_POINTS[level - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
+    tiers: [1], points: [CPU_POINTS[Math.min(level, CPU_POINTS.length) - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
   })),
   { id: 'tower', group: 'story', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },
   { id: 'towerBosses', group: 'story', name: 'Bossbreaker', unit: 'Tower bosses defeated', one: 'Tower boss defeated', icon: '👑', tiers: [1, 3, 5, 8], value: (p) => p.towerBosses || 0 },
@@ -149,8 +150,8 @@ export function addGame(progress, game) {
   p.damage = (p.damage || 0) + clampInt(g.damage, GAME_LIMITS.damage);
   p.slain = (p.slain || 0) + clampInt(g.slain, GAME_LIMITS.slain);
   p.tieFlips = (p.tieFlips || 0) + clampInt(g.tieFlips, 100);
-  // Games against the computer, by level (1-8).
-  const cpuLevel = clampInt(g.cpuLevel, 8);
+  // Games against the computer, by level (1-RIVAL_COUNT).
+  const cpuLevel = clampInt(g.cpuLevel, RIVAL_COUNT);
   if (g.mode === 'cpu' && cpuLevel >= 1) {
     p.cpu = p.cpu || {};
     const rec = p.cpu[cpuLevel] || { games: 0, wins: 0 };
@@ -214,7 +215,7 @@ export function detailFor(track, p) {
     return next != null ? `${best} · next: win with ${next} gold or less` : `${best} · every milestone reached`;
   }
   if (track.id === 'streak') return `Best: ${p.bestStreak || 0} in a row · current streak ${p.streak || 0}`;
-  const cpu = /^cpu([1-8])$/.exec(track.id);
+  const cpu = /^cpu(\d+)$/.exec(track.id);
   if (cpu) {
     const rec = (p.cpu && p.cpu[cpu[1]]) || { games: 0, wins: 0 };
     return rec.games ? `${rec.wins} ${rec.wins === 1 ? 'win' : 'wins'} in ${rec.games} ${rec.games === 1 ? 'game' : 'games'}` : 'Not played yet';

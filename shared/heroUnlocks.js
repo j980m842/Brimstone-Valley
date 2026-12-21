@@ -8,7 +8,7 @@ export const STARTER_HEROES = [
 ];
 
 // The order heroes unlock in. { level: n } is reaching account level n;
-// { rival: n } is the first win against the rival of level n (1 Dimwick ... 8 Mnemos).
+// { rival: n } is the first win against the rival of level n (1 Dimwick ... 9 Hokmash).
 export const HERO_UNLOCKS = [
   { hero: 'Fire Mage', level: 2 },
   { hero: 'Apothecary', level: 3 },
@@ -34,13 +34,18 @@ export const HERO_UNLOCKS = [
   { hero: 'Knight', level: 16 },
   { hero: 'Nymph', level: 17 },
   { hero: 'Dark Mage', rival: 8 },
+  { hero: 'Vampire', level: 18 },
+  { hero: 'Shield Maiden', level: 19 },
+  { hero: 'Priest', rival: 9 },
+  // Each new rival takes the next hero in this pattern (level, level, rival),
+  // and every later level unlock moves down one.
   ...[
-    'Vampire', 'Shield Maiden', 'Priest', 'Druid', 'Pyro', 'Werewolf', 'Prince', 'Monk',
+    'Druid', 'Pyro', 'Werewolf', 'Prince', 'Monk',
     'Giant', 'Queen', 'Jester', 'Rock Golem', 'Battle Mage', 'Witch Doctor', 'Stonecased King', 'King',
     'Rogue', 'Ninja', 'Tethered Spirit', 'Enchantress', 'Demon', 'Reaper', 'Blood Mage', 'Iron Golem',
     'Nature Golem', 'Green Dragon', 'Titan', 'Necromancer', 'Geisha', 'Mud Golem', 'Executioner', 'Nephilim',
     'Bile Creature', 'Fire Golem', 'Summoner', 'Specter', 'Blood Golem', 'Rider', 'Huntress', 'Samurai',
-  ].map((hero, i) => ({ hero, level: 18 + i })),
+  ].map((hero, i) => ({ hero, level: 20 + i })),
 ];
 
 export const UNLOCK_BY_HERO = Object.fromEntries(HERO_UNLOCKS.map((u) => [u.hero, u]));

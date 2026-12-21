@@ -25,7 +25,7 @@ import { createFriends } from './friends.js';
 import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
-import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
+import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
 import { rivalsBeatenIn, unlockedMapIds } from '../shared/heroUnlocks.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
@@ -688,7 +688,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       marketCost: game.marketCost,
       scoreParts: game.scoreParts && typeof game.scoreParts === 'object' ? { heroes: Number(game.scoreParts.heroes) || 0 } : null,
       mode: COUNTING_MODES.includes(game.mode) ? game.mode : null,
-      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(8, Math.floor(Number(game.cpuLevel) || 0))) : null,
+      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(RIVAL_COUNT, Math.floor(Number(game.cpuLevel) || 0))) : null,
       heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
     };
     let after = addGame(before, clean);
