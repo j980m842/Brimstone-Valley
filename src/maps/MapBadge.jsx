@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getMap, omensForRound, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, MAX_PRICE } from '../../shared/maps.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // Shrine of Omens tile classes: this round's Blessing / Curse glow, next
 // round's are lightly shaded.
@@ -75,6 +76,7 @@ function MapRules({ map, round, onClose }) {
   return createPortal(
     <div className="ach-overlay" onClick={onClose} role="dialog" aria-label={`${map.name} rules`}>
       <div className="ach-card map-rules" onClick={(e) => e.stopPropagation()}>
+        <ExitButton sheet onClick={onClose} label="Close" />
         <div className="map-rules-name">{map.name}</div>
         <div className="map-rules-short">{map.short}</div>
         <ul className="map-rules-list">

@@ -514,6 +514,7 @@ function App() {
   // ---------- account ----------
   const [who, setWho] = useState(() => asyncApi.getIdentity());
   const [accountOpen, setAccountOpen] = useState(false);
+  const [cornerTaken, setCornerTaken] = useState(false); // the start screen has its own top-right button up
   // The results card after a game can ask for the account window; achievements
   // saved on this device while offline are sent once the app opens.
   useEffect(() => {
@@ -1085,7 +1086,7 @@ function App() {
       ) : null}
       
       <div className="app-content">
-        {currentScreen === 'start' && (
+        {currentScreen === 'start' && !cornerTaken && (
           <button className={`acct-pill${who && who.username ? '' : ' acct-pill-guest'}`} onClick={() => setAccountOpen(true)}>
             {who && who.username ? `👤 ${who.username}` : 'Sign in'}
           </button>
@@ -1098,7 +1099,7 @@ function App() {
             onSignedOut={handleSignedOut}
           />
         )}
-        {currentScreen === 'start' && <StartScreen onSelectMode={handleSelectMode} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
+        {currentScreen === 'start' && <StartScreen onCornerTaken={setCornerTaken} onSelectMode={handleSelectMode} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
         {currentScreen === 'maps' && (
           <MapsScreen backLabel={mapsBackTo === 'mapPick' ? '← Back to Choose the Battlefield' : undefined} onBack={() => { setCurrentScreen(mapsBackTo); setMapsBackTo('start'); }} />
         )}

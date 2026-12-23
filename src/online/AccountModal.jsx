@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import * as api from './asyncApi.js';
 import { openLegal } from '../legal/openLegal.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // Sign in, create an account (13+), recover one, or (signed in) change the
 // password, sign out or delete the account. Guests can delete their player too. Accounts are optional: guests play the same game,
@@ -90,6 +91,7 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
   return (
     <div className="acct-overlay" onClick={busy || mode === 'code' ? undefined : onClose}>
       <div className="acct-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
+        {mode !== 'code' ? <ExitButton sheet onClick={onClose} label="Close" disabled={busy} /> : null}
         {mode === 'signin' && (
           <form onSubmit={submitSignIn}>
             <h2 className="acct-title">Sign in</h2>

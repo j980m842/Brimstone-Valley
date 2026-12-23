@@ -6,6 +6,7 @@ import getAssetPath from '../utils/assetPath';
 import { unlockedHeroList, unlockedMaps, mapUnlockNote } from '../unlocks/heroUnlocksClient.js';
 import { MiniTile } from '../DraftBoard.jsx';
 import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, MAPS_EVENT } from './mapSettings.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // Players hire from the heroes they've unlocked.
 const heroList = () => unlockedHeroList();
@@ -83,6 +84,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
   if (building) {
     return (
       <div className="bv-menu duel-screen maps-screen">
+        <ExitButton onClick={() => setBuilding(false)} label="Cancel" />
         <h1 className="bv-menu-heading">Mercenary Market</h1>
         <div className="lb-small maps-note">Hire {MARKET_TEAM_SIZE} heroes with {MARKET_BUDGET} gold. Tap a hero to hire or dismiss them.</div>
         <MarketBuilder onDone={() => setBuilding(false)} />
@@ -92,6 +94,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
 
   return (
     <div className="bv-menu duel-screen maps-screen">
+      <ExitButton onClick={onBack} label={backLabel.replace('← ', '')} />
       <h1 className="bv-menu-heading">Maps</h1>
       <div className="lb-small maps-note">When you choose Random for a game against a rival, it picks from the maps turned on here. New maps unlock as you level up and beat rivals.</div>
       {MAPS.map((m) => {

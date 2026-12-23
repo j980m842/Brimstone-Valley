@@ -5,6 +5,7 @@ import { getMarketTeam, playableMapIds } from '../maps/mapSettings.js';
 import * as api from './asyncApi.js';
 import { alertSupport, enableTurnAlerts, syncSubscription } from './pushAlerts.js';
 import { TRIAL_NAME } from '../trial/trialScript.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // "Duels": async matches against friends. Challenge someone with a link,
 // see whose turn it is in each duel, and turn on alerts.
@@ -342,6 +343,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
 
   return (
     <div className="bv-menu duel-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <h1 className="bv-menu-heading">Duels</h1>
       {trial && !inviteCode ? <div className="bv-menu-subheading">{TRIAL_NAME}</div> : null}
 

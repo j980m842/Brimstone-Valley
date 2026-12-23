@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { sendBugReport, hasGameContext } from './bugReport.js';
 import { openLegal } from '../legal/openLegal.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // "Report a bug": a description, optionally how to reach the player, and
 // (in a game) everything about the game on screen.
@@ -28,6 +29,7 @@ export default function BugReportModal({ onClose }) {
   return (
     <div className="bv-bug-overlay" onClick={onClose}>
       <div className="bv-bug-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Report a bug">
+        <ExitButton sheet onClick={onClose} label="Close" disabled={state === 'sending'} />
         <h2 className="bv-bug-title">Report a Bug</h2>
         {state === 'sent' ? (
           <>

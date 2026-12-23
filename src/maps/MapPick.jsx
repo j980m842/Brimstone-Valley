@@ -2,6 +2,7 @@ import React from 'react';
 import { MAPS } from '../../shared/maps.js';
 import { getMarketTeam, getEnabledMaps } from './mapSettings.js';
 import { unlockedMaps, mapUnlockNote } from '../unlocks/heroUnlocksClient.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // Choosing the map for a game against the computer. "Random" picks from the
 // maps turned on in the Maps menu; any map can also be chosen directly.
@@ -16,6 +17,7 @@ export default function MapPick({ foeName, onPick, onOpenMaps, onBack }) {
     : 'Any map';
   return (
     <div className="bv-menu foe-screen map-pick">
+      <ExitButton onClick={onBack} />
       <h1 className="bv-menu-heading">Choose the Battlefield</h1>
       {foeName ? <div className="bv-menu-subheading">vs {foeName}</div> : null}
       <div className="foe-list">

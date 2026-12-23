@@ -1897,6 +1897,42 @@ html.phone-portrait img { -webkit-user-drag: none; }
 }
 .bv-menu-back:hover { background: rgba(200, 164, 90, 0.2); }
 
+/* The way out of a page: top right, in place while the page scrolls. */
+.bv-exit {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 40;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 2px solid #4a3216;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 28%, #a8401f 0%, #6a1d0d 52%, #300b05 100%);
+  box-shadow: inset 0 2px 3px rgba(255, 220, 170, 0.35), inset 0 -5px 9px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.7);
+  transition: transform 120ms ease, filter 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.bv-exit svg { width: 25px; height: 25px; fill: none; stroke: #f7e3b6; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.75)); }
+.bv-exit:hover { filter: brightness(1.18); }
+.bv-exit:active { transform: scale(0.93); }
+.bv-exit:disabled { cursor: not-allowed; filter: grayscale(0.7) brightness(0.7); }
+.bv-exit:focus { outline: none; }
+.bv-exit:focus-visible { outline: 2px solid #f0d898; outline-offset: 3px; }
+/* Inside a pop-up: pinned to the top right of its box as it scrolls. */
+.bv-exit-dock { position: sticky; top: 0; z-index: 40; width: 100%; height: 0; align-self: stretch; flex: none; }
+.bv-exit--sheet { position: absolute; top: -4px; right: -4px; width: 38px; height: 38px; }
+.bv-exit--sheet svg { width: 21px; height: 21px; }
+/* Titles stay clear of it. */
+.bv-menu--sub .bv-menu-title-top { font-size: clamp(1.7rem, 9.4vw, 4.2rem); }
+.bv-exit-dock ~ h2, .bv-exit-dock ~ * > .acct-title, .bv-exit-dock ~ .map-rules-name { padding: 0 32px; }
+.acct-modal .acct-title { font-size: clamp(1.15rem, 5.4vw, 1.5rem); }
+.bv-exit ~ .bv-menu-heading { max-width: calc(100% - 100px); text-align: center; }
+
 .bv-menu-panel {
   box-sizing: border-box;
   padding: 16px;
@@ -2622,15 +2658,13 @@ html.phone-portrait img { -webkit-user-drag: none; }
   width: 100%;
   max-width: 900px;
   display: grid;
-  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 8px;
   min-height: 48px;
+  padding: 0 50px;
+  box-sizing: border-box;
   margin-bottom: 10px;
   flex-shrink: 0;
 }
-.bv-compendium-back { margin: 0; padding: 7px 12px; white-space: nowrap; }
-.bv-compendium-spacer { visibility: hidden; }
 .bv-compendium-title { margin: 0; text-align: center; font-size: clamp(0.95rem, 4.4vw, 2rem); letter-spacing: 0.06em; line-height: 1.15; }
 .bv-compendium-grid {
   display: flex;

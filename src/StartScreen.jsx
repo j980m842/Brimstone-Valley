@@ -10,8 +10,9 @@ import BugReportModal from './bugReport/BugReportModal.jsx';
 import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
 import { ACHIEVEMENTS_EVENT, cachedAchievements } from './achievements/achievementsClient.js';
 import { onlineStatus, watchUnlocks, ONLINE_LEVEL } from './unlocks/heroUnlocksClient.js';
+import ExitButton from './components/ExitButton.jsx';
 
-export default function StartScreen({ onSelectMode, onMatchFound, onAccount, socket, onlineUser, openMatchCount = 0, waitingOnYouCount = 0 }) {
+export default function StartScreen({ onSelectMode, onMatchFound, onAccount, socket, onlineUser, onCornerTaken = null, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
   // 'main' (Play, Leaderboard, Hero Compendium, Options) or 'play' (the modes).
   const [menuView, setMenuView] = useState('main');
@@ -25,6 +26,9 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
   const [showCompendium, setShowCompendium] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [showBugReport, setShowBugReport] = useState(false);
+  // Off the first menu, the top right corner is the way back, so App hides the account button.
+  const cornerTaken = showOnlineMenu || menuView !== 'main' || showOptions || showBugReport;
+  useEffect(() => { if (onCornerTaken) onCornerTaken(cornerTaken); }, [cornerTaken]); // eslint-disable-line react-hooks/exhaustive-deps
   const [daily, setDaily] = useState(() => dailyStatus());
   const [online, setOnline] = useState(() => onlineStatus());
   useEffect(() => watchUnlocks(() => setOnline(onlineStatus())), []);
@@ -37,7 +41,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
 
   return (
     <div
-      className="bv-menu"
+      className={`bv-menu${showOnlineMenu || menuView !== 'main' ? ' bv-menu--sub' : ''}`}
       style={{
         position: 'fixed',
         top: 0,
@@ -165,6 +169,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
 
       {!showOnlineMenu && menuView === 'play' && (
         <>
+          <ExitButton onClick={() => setMenuView('main')} />
           {showTrial ? (
           <button
             className={`bv-menu-btn ${isNewPlayer ? 'bv-menu-btn--gold bv-menu-trial bv-menu-start-here' : 'bv-menu-btn--iron'}`}

@@ -6,6 +6,7 @@ import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath.js';
 import { setSelectedHeroes, saveTowerRun } from './towerState.js';
 import { indexToTowerPosition } from '../targeting.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const ROW_LABELS = ['Back Row', 'Middle Row', 'Front Row'];
 
@@ -329,6 +330,7 @@ export default function TowerHeroDraft({ runState, onConfirm, onBack }) {
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onBack} label="Back" />
       <div style={styles.header}>
         <div style={styles.title}>Choose Your First 3 Champions</div>
         <div style={styles.subtitle}>Pick 3 out of 10 random heroes</div>

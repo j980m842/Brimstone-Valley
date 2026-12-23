@@ -6,6 +6,7 @@ import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath.js';
 import { AUGMENTS } from '../tower/augments.js';
 import { applyRelicToHero, generateRelicChoices, describeAugment } from './storyState.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -131,6 +132,7 @@ export default function StoryRelicChoice({ runState, onConfirm, onExit }) {
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onExit} label="Save & Exit" />
       <div style={styles.title}>Relic Unearthed</div>
       <div style={styles.subtitle}>Choose a relic and bind it to a champion</div>
 

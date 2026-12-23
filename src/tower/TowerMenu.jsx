@@ -10,6 +10,7 @@ import {
   createNewRun,
   saveTowerRun
 } from './towerState.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -100,18 +101,6 @@ const styles = {
     fontSize: '0.9rem',
     color: '#9ca3af'
   },
-  backButton: {
-    position: 'absolute',
-    top: '20px',
-    left: '20px',
-    padding: '10px 20px',
-    background: 'rgba(255, 255, 255, 0.1)',
-    border: '1px solid rgba(255, 255, 255, 0.2)',
-    borderRadius: '8px',
-    color: '#fff',
-    cursor: 'pointer',
-    fontSize: '0.9rem'
-  },
   towerIcon: {
     fontSize: '4rem',
     marginBottom: '20px',
@@ -200,9 +189,7 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
 
   return (
     <div style={styles.container}>
-      <button style={styles.backButton} onClick={handleBack}>
-        ← Back to Menu
-      </button>
+      <ExitButton onClick={handleBack} label="Back to Main Menu" />
 
       <div style={styles.towerIcon}>🏰</div>
       <h1 style={styles.title}>Tower of Shattered Champions</h1>

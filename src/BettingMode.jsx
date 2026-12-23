@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import BattlePhase from './BattlePhase';
 import getAssetPath from './utils/assetPath';
 import HeroStatOverlay from './HeroStatOverlay.jsx';
+import ExitButton from './components/ExitButton.jsx';
 
 function countdownText(deadlineTs, nowMs = Date.now()) {
   if (!deadlineTs) return '00:00';
@@ -595,6 +596,7 @@ export default function BettingMode({ socket, onExit }) {
 
   return (
     <div style={{ width: '100%', height: '100%', overflow: 'auto', padding: '20px', boxSizing: 'border-box', color: '#fff' }}>
+      {!lobbyState ? <ExitButton onClick={exitMode} /> : null}
       {!lobbyState && renderLobbyEntry()}
 
       {lobbyState && (

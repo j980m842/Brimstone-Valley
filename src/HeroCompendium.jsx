@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { unlockedHeroes, watchUnlocks } from './unlocks/heroUnlocksClient.js';
 import { HERO_UNLOCKS, UNLOCK_BY_HERO } from '../shared/heroUnlocks.js';
 import { COMPUTER_NAMES } from '../shared/dailyChallenges.js';
+import ExitButton from './components/ExitButton.jsx';
 
 const lockNote = (name) => {
   const u = UNLOCK_BY_HERO[name];
@@ -58,10 +59,9 @@ export default function HeroCompendium({ onBack }) {
 
   const screen = (
     <div className="bv-menu bv-compendium">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <div className="bv-compendium-head">
-        <button type="button" className="bv-menu-back bv-compendium-back" onClick={onBack}>‹ Back</button>
         <h1 className="bv-menu-heading bv-compendium-title">Hero Compendium</h1>
-        <span className="bv-menu-back bv-compendium-back bv-compendium-spacer" aria-hidden="true">‹ Back</span>
       </div>
       <div className="bv-compendium-section">Your heroes · {mine.length}</div>
       <div className="bv-compendium-grid" style={{ '--ui-scale': scale.toFixed(3) }}>

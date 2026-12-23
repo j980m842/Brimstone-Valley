@@ -9,6 +9,7 @@ import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
 import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail } from './playbackSettings.js';
 import BugReportModal from './bugReport/BugReportModal.jsx';
+import ExitButton from './components/ExitButton.jsx';
 
 // UI Scale options
 const UI_SCALE_OPTIONS = [
@@ -258,6 +259,7 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   return (
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+        <ExitButton sheet onClick={onClose} label="Close" />
         <h2 style={titleStyle}>Options</h2>
 
         {/* Hero cast: 'new' (Beginner, the 16 starting heroes) or 'experienced' (Full cast) */}

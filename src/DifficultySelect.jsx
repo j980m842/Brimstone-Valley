@@ -3,6 +3,7 @@ import { TRIAL_NAME } from './trial/trialScript.js';
 import { COMPUTERS } from './ai/computers.js';
 import { isSignedIn, loadAchievements, ACHIEVEMENTS_EVENT } from './achievements/achievementsClient.js';
 import { beatenLevels, highestOpenLevel, LADDER_EVENT } from './ai/rivalLadder.js';
+import ExitButton from './components/ExitButton.jsx';
 
 // The eight computers, weakest first. `highlight` (from the daily challenge)
 // marks the levels that count for today's challenge.
@@ -25,6 +26,7 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
 
   return (
     <div className="bv-menu foe-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       {/* Trial by Fire also offers a friend, so it keeps the broader heading. */}
       <h1 className="bv-menu-heading">{trial && onDuelFriend ? 'Choose Your Foe' : 'Challenge a Rival'}</h1>
       {trial ? <div className="bv-menu-subheading">{TRIAL_NAME}</div> : null}

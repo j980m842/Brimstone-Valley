@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -195,6 +196,7 @@ export default function StoryRosterTransition({ runState, event, onConfirm, onBa
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onBack} label="Back" />
       <div style={styles.title}>{event.title}</div>
       <div style={styles.subtitle}>{event.subtitle}</div>
       <div style={styles.helper}>{event.helper}</div>

@@ -3,6 +3,7 @@ import { dailyStatus, DAILY_EVENT } from './dailyClient.js';
 import { ACHIEVEMENTS_EVENT, isSignedIn, loadAchievements, flushPending } from '../achievements/achievementsClient.js';
 import { getMarketTeam } from '../maps/mapSettings.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -41,6 +42,7 @@ export default function DailyScreen({ onPlay, onMaps, onBack, onAccount }) {
 
   return (
     <div className="bv-menu daily-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <h1 className="bv-menu-heading">Daily Challenge</h1>
       <div className="bv-menu-subheading">{fmtDay(challenge.day)}</div>
 

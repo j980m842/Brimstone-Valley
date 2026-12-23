@@ -4,6 +4,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -331,6 +332,7 @@ export default function StoryTeamSelect({ arc, showOverwriteWarning = false, onC
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onBack} label="Back" />
       <div style={styles.header}>
         <div style={styles.title}>Assemble Your Expedition</div>
         <div style={styles.subtitle}>Choose {maxMercs} mercenary to join your banner heroes</div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 import { dayKey } from '../../shared/dailyChallenges.js';
 import RankBadge from './RankBadge.jsx';
+import ExitButton from '../components/ExitButton.jsx';
 
 const SHOWN = 10; // rows per extra board; your own row is added below if lower
 
@@ -57,6 +58,7 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
 
   return (
     <div className="bv-menu duel-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <h1 className="bv-menu-heading">Leaderboard</h1>
 
       <div className="rank-badges">

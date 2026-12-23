@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 import { NameForm } from './DuelsScreen.jsx';
 import { SERVER_URL } from '../utils/serverUrl.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const MODES = [
   { key: 'classic', need: 1, payload: {}, label: 'Find a 1v1 Match', note: 'Live, against one player', tint: 'crimson', searching: 'Looking for an opponent…' },
@@ -170,10 +171,12 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
   };
 
   const busy = !!searching || !!pending;
+  const leave = () => { if (busy) cancel(); onBack(); };
   const record = stats ? `${stats.Wins} W · ${stats.Losses} L · ${stats.Draws} D` : null;
 
   return (
     <>
+      <ExitButton onClick={leave} />
       <div className="bv-menu-subheading">Multiplayer Online</div>
 
       {!who ? (
@@ -258,7 +261,7 @@ export default function OnlineLobby({ socket, onlineUser, onMatchFound, onSelect
         </>
       )}
 
-      <button className="bv-menu-back" onClick={() => { if (busy) cancel(); onBack(); }}>← Back</button>
+      <button className="bv-menu-back" onClick={leave}>← Back</button>
     </>
   );
 }

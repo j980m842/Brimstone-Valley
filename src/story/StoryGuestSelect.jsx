@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { HEROES } from '../heroes.js';
 import { indexToColumn, indexToRow, towerPositionToIndex } from '../targeting.js';
 import getAssetPath from '../utils/assetPath.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -192,6 +193,7 @@ export default function StoryGuestSelect({ runState, node, onConfirm, onBack }) 
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onBack} label="Back" />
       <div style={styles.title}>Guest Hero Available</div>
       <div style={styles.subtitle}>
         {guestConfig.title || `${guestHero.name} will fight with your party in this battle.`}

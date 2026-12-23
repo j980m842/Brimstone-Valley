@@ -44,6 +44,7 @@ import { recordProgress } from './achievements/achievementsClient.js';
 import GameResults from './achievements/GameResults.jsx';
 import { COMPUTER_LEVEL_BY_ID, dayKey } from '../shared/dailyChallenges.js';
 import MapBadge, { omenClass } from './maps/MapBadge.jsx';
+import ExitButton from './components/ExitButton.jsx';
 // Shrine of Omens: gives each battle tile its glow / next-round shading.
 const OmenContext = React.createContext(null);
 
@@ -4145,6 +4146,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       {gameOver && !replaying && gameResult && resultsOpen ? (
         <div className="ach-overlay" role="dialog" aria-label="Game results">
           <div className="ach-card">
+            <ExitButton sheet onClick={() => setResultsOpen(false)} label="See the board" />
             {simulation ? (
               <>
                 <h2 className="ach-card-title">{gameOver === 'draw' ? 'It would have been a draw' : (gameResult.won ? 'You had a path to victory' : 'No way back')}</h2>

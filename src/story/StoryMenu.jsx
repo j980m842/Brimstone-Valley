@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { STORY_ARCS } from './storyData.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -92,25 +93,12 @@ const styles = {
     color: '#fff',
     border: '1px solid rgba(255,255,255,0.2)'
   },
-  backButton: {
-    position: 'absolute',
-    top: '20px',
-    left: '20px',
-    padding: '10px 18px',
-    background: 'rgba(255,255,255,0.1)',
-    border: '1px solid rgba(255,255,255,0.2)',
-    borderRadius: '8px',
-    color: '#fff',
-    cursor: 'pointer'
-  }
 };
 
 export default function StoryMenu({ runState, summary, onContinue, onNewRun, onClear, onExit }) {
   return (
     <div style={styles.container}>
-      <button style={styles.backButton} onClick={onExit}>
-        ← Back to Menu
-      </button>
+      <ExitButton onClick={onExit} label="Back to Main Menu" />
       <h1 style={styles.title}>Relic Hunt</h1>
       <p style={styles.subtitle}>A story campaign set in Brimstone Valley</p>
 

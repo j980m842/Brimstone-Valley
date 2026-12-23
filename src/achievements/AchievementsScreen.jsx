@@ -6,6 +6,7 @@ import {
 import { isSignedIn, loadAchievements, cachedAchievements, flushPending, ACHIEVEMENTS_EVENT } from './achievementsClient.js';
 import { chooseTitle } from '../online/asyncApi.js';
 import { LevelBar, heroImage, spellName } from './GameResults.jsx';
+import ExitButton from '../components/ExitButton.jsx';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 const GROUPS = [
@@ -85,7 +86,8 @@ export default function AchievementsScreen({ onBack, onAccount }) {
   if (!signedIn) {
     return (
       <div className="bv-menu duel-screen">
-        <h1 className="bv-menu-heading">Achievements</h1>
+        <ExitButton onClick={onBack} label="Back to Main Menu" />
+      <h1 className="bv-menu-heading">Achievements</h1>
         <div className="bv-menu-panel duel-panel lb-me">
           <div>Achievements are saved to your account.</div>
           <button type="button" className="lb-link" onClick={onAccount}>Sign in or create an account</button>
@@ -99,6 +101,7 @@ export default function AchievementsScreen({ onBack, onAccount }) {
   const titles = (view && view.titles) || [];
   return (
     <div className="bv-menu duel-screen ach-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <h1 className="bv-menu-heading">Achievements</h1>
 
       <div className="ach-panel ach-summary">

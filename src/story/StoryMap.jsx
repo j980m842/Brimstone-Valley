@@ -4,6 +4,7 @@
 import React from 'react';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -28,10 +29,6 @@ const styles = {
     border: 'none',
     cursor: 'pointer',
     fontWeight: 'bold'
-  },
-  backButton: {
-    background: 'rgba(255,255,255,0.08)',
-    color: '#fff'
   },
   mapGrid: {
     display: 'grid',
@@ -164,9 +161,7 @@ export default function StoryMap({ arc, runState, onStartBattle, onChoosePath, o
     <div style={styles.container}>
       <div style={styles.header}>
         <div style={styles.title}>{arc.name} Expedition</div>
-        <button style={{ ...styles.button, ...styles.backButton }} onClick={onExit}>
-          Back to Menu
-        </button>
+        <ExitButton onClick={onExit} label="Back to Menu" />
       </div>
 
       <div style={styles.mapGrid}>

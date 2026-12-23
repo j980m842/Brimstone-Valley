@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import * as api from './asyncApi.js';
 import { DuelRow, shareChallenge, timeAgo } from './DuelsScreen.jsx';
 import { SwipeRow, ForfeitConfirm } from './SwipeToForfeit.jsx';
+import ExitButton from '../components/ExitButton.jsx';
 
 // Open Matches: every game in progress in one list, games against the
 // computer saved on this device and duels with friends, so you can hop into
@@ -83,6 +84,7 @@ export default function OpenMatchesScreen({
 
   return (
     <div className="bv-menu duel-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <h1 className="bv-menu-heading">Open Matches</h1>
       <div className={`duel-count${atCap ? ' duel-count--full' : ''}`}>
         {openCount} of {api.MAX_OPEN_MATCHES} open

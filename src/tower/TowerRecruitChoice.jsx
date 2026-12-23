@@ -8,6 +8,7 @@ import { addHeroToRun, getRecruitChoices, saveTowerRun, updateHeroPositions } fr
 import { indexToTowerPosition } from '../targeting.js';
 import { getSpellById } from '../spells.js';
 import { AUGMENTS } from './augments.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -474,6 +475,7 @@ export default function TowerRecruitChoice({ runState, onConfirm, onSkip, onExit
 
   return (
     <div style={styles.container}>
+      {onExit ? <ExitButton onClick={handleExit} label="Save & Exit" /> : null}
       <div style={styles.header}>
         <div style={styles.title}>Recruit a New Champion</div>
         <div style={styles.subtitle}>

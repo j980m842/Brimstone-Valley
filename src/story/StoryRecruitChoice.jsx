@@ -12,6 +12,7 @@ import {
   STORY_PARTY_MAX,
   STORY_RESERVE_MAX
 } from './storyState.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -440,6 +441,7 @@ export default function StoryRecruitChoice({ runState, onConfirm, onSkip, onExit
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onExit} label="Save & Exit" />
       <div style={styles.title}>Reinforcements Arrive</div>
       <div style={styles.subtitle}>Choose one hero to join your expedition</div>
       <div style={styles.helper}>

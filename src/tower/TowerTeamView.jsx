@@ -8,6 +8,7 @@ import { AUGMENTS } from './augments.js';
 import { getAugmentCap, updateHeroPositions, saveTowerRun, removeAugmentFromHero } from './towerState.js';
 import { indexToTowerPosition } from '../targeting.js';
 import HeroStatOverlay from '../HeroStatOverlay.jsx';
+import ExitButton from '../components/ExitButton.jsx';
 
 const TIER_COLORS = {
   common: { bg: '#374151', border: '#6b7280', text: '#9ca3af' },
@@ -586,6 +587,7 @@ export default function TowerTeamView({ runState, onBack, onSave }) {
 
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onBack} label="Back" />
       <div style={styles.header}>
         <h1 style={styles.title}>Your Champions</h1>
         <p style={styles.subtitle}>Tower of Shattered Champions - Level {runState.currentLevel}</p>

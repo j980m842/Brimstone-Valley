@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './asyncApi.js';
+import ExitButton from '../components/ExitButton.jsx';
 
 // Friends: add players by username (they accept or decline), see who is
 // online or in a game, and tap a friend's game to watch it.
@@ -91,7 +92,8 @@ export default function FriendsScreen({ signedIn, onWatch, onBack, onAccount, no
   if (!signedIn) {
     return (
       <div className="bv-menu duel-screen">
-        <h1 className="bv-menu-heading">Friends</h1>
+        <ExitButton onClick={onBack} label="Back to Main Menu" />
+      <h1 className="bv-menu-heading">Friends</h1>
         <div className="bv-menu-panel duel-panel lb-me">
           <div>Friends are for players with an account.</div>
           <button type="button" className="lb-link" onClick={onAccount}>Sign in or create an account</button>
@@ -108,6 +110,7 @@ export default function FriendsScreen({ signedIn, onWatch, onBack, onAccount, no
 
   return (
     <div className="bv-menu duel-screen">
+      <ExitButton onClick={onBack} label="Back to Main Menu" />
       <h1 className="bv-menu-heading">Friends</h1>
 
       {notice ? <div className="bv-menu-panel duel-panel duel-note">{notice}</div> : null}

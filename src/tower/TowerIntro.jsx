@@ -2,6 +2,7 @@
 // Intro exposition screen for Tower of Shattered Champions
 
 import React from 'react';
+import ExitButton from '../components/ExitButton.jsx';
 
 const styles = {
   container: {
@@ -66,6 +67,7 @@ const introLines = [
 export default function TowerIntro({ onBegin, onBack }) {
   return (
     <div style={styles.container}>
+      <ExitButton onClick={onBack} label="Back" />
       <div style={styles.card}>
         <div style={styles.title}>Tower of Shattered Champions</div>
         {introLines.map((line, idx) => (
