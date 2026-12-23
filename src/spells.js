@@ -3743,14 +3743,16 @@ export const SPELLS = {
 
   payTheTollTrigger: {
     id: 'payTheTollTrigger', name: 'Pay The Toll',
-    description: 'Visual trigger used by the Pay The Toll on-round-start damage pulse.',
+    description: 'Visual trigger used when heroes that moved pay the toll.',
     spec: {
       targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }],
       formula: { type: 'damage', value: 2, ignoreSpellPower: true },
       animationMs: 500
     },
     animation: 'Pay The Toll_2x2_4frames',
-    animationPlacement: 'inplace'
+    animationPlacement: 'inplace',
+    animateTargetsTogether: true,
+    aimText: 'on the heroes that moved'
   }
 };
 

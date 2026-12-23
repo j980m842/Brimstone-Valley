@@ -1449,7 +1449,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         type: 'cast',
         caster: tokenWho(action.caster),
         spell: spellDef?.name || action.spellId || 'a spell',
-        aim: aimPhrase(spellDef?.spec?.targets?.[0]),
+        aim: spellDef?.aimText || aimPhrase(spellDef?.spec?.targets?.[0]),
         note: moveKey ? MOVE_NOTES[moveKey] : null,
         detail: castDetail(action.why),
         targets: results.filter(r => r && r.target).map(r => {
@@ -2547,11 +2547,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             // Consume Corpse removes its target and heals the caster: show the heal on the caster.
             const healsCasterInstead = !!(spellDef.spec && spellDef.spec.post && spellDef.spec.post.healCasterIfRemoved);
             const inplaceKeys = healsCasterInstead ? [casterKey] : primaryTargetTokens.map(keyAfterMoves);
-            for (const tkey of inplaceKeys) {
+            const playAt = async (tkey) => {
               const tcenter = tokenCenterMap[tkey];
-              if (!tcenter) continue;
-              await playAndWait({ name: animName, from: tcenter, to: tcenter, duration: castAnimationDuration, props });
-            }
+              if (tcenter) await playAndWait({ name: animName, from: tcenter, to: tcenter, duration: castAnimationDuration, props });
+            };
+            if (spellDef.animateTargetsTogether) await Promise.all(inplaceKeys.map(playAt));
+            else for (const tkey of inplaceKeys) await playAt(tkey);
           } else if (isRowSpell && targetSide && firstTarget) {
             const sortByX = (indices, side) => {
               indices.sort((a, b) => {

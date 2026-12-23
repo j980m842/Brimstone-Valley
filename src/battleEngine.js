@@ -1530,6 +1530,43 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
     }, 0);
   };
 
+  const findPayTheTollSourceForSide = (targetSide) => {
+    const sideToBoardName = (side) => (side === 'p1' ? 'p1Board' : (side === 'p2' ? 'p2Board' : 'p3Board'));
+    const boardForSide = (side) => (side === 'p1' ? cP1 : (side === 'p2' ? cP2 : cP3));
+    const enemySides = ['p1', 'p2', 'p3'].filter(side => side !== targetSide);
+    for (let si = 0; si < enemySides.length; si++) {
+      const side = enemySides[si];
+      const board = boardForSide(side);
+      for (let idx = 0; idx < (board || []).length; idx++) {
+        const tile = (board || [])[idx];
+        if (!tile || !tile.hero || tile._dead) continue;
+        const effectList = Array.isArray(tile.effects) ? tile.effects : [];
+        const passiveList = Array.isArray(tile._passives) ? tile._passives : [];
+        const combined = effectList.concat(passiveList);
+        const hasPayTheToll = combined.some(e => e && (e.name === 'Pay The Toll' || e.name === 'PayTheToll'));
+        if (hasPayTheToll) return { boardName: sideToBoardName(side), index: idx };
+      }
+    }
+    return null;
+  };
+
+  // The toll's own animation and sound, played on every hero that has to pay.
+  const payTheTollCastAction = (source, targets) => {
+    const toll = EFFECTS.PayTheToll || {};
+    const castAction = {
+      type: 'cast',
+      caster: source,
+      spellId: toll.triggerAnimationSpellId || 'payTheTollTrigger',
+      animationMs: Number(toll.triggerAnimationMs || 500),
+      results: targets.map(target => ({ target, applied: null, effectsApplied: [], phase: 'primary', descriptorIndex: null }))
+    };
+    if (toll.triggerSound) castAction.sound = toll.triggerSound;
+    ['Volume', 'DelayMs', 'StartTime', 'EndTime'].forEach(k => {
+      if (typeof toll[`triggerSound${k}`] === 'number') castAction[`sound${k}`] = Number(toll[`triggerSound${k}`]);
+    });
+    return castAction;
+  };
+
   const resolveRoundStartPayTheToll = () => {
     const sides = [
       { side: 'p1', main: cP1, reserve: cR1, boardName: 'p1Board' },
@@ -1542,26 +1579,6 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
       p3: countPayTheTollStacksOnMain('p3')
     };
     const base = Number(EFFECTS.PayTheToll && EFFECTS.PayTheToll.movementEndEnemyDamage ? EFFECTS.PayTheToll.movementEndEnemyDamage : 2);
-
-    const findPayTheTollSourceForSide = (targetSide) => {
-      const sideToBoardName = (side) => (side === 'p1' ? 'p1Board' : (side === 'p2' ? 'p2Board' : 'p3Board'));
-      const boardForSide = (side) => (side === 'p1' ? cP1 : (side === 'p2' ? cP2 : cP3));
-      const enemySides = ['p1', 'p2', 'p3'].filter(side => side !== targetSide);
-      for (let si = 0; si < enemySides.length; si++) {
-        const side = enemySides[si];
-        const board = boardForSide(side);
-        for (let idx = 0; idx < (board || []).length; idx++) {
-          const tile = (board || [])[idx];
-          if (!tile || !tile.hero || tile._dead) continue;
-          const effectList = Array.isArray(tile.effects) ? tile.effects : [];
-          const passiveList = Array.isArray(tile._passives) ? tile._passives : [];
-          const combined = effectList.concat(passiveList);
-          const hasPayTheToll = combined.some(e => e && (e.name === 'Pay The Toll' || e.name === 'PayTheToll'));
-          if (hasPayTheToll) return { boardName: sideToBoardName(side), index: idx };
-        }
-      }
-      return null;
-    };
 
     sides.forEach(({ side, main, reserve, boardName }) => {
       const stacks = Object.entries(stacksBySide)
@@ -1577,28 +1594,9 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
         if (tile._dead || damage <= 0) return;
 
         const source = findPayTheTollSourceForSide(side) || { boardName, index: idx };
-        const triggerSpellId = (EFFECTS.PayTheToll && EFFECTS.PayTheToll.triggerAnimationSpellId) ? EFFECTS.PayTheToll.triggerAnimationSpellId : 'payTheTollTrigger';
-        const triggerAnimationMs = Number((EFFECTS.PayTheToll && EFFECTS.PayTheToll.triggerAnimationMs) || 500);
 
         if (typeof onStep === 'function') {
-          const castAction = {
-            type: 'cast',
-            caster: source,
-            spellId: triggerSpellId,
-            animationMs: triggerAnimationMs,
-            results: [{
-              target: { boardName, index: idx },
-              applied: null,
-              effectsApplied: [],
-              phase: 'primary',
-              descriptorIndex: null
-            }]
-          };
-          if (EFFECTS.PayTheToll && EFFECTS.PayTheToll.triggerSound) castAction.sound = EFFECTS.PayTheToll.triggerSound;
-          if (EFFECTS.PayTheToll && typeof EFFECTS.PayTheToll.triggerSoundVolume === 'number') castAction.soundVolume = Number(EFFECTS.PayTheToll.triggerSoundVolume);
-          if (EFFECTS.PayTheToll && typeof EFFECTS.PayTheToll.triggerSoundDelayMs === 'number') castAction.soundDelayMs = Number(EFFECTS.PayTheToll.triggerSoundDelayMs);
-          if (EFFECTS.PayTheToll && typeof EFFECTS.PayTheToll.triggerSoundStartTime === 'number') castAction.soundStartTime = Number(EFFECTS.PayTheToll.triggerSoundStartTime);
-          if (EFFECTS.PayTheToll && typeof EFFECTS.PayTheToll.triggerSoundEndTime === 'number') castAction.soundEndTime = Number(EFFECTS.PayTheToll.triggerSoundEndTime);
+          const castAction = payTheTollCastAction(source, [{ boardName, index: idx }]);
           try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: castAction }); } catch (e) {}
         }
 
@@ -2962,6 +2960,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           deltaHealth: -dmg,
           amount: dmg,
           source: 'Pay The Toll',
+          isToll: true,
           phase
         });
         addLog && addLog(`  > Pay The Toll queued ${dmg} damage to moved hero at ${boardName}[${idx}]`);
@@ -5866,8 +5865,10 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             }
           }
         };
+        // Pay The Toll is shown and applied on its own, right after the spell that moved the hero.
+        const spellChanges = pendingCastChanges.filter(ch => !(ch && ch.isToll));
         // Emit one `effectPulse` per change
-        pendingCastChanges.forEach(ch => {
+        spellChanges.forEach(ch => {
           try {
             applyVoidShieldToChange(ch);
             const aBoardName = ch.boardName;
@@ -5895,7 +5896,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         });
 
         // Apply the pending stat changes
-        pendingCastChanges.forEach(ch => {
+        spellChanges.forEach(ch => {
           try {
             const arr = getBoardByName(ch.boardName);
             const tile = (arr || [])[ch.index];
@@ -5968,6 +5969,31 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: { type: 'castApplied' } });
       }
     } catch (e) {}
+
+    // Pay The Toll: heroes this spell moved now pay, with the toll's own animation and sound.
+    try {
+      const tolls = pendingCastChanges.filter(ch => ch && ch.isToll).map(ch => {
+        const board = ch.boardName.startsWith('p1') ? cP1 : (ch.boardName.startsWith('p2') ? cP2 : cP3);
+        return { ch, tile: board[ch.index] };
+      }).filter(({ tile }) => tile && tile.hero && !tile._dead && Number(tile.currentHealth ?? tile.hero.health ?? 0) > 0);
+      if (tolls.length > 0) {
+        const emit = (lastAction) => {
+          if (typeof onStep !== 'function') return;
+          try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction }); } catch (e) {}
+        };
+        const refs = tolls.map(({ ch }) => ({ boardName: ch.boardName, index: ch.index }));
+        const sources = refs.map(ref => findPayTheTollSourceForSide(ref.boardName.slice(0, 2)) || ref);
+        emit(payTheTollCastAction(sources[0], refs));
+        const amounts = tolls.map(({ ch, tile }) => applyVoidShieldReduction(tile, Number(ch.amount)).damage);
+        amounts.forEach((amount, i) => emit({ type: 'effectPulse', target: refs[i], source: sources[i], effectName: 'Pay The Toll', action: 'damage', amount }));
+        tolls.forEach(({ ch, tile }, i) => {
+          recentDamageEvents.push({ boardName: ch.boardName, index: ch.index, amount: amounts[i], source: ch.source });
+          applyHealthDelta(tile, -amounts[i]);
+          addLog && addLog(`  > Pay The Toll dealt ${amounts[i]} to ${ch.boardName}[${ch.index}]`);
+        });
+        emit({ type: 'castApplied' });
+      }
+    } catch (e) { console.error('[Pay The Toll] Error:', e); }
 
     // Process any reaction effects (collected from damage resolution) AFTER the cast animation
     try {
