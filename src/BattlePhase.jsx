@@ -782,6 +782,7 @@ import { registerBugContext } from './bugReport/bugReport.js';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
 import GuidePanel from './trial/GuidePanel.jsx';
 import { marksFor } from './trial/boardMarks.js';
+import { isTieLessonDue, markTieLessonSeen, tieLessonSteps } from './trial/tieLesson.js';
 import { decideMove as simDecideMove } from './ai/playAnySide.js';
 import { setExperience, markTrialDone, noteGameFinished, shouldAskFullCast } from './experience.js';
 import { useGameRelay, relayStep, describeGame } from './online/gameRelay.js';
@@ -877,7 +878,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // move between rounds.
   // In a duel (logKey set) each is shown once, even across visits.
   // guide (Trial by Ice): { intro: steps before the first round, move: the
-  // step for the first move, hero: name for {hero} }, instead of Trial by Fire's.
+  // step for the first move, ties: explain the first tie }, instead of Trial by Fire's.
   const guided = trial || !!guide;
   const trialSeen = (what) => {
     if (!guided) return true;
@@ -892,13 +893,27 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   const [trialIntroIdx, setTrialIntroIdx] = useState(0);
   const [trialIntroDone, setTrialIntroDoneState] = useState(() => trialSeen('intro'));
   const [trialMoveShown, setTrialMoveShownState] = useState(() => trialSeen('move'));
-  const setTrialIntroDone = (v) => { if (v) markTrialSeen('intro'); setTrialIntroDoneState(v); };
+  const setTrialIntroDone = (v) => { if (v) { markTrialSeen('intro'); if (trial) markTieLessonSeen(); } setTrialIntroDoneState(v); };
   const setTrialMoveShown = (v) => { if (v) markTrialSeen('move'); setTrialMoveShownState(v); };
   // The guide's board anchors name player 1's boards; flip them when this
   // player is player 2.
   const guideAnchor = (a) => (localSide === 'p2' && a
     ? (Array.isArray(a) ? a : [a]).map((x) => String(x).replace(/board-p([12])/g, (m, d) => `board-p${d === '1' ? '2' : '1'}`))
     : a);
+  // The first tie after Trial by Ice's 3v2 is explained when it happens: the
+  // cast waits until the player has read it.
+  const [tieLesson, setTieLesson] = useState(null); // { steps, idx, done }
+  const explainTie = async (cast) => {
+    // League (chess clock) and betting (time limits) play sped up: no time to read.
+    if (spectating || simulation || battleSpeedMultiplier !== 1 || (guide && !guide.ties) || !isTieLessonDue()) return;
+    const other = (cast.why.order.tiedWith || []).find((t) => boardNameToSide(t.boardName) !== boardNameToSide(cast.caster.boardName));
+    const nameOf = (t) => { const w = t && tokenWho({ board: t.boardName, index: t.index }); return (w && (w.name || w)) || null; };
+    const first = nameOf(cast.caster); const second = nameOf(other);
+    if (!first || !second) return;
+    markTieLessonSeen();
+    await new Promise((resolve) => setTieLesson({ steps: tieLessonSteps(first, second, `${boardNameToSide(cast.caster.boardName)}:${cast.caster.index}`), idx: 0, done: resolve }));
+    setTieLesson(null);
+  };
   // A duel's round replay waits while the guide explains rounds.
   useEffect(() => {
     if (!socket || typeof socket.setHold !== 'function') return undefined;
@@ -2383,6 +2398,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         setPriorityTieKey(k => k + 1);
         lastHandoffAtRef.current = Date.now();
         await sleep(scaleClientDelay(SIGN_TIE_MS));
+        await explainTie(lastAction);
       }
       const casterSide = boardNameToSide(lastAction.caster && lastAction.caster.boardName || '');
       const casterKey = `${casterSide}:${lastAction.caster.index}`;
@@ -4285,7 +4301,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       })() : null}
       {guided && !(guide && guide.move === false) && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === (localSide === 'p2' ? 'p2' : 'p1') || movementSide === (localSide === 'p2' ? 'player2' : 'player1')) ? (() => {
         const st = (guide && guide.move) || (isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP);
-        return <GuidePanel title={st.title} text={String(st.text || '').replace(/\{hero\}/g, (guide && guide.hero) || 'a hero')} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} onNext={() => setTrialMoveShown(true)} />;
+        return <GuidePanel title={st.title} text={st.text} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} scene={st.scene || null} onNext={() => setTrialMoveShown(true)} />;
+      })() : null}
+      {tieLesson && !menuOpen ? (() => {
+        const { steps, idx, done } = tieLesson;
+        const st = steps[idx];
+        return <GuidePanel key={`tie-${idx}`} title={st.title} text={st.text} at={st.at || 'bottom'} anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} marks={st.marks || null} progress={{ index: idx, total: steps.length }} onNext={() => { if (idx + 1 < steps.length) setTieLesson({ ...tieLesson, idx: idx + 1 }); else done(); }} />;
       })() : null}
       {menuOpen && (
         <OptionsModal

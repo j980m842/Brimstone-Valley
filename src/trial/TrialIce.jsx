@@ -1,5 +1,5 @@
 // Trial by Ice (alpha): story screens between guided fights that grow from
-// 1v1 to a full 4v4 Skirmish. The stages and words are in iceScript.js.
+// a 3v2 to a full 4v4 Skirmish. The stages and words are in iceScript.js.
 import React, { useEffect, useState } from 'react';
 import DraftBoard from '../DraftBoard.jsx';
 import BattlePhase from '../BattlePhase.jsx';
@@ -9,7 +9,8 @@ import { tileToIndex } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import { isPhonePortraitViewport } from '../phoneLayout.js';
 import getAssetPath from '../utils/assetPath.js';
-import { ICE_NAME, ICE_TAG, ICE_STAGES, iceStage, iceBattleGuide, getIceStage, setIceStage, markIceDone, getIceKept, setIceKept } from './iceScript.js';
+import { ICE_NAME, ICE_TAG, ICE_STAGES, iceStage, iceBattleGuide, getIceStage, setIceStage, markIceDone } from './iceScript.js';
+import { setTieLessonDue } from './tieLesson.js';
 
 const FOE = 'super-easy';
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -18,21 +19,11 @@ const heroByName = (name) => {
   return h ? clone(h) : null;
 };
 
-// A small fight's opening state: the enemy already placed, heroes kept from
-// the last fight standing where you left them, the new ones to pick and
-// place (one pick each, all yours).
+// A small fight's opening state: the enemy already placed, your heroes to
+// pick and place.
 function fightState(stage) {
   const p1Main = makeEmptyMain('player1');
   const p2Main = makeEmptyMain('player2');
-  const kept = getIceKept();
-  const keep = (stage.keep || []).filter((n) => stage.mine.includes(n));
-  for (const name of keep) {
-    let i = Number.isInteger(kept[name]) ? kept[name] : tileToIndex(2, 'player1');
-    if (!p1Main[i] || p1Main[i].hero) i = p1Main.findIndex((t) => t && !t.hero);
-    const hero = heroByName(name);
-    if (hero && p1Main[i]) p1Main[i] = { ...p1Main[i], hero };
-  }
-  const toPick = stage.mine.filter((n) => !keep.includes(n));
   for (const [name, tile] of stage.enemy) {
     const i = tileToIndex(tile, 'player2');
     const hero = heroByName(name);
@@ -46,7 +37,7 @@ function fightState(stage) {
     p1Reserve: [],
     p2Main,
     p2Reserve: [],
-    availableHeroes: toPick.map(heroByName).filter(Boolean),
+    availableHeroes: stage.mine.map(heroByName).filter(Boolean),
     bans: [],
     priorityPlayer: 'player1',
     priorityDecided: true,
@@ -55,9 +46,8 @@ function fightState(stage) {
     noBans: true,
     ice: {
       stage: stage.id,
-      plan: toPick.map(() => ({ type: 'pick', player: 'player1' })),
+      plan: stage.mine.map(() => ({ type: 'pick', player: 'player1' })),
       totals: { player1: stage.mine.length, player2: stage.enemy.length },
-      preplaced: stage.mine.length - toPick.length,
     },
   };
 }
@@ -76,16 +66,6 @@ function IceFight({ stage, onEnd }) {
     setSocket(engine);
     return () => engine.close();
   }, [stage]);
-
-  // Remember where your heroes stood when the battle began, so the next fight
-  // can start them in the same spots.
-  const battleStarted = !!gameState && gameState.phase !== 'draft';
-  useEffect(() => {
-    if (!battleStarted || stage.kind === 'skirmish') return;
-    const spots = {};
-    (gameState.p1Main || []).forEach((t, i) => { if (t && t.hero && t.hero.name) spots[t.hero.name] = i; });
-    setIceKept(spots);
-  }, [battleStarted]);
 
   if (!socket || !gameState) return null;
   if (gameState.phase === 'draft') {
@@ -197,13 +177,12 @@ export default function TrialIce({ onExit }) {
           : (
             <>
               <div className="ice-side"><span className="ice-side-label">You</span><span>{stage.mine.join(', ')}</span></div>
-              {stage.keep && stage.keep.length ? <div className="ice-side ice-side--kept"><span className="ice-side-label">Kept</span><span>{stage.keep.join(', ')} stays where you placed it</span></div> : null}
               <div className="ice-side ice-side--foe"><span className="ice-side-label">Foe</span><span>{stage.enemy.map(([n]) => n).join(', ')}</span></div>
             </>
           )}
       </div>
       <div className="ice-actions">
-        <button type="button" className="bv-menu-btn bv-menu-btn--gold" onClick={() => setPlaying(true)}>Fight</button>
+        <button type="button" className="bv-menu-btn bv-menu-btn--gold" onClick={() => { if (!stage.ties) setTieLessonDue(); setPlaying(true); }}>Fight</button>
         <button type="button" className="bv-menu-btn bv-menu-btn-small bv-menu-btn--iron" onClick={onExit}>Leave</button>
       </div>
       <button type="button" className="ice-link" onClick={restart}>Start over</button>

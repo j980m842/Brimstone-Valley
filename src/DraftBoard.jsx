@@ -719,9 +719,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // Trial by Fire guide through the draft:
   //   intro -> pick (tap a hero) -> card (its card, part by part) -> place
   //   (combat/reserve explained) -> placeWait (tap a slot) -> after -> done
-  // Trial by Ice can start with heroes kept from the last fight already on
-  // the board: those aren't picks made here.
-  const myPickCount = (localPlayerId === 'player2' ? countPicks(p2Main, p2Reserve) : countPicks(p1Main, p1Reserve)) - ((iceRules && iceRules.preplaced) || 0);
+  const myPickCount = localPlayerId === 'player2' ? countPicks(p2Main, p2Reserve) : countPicks(p1Main, p1Reserve);
   const myTurnToPick = !!(currentAction && currentAction.type === 'pick' && (!actingId || currentAction.player === actingId));
   // Coming back to a duel already under way: the guide has been seen.
   const [trialStage, setTrialStage] = useState(() => (myPickCount >= 1 ? 'done' : 'intro'));
