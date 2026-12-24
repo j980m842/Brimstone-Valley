@@ -1,5 +1,7 @@
 // src/tower/fixedBattles.js
 // Fixed tower encounters (enemy composition, slots, extra fixed augments, and pre-battle dialogue)
+// randomAugments: how many random augments the team also gets (left out: as many
+// as any other enemy team on that level, which is a lot for a hand-picked team).
 
 export const TOWER_FIXED_BATTLES = {
   3: {
@@ -7,7 +9,6 @@ export const TOWER_FIXED_BATTLES = {
     heroes: [
       { heroId: 'battleMageID', slot: 6 },
       { heroId: 'demonID', slot: 0 },
-      { heroId: 'dragonlingID', slot: 5, fixedAugments: [{ augmentId: 'armorBoostSmall' }] },
       { heroId: 'fireMageID', slot: 4 },
       { heroId: 'shieldMaidenID', slot: 7 }
     ],
@@ -15,12 +16,12 @@ export const TOWER_FIXED_BATTLES = {
       { speaker: 'Demon', side: 'right', text: 'Boss says no one climbs past this landing. I say we make an example of the next team.' },
       { speaker: 'Battle Mage', side: 'right', text: 'Keep the theatrics down. Let them spend their energy in panic, then I end it cleanly.' },
       { speaker: 'Fire Mage', side: 'right', text: 'I lit the braziers myself. Their armor will be hot before they even cast.' },
-      { speaker: 'Shield Maiden', side: 'right', text: 'Hold your line and stop gloating. The boss hates sloppy victories.' },
-      { speaker: 'Dragonling', side: 'right', text: 'I have scales, fire, and orders. They have a staircase. We will see who keeps it.' }
+      { speaker: 'Shield Maiden', side: 'right', text: 'Hold your line and stop gloating. The boss hates sloppy victories.' }
     ]
   },
   8: {
     title: 'Cinder Procession',
+    randomAugments: 3,
     heroes: [
       {
         heroId: 'pyroID',
@@ -35,7 +36,6 @@ export const TOWER_FIXED_BATTLES = {
       { heroId: 'greenDragonID', slot: 3, fixedAugments: [{ augmentId: 'speedBoostSmall' }] },
       { heroId: 'priestID', slot: 2 },
       { heroId: 'giantID', slot: 4 },
-      { heroId: 'rockGolemID', slot: 8 },
       { heroId: 'samuraiID', slot: 9 },
       { heroId: 'jesterID', slot: 10 }
     ],
@@ -72,6 +72,7 @@ export const TOWER_FIXED_BATTLES = {
   },
   18: {
     title: 'Choir of Ash',
+    randomAugments: 2,
     heroes: [
       { heroId: 'angelID', slot: 0, fixedAugments: [{ augmentId: 'prayerAugmentII' }, { augmentId: 'healthBoostHuge' }] },
       { heroId: 'fallenAngelID', slot: 4 },
@@ -92,6 +93,7 @@ export const TOWER_FIXED_BATTLES = {
   },
   23: {
     title: 'Wyrm Kennels',
+    randomAugments: 3,
     heroes: [
       {
         heroId: 'werewolfID',
@@ -138,6 +140,7 @@ export const TOWER_FIXED_BATTLES = {
   },
   28: {
     title: 'Council of Mages',
+    randomAugments: 8,
     heroes: [
       {
         heroId: 'fireMageID',
@@ -208,6 +211,7 @@ export const TOWER_FIXED_BATTLES = {
   },
   33: {
     title: 'Braveheart Procession',
+    randomAugments: 8,
     heroes: [
       {
         heroId: 'warriorID',
@@ -285,6 +289,7 @@ export const TOWER_FIXED_BATTLES = {
   },
   38: {
     title: 'Outcast Gauntlet',
+    randomAugments: 6,
     heroes: [
       {
         heroId: 'bountyHunterID',

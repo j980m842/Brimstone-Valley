@@ -788,11 +788,11 @@ export const BOSSES = {
       title: 'The Unstoppable',
       description: 'A colossal beast that crushes all in its path.',
       stats: {
-        health: 50,
+        health: 70,
         armor: 3,
         speed: 2,
         energy: 1,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'brutalSmash', cost: 2, casts: 5 },
@@ -809,11 +809,11 @@ export const BOSSES = {
       title: 'Ancient Wyrm',
       description: 'An ancient dragon whose breath brings death.',
       stats: {
-        health: 58,
+        health: 75,
         armor: 2,
         speed: 2,
         energy: 1,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'viciousBite', cost: 2, casts: 5 },
@@ -830,11 +830,11 @@ export const BOSSES = {
       title: 'The Betrayer',
       description: 'Once a hero, now corrupted by darkness.',
       stats: {
-        health: 28,
+        health: 35,
         armor: 2,
         speed: 3,
         energy: 0,
-        spellPower: 0
+        spellPower: 1
       },
       spells: {
         front: { id: 'slash', cost: 2, casts: 8 },
@@ -857,7 +857,7 @@ export const BOSSES = {
       title: 'Master of Magic',
       description: 'Commands arcane forces beyond mortal comprehension.',
       stats: {
-        health: 56,
+        health: 64,
         armor: 2,
         speed: 3,
         energy: 0,
@@ -878,11 +878,11 @@ export const BOSSES = {
       title: 'The Deathless',
       description: 'An undead warrior whose blade drains life.',
       stats: {
-        health: 50,
+        health: 62,
         armor: 2,
         speed: 2,
         energy: 0,
-        spellPower: 0
+        spellPower: 1
       },
       spells: {
         front: { id: 'darkSlash', cost: 1, casts: 10 }, 
@@ -899,7 +899,7 @@ export const BOSSES = {
       title: 'Incarnation of Chaos',
       description: 'A being of pure elemental destruction.',
       stats: {
-        health: 46,
+        health: 58,
         armor: 1,
         speed: 3,
         energy: 0,
@@ -926,11 +926,11 @@ export const BOSSES = {
       title: 'The Annihilator',
       description: 'Wields the power of the void itself.',
       stats: {
-        health: 70,
+        health: 98,
         armor: 2,
         speed: 3,
         energy: 1,
-        spellPower: 0
+        spellPower: 1
       },
       spells: {
         front: { id: 'drain', cost: 2, casts: 4 },
@@ -947,11 +947,11 @@ export const BOSSES = {
       title: 'The Immortal',
       description: 'An ancient golem that cannot be destroyed.',
       stats: {
-        health: 60,
+        health: 81,
         armor: 2,
         speed: 2,
         energy: 1,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'bloodDrain', cost: 2, casts: 7 },
@@ -968,11 +968,11 @@ export const BOSSES = {
       title: 'The Arbiter',
       description: 'Passes divine judgment on all who oppose.',
       stats: {
-        health: 64,
+        health: 83,
         armor: 2,
         speed: 3,
         energy: 1,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'malign', cost: 2, casts: 8 },
@@ -995,9 +995,9 @@ export const BOSSES = {
       title: 'The Unyielding Light',
       description: 'A high cleric whose rites purge corruption and punish augmented champions.',
       stats: {
-        health: 80,
+        health: 116,
         armor: 3,
-        speed: 3,
+        speed: 4,
         energy: 1,
         spellPower: 2
       },
@@ -1016,11 +1016,11 @@ export const BOSSES = {
       title: 'Lord of Bones',
       description: 'A deathlord who commands corpses and drains the living.',
       stats: {
-        health: 122,
+        health: 171,
         armor: 3,
         speed: 4,
         energy: 1,
-        spellPower: 3
+        spellPower: 4
       },
       spells: {
         front: { id: 'level30GraveCurse', cost: 3, casts: 5 },
@@ -1037,11 +1037,11 @@ export const BOSSES = {
       title: 'The Worldflame',
       description: 'An ancient dragon whose breath ignites the world itself.',
       stats: {
-        health: 120,
+        health: 192,
         armor: 4,
         speed: 4,
         energy: 1,
-        spellPower: 3
+        spellPower: 4
       },
       spells: {
         front: { id: 'level30DragonFangs', cost: 2, casts: 6 },
@@ -1070,11 +1070,11 @@ export const BOSSES = {
         { speaker: 'Astral Nephilim', side: 'right', text: 'Still… enough of my rambling. My blade aches for glory, and my heart for the clash that follows. Tell me—will you satisfy my hunger for battle?' }
       ],
       stats: {
-        health: 95,
+        health: 142,
         armor: 3,
         speed: 3,
         energy: 1,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'level35AstralLance', cost: 2, casts: 8 },
@@ -1104,11 +1104,11 @@ export const BOSSES = {
         { speaker: 'The Boss', side: 'right', text: 'So tell me, challenger: will our clash awaken whatever humanity I have left… or will it drag the curse to the surface instead?' }
       ],
       stats: {
-        health: 95,
+        health: 128,
         armor: 4,
-        speed: 4,
+        speed: 5,
         energy: 2,
-        spellPower: 3
+        spellPower: 5
       },
       spells: {
         front: { id: 'level40Overrule', cost: 2, casts: 7 },
@@ -1123,11 +1123,11 @@ export const BOSSES = {
         description: 'His body falls, but his will refuses the grave.',
         imageOverride: '/images/heroes/bosses/boss_the_boss_ghost.webp',
         stats: {
-          health: 75,
+          health: 101,
           armor: 0,
-          speed: 4,
+          speed: 5,
           energy: 0,
-          spellPower: 3
+          spellPower: 5
         },
         spells: {
           front: { id: 'level40PhantomOverrule', cost: 2, casts: 4 },

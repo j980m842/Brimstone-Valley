@@ -181,8 +181,10 @@ function buildFixedEnemyTeam(level, difficulty, augmentCount, playerMainBoard, f
   const entries = Array.isArray(fixedBattleConfig?.heroes) ? fixedBattleConfig.heroes : [];
   if (entries.length === 0) return null;
 
+  // A hand-built team can set how many random augments it gets.
+  const randomCount = Number.isInteger(fixedBattleConfig.randomAugments) ? fixedBattleConfig.randomAugments : augmentCount;
   const perHeroAugments = Array(entries.length).fill(0);
-  for (let i = 0; i < augmentCount; i++) {
+  for (let i = 0; i < randomCount; i++) {
     perHeroAugments[i % perHeroAugments.length] += 1;
   }
   for (let i = perHeroAugments.length - 1; i > 0; i--) {
@@ -806,7 +808,8 @@ export function generateEnemyTeam(level, options = {}) {
     if (fixedTeam) return fixedTeam;
   }
 
-  const enemyCount = Math.min(7, Math.max(3, level + 2));
+  // Two enemies on level 1, one more each level, up to a full team.
+  const enemyCount = Math.min(7, Math.max(2, level + 1));
   
   // Draft heroes from the full non-minion roster with pure random selection.
   const selectedIds = draftRandomEnemyHeroIds(enemyCount);

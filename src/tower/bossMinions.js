@@ -74,16 +74,19 @@ export const BOSS_MINIONS = {
   boss_the_boss: ['shattered', 'shatteredArcher'],
 };
 
+// Bosses whose minions hit harder than others of their level: extra Spell Power.
+export const MINION_POWER = { boss_sanctified_hierophant: 2, boss_the_boss: 3 };
+
 // Enemies on the board, boss included.
 export const bossBoardSize = (level) => (level <= 10 ? 3 : level <= 25 ? 4 : 5);
 // How many fallen minions a boss replaces after each round.
 const SUMMONS_PER_ROUND = 1;
 
-export function createMinion(type, level) {
+export function createMinion(type, level, power = 0) {
   const m = MINIONS[type];
   const tier = Math.max(0, Math.round(level / 5) - 1);
   const health = Math.min(15, Math.round(m.health * (1 + 0.12 * tier)));
-  const spellPower = Math.floor(tier / 3);
+  const spellPower = Math.floor(tier / 3) + power;
   const slot = ([id, cost, casts]) => ({ id, cost, casts });
   return {
     id: `minion_${type}`,
@@ -104,7 +107,7 @@ export function createMinion(type, level) {
 // game was closed and reopened.
 export function bossSummons(bossId, level) {
   const types = BOSS_MINIONS[bossId];
-  return types ? { types, level, size: bossBoardSize(level), perRound: SUMMONS_PER_ROUND } : null;
+  return types ? { types, level, size: bossBoardSize(level), perRound: SUMMONS_PER_ROUND, power: MINION_POWER[bossId] || 0 } : null;
 }
 
 export function summonsText(summons) {
@@ -139,7 +142,7 @@ function fillBoard(board, summons, bossIndex, max, reserve = []) {
     // The type there are fewest of comes next.
     const count = (type) => living.filter((t) => t.hero.minionType === type).length;
     const type = [...summons.types].sort((a, b) => count(a) - count(b))[0];
-    const hero = createMinion(type, summons.level);
+    const hero = createMinion(type, summons.level, summons.power);
     const index = pickTile(board, MINIONS[type].row, bossIndex);
     if (index < 0) break;
     board[index] = {
