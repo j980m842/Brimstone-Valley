@@ -57,6 +57,10 @@ export const SEARCH_LEVELS = {
   // each (draftMapJudgesFull.js). On The Throne it drafts the way Sapiento
   // does, which did better there. Beat Mnemos 324-176 over all five maps.
   cpu9: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] } },
+  // The Magi: Hokmash's battle play with the board drafter (boardDrafter.js),
+  // which plays the opening rounds for every pick it could make. Beat Hokmash
+  // 974-356 over all five maps.
+  cpu10: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] }, boardDraft: { timeLimitMs: 5000 } },
 };
 
 export const COMPUTERS = [
@@ -69,6 +73,7 @@ export const COMPUTERS = [
   { id: 'cpu7', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
   { id: 'cpu8', level: 8, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
   { id: 'cpu9', level: 9, name: 'Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
+  { id: 'cpu10', level: 10, name: 'The Magi', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);

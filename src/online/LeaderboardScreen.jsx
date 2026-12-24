@@ -118,7 +118,7 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
       {data && data.aiScores ? (
         <div className="lb-section" id="lb-sec-score">
           <SectionTitle title="Top Score vs Rivals">
-            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat Hokmash (level 9) and you score in the 900s; the bigger the win, the higher. Signed-in players only.
+            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat The Magi (level 10) and you score in the 1000s; the bigger the win, the higher. Signed-in players only.
           </SectionTitle>
           {data.aiScores.top.length ? (
             <div className="lb-table" role="table" aria-label="Top scores against rivals">

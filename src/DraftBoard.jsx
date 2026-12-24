@@ -820,6 +820,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           p1Reserve,
           mapId,
           marketTeams,
+          noBans: !!(noBans || trialRules),
         };
         const decision = await ai.makeBanDecision(aiPool, boardState);
         if (decision) {
@@ -865,6 +866,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
             p1Reserve,
             mapId,
             marketTeams,
+            noBans: !!(noBans || trialRules),
           };
           decision = await ai.makePickDecision(aiPool, boardState, { mapId });
         }

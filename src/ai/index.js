@@ -37,6 +37,7 @@ export const getAI = (difficulty) => {
     case 'cpu7':
     case 'cpu8':
     case 'cpu9':
+    case 'cpu10':
       return computerById(difficulty).ai;
     default:
       return superEasyAI;

@@ -18,6 +18,7 @@ import { evaluateHeroPoints } from './easyAI.js';
 import { HERO_WIN_RATES } from './heroWinRates.js';
 import { MNEMOS_WEIGHTS } from './mnemosWeights.js';
 import { brainPick, brainBan } from './draftBrain.js';
+import { boardPick, boardBan, BOARD_DRAFT_MAPS } from './boardDrafter.js';
 
 // ---- tuning ----
 const WIN_SCORE = 10000;
@@ -450,18 +451,33 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
   const slots = validDraftSlots(state, side, mapId);
   if (!pool?.length || !slots.length) return null;
   const cfg = forMap(cfgOf(options), mapId);
+  const inSlot = (hero, row) => {
+    const inRow = slots.filter((slot) => (slot.type === 'reserve' ? 3 : indexToRow(slot.index, side)) === row);
+    const slot = (inRow.length ? inRow : slots)
+      .map((sl) => ({ sl, score: staticSlotScore(state, side, hero, sl) }))
+      .sort((x, y) => y.score - x.score)[0].sl;
+    return { hero, slotIndex: slot.index, slotType: slot.type };
+  };
+  // The board drafter plays the opening rounds for every pick it could make.
+  // On maps it hasn't learned, the settings below decide.
+  if (cfg.boardDraft && BOARD_DRAFT_MAPS.includes(mapId || 'grand')) {
+    try {
+      const choice = await boardPick(pool.map((h) => h.name), state, side, mapId || 'grand', cfg.boardDraft);
+      const hero = choice && pool.find((h) => h.name === choice.name);
+      if (hero && choice.type && slots.some((sl) => sl.type === choice.type && sl.index === choice.index)) {
+        return { hero, slotIndex: choice.index, slotType: choice.type };
+      }
+      if (hero) return inSlot(hero, choice.row);
+    } catch (error) {
+      console.error('[boardDrafter] pick failed, drafting the older way', error);
+    }
+  }
   // The draft brain learned from Grand Battlefield games; it drafts every map.
   // draftBrain.notOn: maps where it drafts the older way instead.
   if (cfg.draftBrain && !(cfg.draftBrain.notOn || []).includes(mapId)) {
     const choice = brainPick(pool.map((h) => h.name), state, side, mapId, cfg.draftBrain);
     const hero = choice && pool.find((h) => h.name === choice.name);
-    if (hero) {
-      const inRow = slots.filter((slot) => (slot.type === 'reserve' ? 3 : indexToRow(slot.index, side)) === choice.row);
-      const slot = (inRow.length ? inRow : slots)
-        .map((sl) => ({ sl, score: staticSlotScore(state, side, hero, sl) }))
-        .sort((x, y) => y.score - x.score)[0].sl;
-      return { hero, slotIndex: slot.index, slotType: slot.type };
-    }
+    if (hero) return inSlot(hero, choice.row);
   }
   const clock = makeClock(cfg.timeLimitMs);
   const bestRow = (h) => Math.max(...((MNEMOS_WEIGHTS.rows[h?.name]) || [0]));
@@ -495,6 +511,15 @@ export async function choosePick(pool, state, side, mapId = null, options = {}) 
 export function chooseBan(pool, state, side, options = {}) {
   if (!pool?.length) return null;
   const cfg = forMap(cfgOf(options), state && (state.mapId || 'grand'));
+  if (cfg.boardDraft && state && (state.p1Main || state.p2Main) && BOARD_DRAFT_MAPS.includes(state.mapId || 'grand')) {
+    try {
+      const name = boardBan(pool.map((h) => h.name), state, side, state.mapId || 'grand');
+      const hero = name && pool.find((h) => h.name === name);
+      if (hero) return hero;
+    } catch (error) {
+      console.error('[boardDrafter] ban failed, drafting the older way', error);
+    }
+  }
   if (cfg.draftBrain && state && (state.p1Main || state.p2Main) && !(cfg.draftBrain.notOn || []).includes(state.mapId || 'grand')) {
     const name = brainBan(pool.map((h) => h.name), state, side, state.mapId || 'grand', cfg.draftBrain);
     const hero = name && pool.find((h) => h.name === name);
