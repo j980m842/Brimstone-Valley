@@ -512,6 +512,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
         }
       }
     } catch (e) {}
+    // Prayer-style heals only trigger when Health is actually lost (v > 0), not on fully blocked hits.
     // Effect hooks: onDamaged handlers are collected as reactions to be processed
     // after the cast animation. We return them as `reactions` on the applied result.
     try {
@@ -524,7 +525,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
           if (!effect || !effect.onDamaged) continue;
           if (effect.name) seenOnDamaged.add(effect.name);
           const od = effect.onDamaged;
-          if (od.type === 'healAlliesExceptSelf') {
+          if (od.type === 'healAlliesExceptSelf' && v > 0) {
             const healVal = Number(od.value || 0);
             reactions.push({ type: 'healAlliesExceptSelf', value: healVal, effectName: effect.name, ownerBoardName: targetRef.boardName, ownerIndex: targetRef.index, effectIndex: effectIdx });
           }
@@ -550,7 +551,7 @@ export function applyPayloadToTarget(payload, targetRef, addLog, boards = {}, on
           if (!effect || !effect.onDamaged) continue;
           if (effect.name && seenOnDamaged.has(effect.name)) continue;
           const od = effect.onDamaged;
-          if (od.type === 'healAlliesExceptSelf') {
+          if (od.type === 'healAlliesExceptSelf' && v > 0) {
             const healVal = Number(od.value || 0);
             reactions.push({ type: 'healAlliesExceptSelf', value: healVal, effectName: effect.name, ownerBoardName: targetRef.boardName, ownerIndex: targetRef.index });
           }

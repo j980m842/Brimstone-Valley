@@ -1121,7 +1121,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             } catch (e) {}
             
             // Collect onDamaged reactions (e.g., Prayer heals all allies when damaged)
-            // Effect damage (from DOTs like Bleed, Burn) should always trigger onDamaged reactions
+            // Effect damage (from DOTs like Bleed, Burn) triggers onDamaged reactions; heals need real Health loss
             // since there's no caster/spell to bypass triggers
             try {
               const seenOnDamaged = new Set();
@@ -1130,7 +1130,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
                   if (!eff || !eff.onDamaged) return;
                   if (eff.name) seenOnDamaged.add(eff.name);
                   const od = eff.onDamaged;
-                  if (od.type === 'healAlliesExceptSelf') {
+                  if (od.type === 'healAlliesExceptSelf' && finalPulseDamage > 0) {
                     const healVal = Number(od.value || 0);
                     reactions.push({ type: 'healAlliesExceptSelf', ownerBoardName: boardName, ownerIndex: idx, effectName: eff.name, value: healVal, effectIndex: effectIdx });
                   }
@@ -1145,7 +1145,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
                 if (!eff || !eff.onDamaged) return;
                 if (eff.name && seenOnDamaged.has(eff.name)) return;
                 const od = eff.onDamaged;
-                if (od.type === 'healAlliesExceptSelf') {
+                if (od.type === 'healAlliesExceptSelf' && finalPulseDamage > 0) {
                   const healVal = Number(od.value || 0);
                   reactions.push({ type: 'healAlliesExceptSelf', ownerBoardName: boardName, ownerIndex: idx, effectName: eff.name, value: healVal });
                 }
