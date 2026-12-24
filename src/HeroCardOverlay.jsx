@@ -1,3 +1,4 @@
+import { summonsText } from './tower/bossMinions.js';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { getSpellById } from './spells.js';
@@ -185,6 +186,7 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
         <div className="hc-content" ref={contentRef}>
           <div className="hc-name">
             {hero.name}
+            {hero.isMinion ? <span className="hc-monster" title="Minion: leaves nothing behind when it falls">Minion</span> : null}
             {hero.monster ? <span className="hc-monster" title="Monster: not limited to 15 Health">Monster</span> : null}
           </div>
           {hero.monster ? <div className="hc-monster-note">Monster: can grow past the 15 Health cap other heroes have.</div> : null}
@@ -223,6 +225,13 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
               );
             })}
           </div>
+
+          {hero._summons ? (
+            <div className="hc-section">
+              <div className="hc-section-title">Minions</div>
+              <div className="hc-desc">{summonsText(hero._summons)}</div>
+            </div>
+          ) : null}
 
           {passives.length > 0 && (
             <div className={`hc-section${focus === 'passive' ? ' hc-guide-on' : ''}`}>

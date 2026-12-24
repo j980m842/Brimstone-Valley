@@ -22,9 +22,15 @@ import {
   replaceStoryPartyHero,
   getCurrentNode,
   advanceToNextNode,
-  resolveChoice
+  resolveChoice,
+  loseStoryLife,
+  storyBattleId,
+  STORY_MAX_LIVES
 } from './storyState.js';
 import { getStoryArc } from './storyData.js';
+import { openRunBattle, clearRunBattle } from '../offline/runBattle.js';
+import { clearStartingOffer } from '../unlocks/heroOffers.js';
+import { RunScreen, RunPanel, RunButton } from '../components/RunParts.jsx';
 
 const SCREEN = {
   MENU: 'menu',
@@ -36,7 +42,8 @@ const SCREEN = {
   RELIC: 'relic',
   RECRUIT: 'recruit',
   VICTORY: 'victory',
-  DEFEAT: 'defeat'
+  DEFEAT: 'defeat',
+  DRAW: 'draw'
 };
 
 export default function StoryMode({ onExit }) {
@@ -44,7 +51,6 @@ export default function StoryMode({ onExit }) {
   const [runState, setRunState] = useState(null);
   const [draftRunState, setDraftRunState] = useState(null);
   const [activeNode, setActiveNode] = useState(null);
-  const [pendingAdvance, setPendingAdvance] = useState(null);
   const [guestAssignment, setGuestAssignment] = useState(null);
   const [pendingRosterEvent, setPendingRosterEvent] = useState(null);
 
@@ -66,19 +72,35 @@ export default function StoryMode({ onExit }) {
     setScreen(SCREEN.TEAM);
   };
 
+  const nodeById = (run, id) => (getStoryArc(run?.kingdomId)?.map?.nodes || []).find(n => n.id === id) || null;
+
+  // After a won battle: the relic, then a returning hero or a recruit. The
+  // step is kept in the run, so stopping in between never costs the win.
+  const showReward = (run) => {
+    const step = run.pendingAdvance;
+    const node = nodeById(run, step.nodeId);
+    setActiveNode(node);
+    if (!step.relicTaken) {
+      setScreen(SCREEN.RELIC);
+      return;
+    }
+    if (!step.nextId) {
+      finalizePendingAdvance(run);
+      return;
+    }
+    const rosterEvent = buildRosterEvent(node, 'post_relic', run);
+    if (rosterEvent) {
+      setPendingRosterEvent(rosterEvent);
+      setScreen(SCREEN.ROSTER);
+      return;
+    }
+    setScreen(SCREEN.RECRUIT);
+  };
+
   const handleContinue = () => {
     if (!runState) return;
-    if (pendingAdvance && !pendingAdvance.nextId && Array.isArray(runState.pendingRecruitChoice) && runState.pendingRecruitChoice.length > 0) {
-      const updated = setStoryPartySelections(runState, runState.selectedHeroes || []);
-      finalizePendingAdvance(updated);
-      return;
-    }
-    if (pendingAdvance && Array.isArray(runState.pendingRecruitChoice) && runState.pendingRecruitChoice.length > 0) {
-      setScreen(SCREEN.RECRUIT);
-      return;
-    }
-    if (pendingAdvance && Array.isArray(runState.pendingRelicChoice) && runState.pendingRelicChoice.length > 0) {
-      setScreen(SCREEN.RELIC);
+    if (runState.pendingAdvance) {
+      showReward(runState);
       return;
     }
     if (runState.completed) {
@@ -94,6 +116,7 @@ export default function StoryMode({ onExit }) {
 
   const handleAbandon = () => {
     clearStoryRun();
+    clearRunBattle('hunt');
     setRunState(null);
     setDraftRunState(null);
     setPendingRosterEvent(null);
@@ -104,6 +127,8 @@ export default function StoryMode({ onExit }) {
   const handleTeamConfirm = (heroSelections) => {
     const baseRunState = draftRunState || runState;
     if (!baseRunState) return;
+    clearRunBattle('hunt');
+    clearStartingOffer(`hunt-${baseRunState.kingdomId}`);
     const updated = setStoryTeam(baseRunState, heroSelections);
     saveStoryRun(updated);
     setRunState({ ...updated });
@@ -129,7 +154,8 @@ export default function StoryMode({ onExit }) {
       const mercChoices = getStoryMercenaryChoices(
         sourceRunState,
         config.choiceCount || 3,
-        config.excludeHeroIds || []
+        config.excludeHeroIds || [],
+        node.id
       );
       if (!mercChoices.length) return null;
       return {
@@ -162,6 +188,12 @@ export default function StoryMode({ onExit }) {
 
   const handleStartBattle = (node) => {
     setActiveNode(node);
+    const open = openRunBattle('hunt', storyBattleId(runState));
+    if (open) {
+      setGuestAssignment(open.data.guest || null);
+      setScreen(SCREEN.BATTLE);
+      return;
+    }
     setGuestAssignment(null);
     const rosterEvent = buildRosterEvent(node, 'pre_battle');
     if (rosterEvent) {
@@ -206,7 +238,13 @@ export default function StoryMode({ onExit }) {
     if (!activeNode) return;
     setGuestAssignment(null);
     setPendingRosterEvent(null);
+    clearRunBattle('hunt');
+    if (winner === 'draw') {
+      setScreen(SCREEN.DRAW);
+      return;
+    }
     if (winner !== 'player1') {
+      setRunState({ ...loseStoryLife(runState) });
       setScreen(SCREEN.DEFEAT);
       return;
     }
@@ -214,9 +252,12 @@ export default function StoryMode({ onExit }) {
     const nextId = nextIds.length > 0 ? nextIds[0] : null;
     const isCombatNode = ['battle', 'miniboss', 'boss'].includes(activeNode.type);
     const shouldOfferRelic = isCombatNode || activeNode.reward === 'relic';
+    if (activeNode.type === 'boss') runState.lives = STORY_MAX_LIVES;
 
     if (shouldOfferRelic) {
-      setPendingAdvance({ nodeId: activeNode.id, nextId });
+      const won = { ...runState, pendingRelicChoice: null, pendingRecruitChoice: null, pendingAdvance: { nodeId: activeNode.id, nextId, relicTaken: false } };
+      saveStoryRun(won);
+      setRunState(won);
       setScreen(SCREEN.RELIC);
       return;
     }
@@ -231,15 +272,14 @@ export default function StoryMode({ onExit }) {
   };
 
   const finalizePendingAdvance = (updatedRun) => {
-    if (!pendingAdvance) {
+    if (!updatedRun.pendingAdvance) {
       setRunState({ ...updatedRun });
       setScreen(SCREEN.MAP);
       return;
     }
 
-    const { nodeId, nextId } = pendingAdvance;
+    const { nodeId, nextId } = updatedRun.pendingAdvance;
     const updated = advanceToNextNode(updatedRun, nodeId, nextId);
-    setPendingAdvance(null);
     setRunState({ ...updated });
     if (!nextId) {
       setScreen(SCREEN.VICTORY);
@@ -249,18 +289,10 @@ export default function StoryMode({ onExit }) {
   };
 
   const handleRelicConfirm = (updatedRun) => {
-    setRunState({ ...updatedRun });
-    if (pendingAdvance && !pendingAdvance.nextId) {
-      finalizePendingAdvance(updatedRun);
-      return;
-    }
-    const rosterEvent = buildRosterEvent(activeNode, 'post_relic', updatedRun);
-    if (rosterEvent) {
-      setPendingRosterEvent(rosterEvent);
-      setScreen(SCREEN.ROSTER);
-      return;
-    }
-    setScreen(SCREEN.RECRUIT);
+    const run = { ...updatedRun, pendingAdvance: { ...updatedRun.pendingAdvance, relicTaken: true } };
+    saveStoryRun(run);
+    setRunState(run);
+    showReward(run);
   };
 
   const handleRecruitConfirm = (updatedRun) => {
@@ -276,6 +308,15 @@ export default function StoryMode({ onExit }) {
     setGuestAssignment(null);
     setPendingRosterEvent(null);
     saveStoryRun(runState);
+    setScreen(SCREEN.MENU);
+  };
+
+  const handleLeaveBattle = () => {
+    setScreen(SCREEN.MAP);
+  };
+
+  const handleExpeditionOver = () => {
+    setRunState(null);
     setScreen(SCREEN.MENU);
   };
 
@@ -353,6 +394,7 @@ export default function StoryMode({ onExit }) {
         node={activeNode || getCurrentNode(runState)}
         guestAssignment={guestAssignment}
         onBattleEnd={handleBattleEnd}
+        onLeave={handleLeaveBattle}
       />
     );
   }
@@ -380,27 +422,39 @@ export default function StoryMode({ onExit }) {
 
   if (screen === SCREEN.DEFEAT) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'linear-gradient(180deg, #140b22 0%, #0b0713 100%)' }}>
-        <h1 style={{ fontSize: '2.5rem', marginBottom: 10 }}>Defeat</h1>
-        <p style={{ color: '#d9c4a6', marginBottom: 20 }}>Your expedition has fallen. Regroup and try again.</p>
-        <button style={{ padding: '12px 22px', borderRadius: 10, border: 'none', fontWeight: 'bold', textTransform: 'uppercase', background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)', color: '#1b0f07' }} onClick={handleRetry}>
-          Return to Map
-        </button>
-      </div>
+      <RunScreen
+        mode="hunt"
+        center
+        title="Defeat"
+        lead={runState.lives > 0
+          ? `Your expedition has fallen. ${runState.lives} ${runState.lives === 1 ? 'life remains' : 'lives remain'}.`
+          : 'Your expedition has fallen, and no lives remain.'}
+      >
+        <RunPanel>
+          {runState.lives > 0
+            ? <RunButton onClick={handleRetry}>Return to Map</RunButton>
+            : <RunButton onClick={handleExpeditionOver}>Return to Relic Hunt</RunButton>}
+        </RunPanel>
+      </RunScreen>
+    );
+  }
+
+  if (screen === SCREEN.DRAW) {
+    return (
+      <RunScreen mode="hunt" center title="Draw" lead="Both teams fell. No life lost.">
+        <RunPanel><RunButton onClick={handleRetry}>Return to Map</RunButton></RunPanel>
+      </RunScreen>
     );
   }
 
   if (screen === SCREEN.VICTORY) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'linear-gradient(180deg, #140b22 0%, #0b0713 100%)', padding: '20px' }}>
-        <h1 style={{ fontSize: '2.4rem', marginBottom: 10 }}>Relic Claimed</h1>
-        {(arc?.outro || []).map((line, idx) => (
-          <div key={idx} style={{ color: '#d9c4a6', maxWidth: 800, textAlign: 'center', marginBottom: 8 }}>{line}</div>
-        ))}
-        <button style={{ marginTop: 18, padding: '12px 22px', borderRadius: 10, border: 'none', fontWeight: 'bold', textTransform: 'uppercase', background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)', color: '#1b0f07' }} onClick={onExit}>
-          Return to Menu
-        </button>
-      </div>
+      <RunScreen mode="hunt" center title="Relic Claimed">
+        <RunPanel>
+          {(arc?.outro || []).map((line, idx) => <p key={idx} className="run-text" style={{ textAlign: 'center' }}>{line}</p>)}
+          <RunButton onClick={onExit}>Return to Menu</RunButton>
+        </RunPanel>
+      </RunScreen>
     );
   }
 

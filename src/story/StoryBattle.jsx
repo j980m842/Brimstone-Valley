@@ -3,7 +3,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BattlePhase from '../BattlePhase.jsx';
-import { createOfflineSocket } from '../offline/LocalGameEngine.js';
+import { usePhonePortrait } from '../phoneLayout.js';
+import { createRunSocket, openRunBattle, startRunBattle } from '../offline/runBattle.js';
+import { storyBattleId } from './storyState.js';
 import { makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { HEROES } from '../heroes.js';
 import { towerPositionToIndex } from '../targeting.js';
@@ -85,31 +87,10 @@ const styles = {
   container: {
     minHeight: '100vh',
     backgroundColor: '#0b0713'
-  },
-  banner: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 100,
-    background: 'linear-gradient(180deg, rgba(11, 7, 19, 0.95) 0%, transparent 100%)',
-    padding: '12px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  bannerTitle: {
-    fontSize: '1.2rem',
-    fontWeight: 'bold',
-    color: '#f59e0b'
-  },
-  bannerSubtitle: {
-    fontSize: '0.85rem',
-    color: '#d9c4a6'
   }
 };
 
-export default function StoryBattle({ runState, node, guestAssignment, onBattleEnd }) {
+export default function StoryBattle({ runState, node, guestAssignment, onBattleEnd, onLeave }) {
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
   const ambientAudioRef = useRef(null);
@@ -120,6 +101,9 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
     return 1;
   });
   const battleEndHandledRef = useRef(false);
+  const battleEndTimerRef = useRef(null);
+  const phoneLayout = usePhonePortrait();
+  const [logKey, setLogKey] = useState(null);
   const battleStateRef = useRef(null);
   const battleLaunchedRef = useRef(false);
   const [sceneIndex, setSceneIndex] = useState(0);
@@ -181,7 +165,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
   const presentationConfig = useMemo(() => buildPresentationConfig(node), [node]);
 
   useEffect(() => {
-    const localSocket = createOfflineSocket();
+    const localSocket = createRunSocket('hunt');
     setSocket(localSocket);
     localSocket.on('gameState', (state) => {
       setGameState(state);
@@ -196,6 +180,24 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
     if (!socket || !runState || !node) return;
     const enemyTeam = getStoryEnemyTeam(node.enemyTeam);
     if (!enemyTeam) return;
+
+    // This battle was already under way: carry on with it.
+    const battleId = storyBattleId(runState);
+    const open = openRunBattle('hunt', battleId);
+    if (open && open.winner) {
+      battleEndHandledRef.current = true;
+      onBattleEnd && onBattleEnd(open.winner);
+      return;
+    }
+    if (open && open.state) {
+      setLogKey(open.logKey);
+      setSceneActive(false);
+      setBattleDialogueActive(false);
+      battleLaunchedRef.current = true;
+      socket.resume(open.state);
+      return;
+    }
+    setLogKey((open || startRunBattle('hunt', battleId, { guest: guestAssignment || null })).logKey);
 
     const applyTowerEffectsToTile = (tile) => {
       if (!tile || !tile.hero) return;
@@ -324,7 +326,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
       p2Reserve,
       phase: 'battle',
       priorityPlayer: 'player1',
-      round: 1
+      round: 0
     };
     battleStateRef.current = battleState;
     battleLaunchedRef.current = false;
@@ -425,11 +427,11 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
     const winner = gameState.lastAction.winner || (gameState.lastAction.type === 'gameEnd' ? gameState.lastAction.winner : null);
     if (winner) {
       battleEndHandledRef.current = true;
-      setTimeout(() => {
-        onBattleEnd && onBattleEnd(winner);
-      }, 1200);
+      battleEndTimerRef.current = setTimeout(() => onBattleEnd && onBattleEnd(winner), 1200);
     }
   }, [gameState, onBattleEnd]);
+  // Left during that delay: the result is saved and counts on the way back in.
+  useEffect(() => () => clearTimeout(battleEndTimerRef.current), []);
 
   useEffect(() => {
     if (!node) return;
@@ -696,7 +698,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
                       {finalLeftPortraits.map((portrait, index) => {
                         const resolved = resolvePortrait(portrait);
                         return (
-                          <div className="story-dialogue__media" key={`left-${index}-${resolved?.label || 'unknown'}`}>
+                          <div className={`story-dialogue__media${index === speakerIndex ? ' story-dialogue__media--speaking' : ''}`} key={`left-${index}-${resolved?.label || 'unknown'}`}>
                             {resolved?.src ? (
                               <img className="story-dialogue__avatar" src={resolved.src} alt={resolved.label || 'Hero'} />
                             ) : (
@@ -710,7 +712,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
                       {finalRightPortraits.map((portrait, index) => {
                         const resolved = resolvePortrait(portrait);
                         return (
-                          <div className="story-dialogue__media" key={`right-${index}-${resolved?.label || 'unknown'}`}>
+                          <div className={`story-dialogue__media${finalLeftPortraits.length + index === speakerIndex ? ' story-dialogue__media--speaking' : ''}`} key={`right-${index}-${resolved?.label || 'unknown'}`}>
                             {resolved?.src ? (
                               <img className="story-dialogue__avatar" src={resolved.src} alt={resolved.label || 'Hero'} />
                             ) : (
@@ -725,8 +727,8 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
               </div>
             ) : null}
             <div className="story-scene__actions">
-              <button className="story-scene__button" onClick={handleSkip}>Skip</button>
-              <button className="story-scene__button story-scene__button--primary" onClick={handleAdvance}>
+              <button className="bv-menu-btn bv-menu-btn--iron story-scene__button" onClick={handleSkip}>Skip</button>
+              <button className="bv-menu-btn bv-menu-btn--jade story-scene__button" onClick={handleAdvance}>
                 {primaryLabel}
               </button>
             </div>
@@ -745,24 +747,23 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
         backgroundPosition: 'center'
       }}
     >
-      <div style={styles.banner}>
-        <div>
-          <div style={styles.bannerTitle}>{node.title}</div>
-          <div style={styles.bannerSubtitle}>{node.description}</div>
-        </div>
-        <div style={styles.bannerSubtitle}>Relic Hunt</div>
-      </div>
-
       <BattlePhase
         gameState={gameState}
         socket={socket}
         onGameEnd={onBattleEnd}
         aiDifficulty={getStoryEnemyTeam(node.enemyTeam)?.aiDifficulty}
         relayKind="story"
+        modeBadge={{ name: node.title }}
+        logKey={logKey}
+        onExitMatch={phoneLayout ? onLeave : null}
+        exitLabel="Leave"
+        onForfeit={() => { battleEndHandledRef.current = true; clearTimeout(battleEndTimerRef.current); onBattleEnd('player2'); }}
+        forfeitLabel="Forfeit battle (lose 1 life)"
         autoPlay={true}
         showReturnToMenu={false}
         battleSpeedMultiplier={battleSpeedMultiplier}
       />
+      {phoneLayout ? null : <button className="duel-exit" onClick={onLeave} title="This battle is saved and waits for you">‹ Leave</button>}
     </div>
   );
 }

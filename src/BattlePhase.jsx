@@ -43,7 +43,7 @@ import { getStepDecoder } from '../shared/statePatch.js';
 import { recordProgress } from './achievements/achievementsClient.js';
 import GameResults from './achievements/GameResults.jsx';
 import { COMPUTER_LEVEL_BY_ID, dayKey } from '../shared/dailyChallenges.js';
-import MapBadge, { omenClass } from './maps/MapBadge.jsx';
+import MapBadge, { ModeBadge, omenClass } from './maps/MapBadge.jsx';
 import ExitButton from './components/ExitButton.jsx';
 // Shrine of Omens: gives each battle tile its glow / next-round shading.
 const OmenContext = React.createContext(null);
@@ -861,7 +861,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null }){
+export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
   // Friends can watch this battle (see online/gameRelay.js); not simulations
   // or someone else's game being watched.
   const relayOn = !spectating && !simulation;
@@ -1173,6 +1173,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   // Each hero on the board counts once, even two of the same kind.
   const deadKey = (side, tile) => `${side}:${tile.hero._instanceId || tile._heroInstanceId || tile.hero.id || tile.hero.name}`;
   const combatDeadRef = useRef(null);
+  const combatMinionsRef = useRef(new Map());
   if (combatDeadRef.current === null) {
     combatDeadRef.current = new Set();
     ['p1', 'p2', 'p3'].forEach(side => (gameState?.[`${side}Main`] || []).forEach(tile => {
@@ -1528,6 +1529,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         givenByRef.current.set(`${w.side}:${w.name}:${action.effectName}`, cause.who);
       }
       logCombat({ type: 'applied', who: tokenWho(action.target), effect: action.effectName, cause, reaction });
+    } else if (action.type === 'bossSummon') {
+      logCombat({ type: 'summoned', who: { name: action.boss, side: 'p2' }, minions: action.summoned.map(m => m.name) });
     } else if (action.type === 'onRoundStartTriggered') {
       logCombat({ type: 'trigger', who: action.source ? tokenWho(action.source) : null, effect: action.effectName });
     }
@@ -1536,6 +1539,15 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     const st = action.state;
     if (st) {
       const dead = combatDeadRef.current;
+      // Minions leave no corpse: one that is gone from the boards has fallen.
+      const minions = new Map();
+      ['p1', 'p2', 'p3'].forEach(side => {
+        [...(st[`${side}Main`] || []), ...(st[`${side}Reserve`] || [])].forEach(tile => {
+          if (tile && tile.hero && tile.hero.isMinion && !tile._dead) minions.set(deadKey(side, tile), { name: tile.hero.name, side });
+        });
+      });
+      if (action.seq !== 1) combatMinionsRef.current.forEach((who, key) => { if (!minions.has(key)) logCombat({ type: 'defeated', who }); });
+      combatMinionsRef.current = minions;
       ['p1', 'p2', 'p3'].forEach(side => {
         (st[`${side}Main`] || []).forEach((tile, i) => {
           if (!tile || !tile.hero) return;
@@ -2018,7 +2030,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     setBoard(prev => withShownHealth(prev || [], side));
   };
   // Steps after which the boards carry every change made so far.
-  const SETTLED_STEP_TYPES = new Set(['castApplied', 'pulsesApplied', 'reactionsApplied', 'energyApplied', 'deathApplied', 'roundComplete', 'gameEnd', 'preCast', 'precast', 'cast']);
+  const SETTLED_STEP_TYPES = new Set(['castApplied', 'pulsesApplied', 'reactionsApplied', 'energyApplied', 'deathApplied', 'bossSummon', 'roundComplete', 'gameEnd', 'preCast', 'precast', 'cast']);
 
   const applyStateSnapshot = (snapshot, opts = {}) => {
     if (!snapshot) return;
@@ -2219,6 +2231,16 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         await sleep(scaleClientDelay(300));
         movement.startMovementPhase();
       }
+    } else if (lastAction.type === 'bossSummon') {
+      // The boss lights up, and its new minions appear glowing.
+      const lit = [lastAction.index, ...lastAction.summoned.map(m => m.index)].map(i => `p2:${i}`);
+      setEventsMap(prev => ({ ...prev, ...Object.fromEntries(lit.map(k => [k, [...(prev[k] || []), { kind: 'augment-glow' }]])) }));
+      await sleep(scaleClientDelay(900));
+      setEventsMap(prev => {
+        const next = { ...prev };
+        lit.forEach(k => { next[k] = (next[k] || []).filter(ev => ev.kind !== 'augment-glow'); if (!next[k].length) delete next[k]; });
+        return next;
+      });
     } else if (lastAction.type === 'postCastWait') {
       // Wait after each cast (duration provided by server). Right after the
       // cast's animation the hit has just landed, so its numbers follow at
@@ -4001,9 +4023,10 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       <div className="bp-portrait-boards">
         {renderSide(top)}
         <div className="bp-portrait-middle" ref={portraitMiddleRef}>
-          {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ Matches</button> : null}
+          {onExitMatch ? <button className="bv-board-exit" onClick={onExitMatch}>‹ {exitLabel}</button> : null}
           <span className="bp-portrait-round">Round {displayedRoundNumber}</span>
           <MapBadge mapId={gameState?.ice?.plan ? null : (gameState?.mapId || null)} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} inline />
+          {modeBadge ? <ModeBadge {...modeBadge} inline /> : null}
           {/* The sign sits off to the side, between the two reserve columns. */}
           <div className="bp-portrait-sign" style={signLeft != null ? { left: signLeft, ...(signTop != null ? { top: signTop } : null) } : { right: 8 }}>
             <PriorityArrow direction={arrowSide === top ? 'up' : 'down'} spinKey={prioritySpinKey} tieKey={priorityTieKey} tieFrom={priorityHandoff.from ? (priorityHandoff.from === top ? 'up' : 'down') : null} tieLabel={priorityHandoff.label} size={84} />
@@ -4096,6 +4119,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   return (
     <OmenContext.Provider value={omenTileClass}>
     {!usePortrait ? <MapBadge mapId={gameState?.ice?.plan ? null : (gameState?.mapId || null)} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
+    {!usePortrait && modeBadge ? <ModeBadge {...modeBadge} /> : null}
     <div ref={battleRootRef} className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
       {!usePortrait && (
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 1200, pointerEvents: 'none' }}>
@@ -4268,7 +4292,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           inGame
           onClose={() => { setMenuOpen(false); try { const v = localStorage.getItem('showBattleCombatLog'); setShowCombatLog(v == null ? true : v === 'true'); } catch (e) { /* ignore */ } }}
           onForfeit={onForfeit && !gameOver ? () => { setMenuOpen(false); onForfeit(); } : null}
-          forfeitLabel={asyncDuel ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')}
+          forfeitLabel={forfeitLabel || (asyncDuel ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match'))}
         />
       )}
       {(usePortrait || showCombatLog) && (

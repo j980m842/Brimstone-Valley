@@ -116,3 +116,14 @@ export default function MapBadge({ mapId, round = null, inline = false }) {
     </>
   );
 }
+
+// The same name plate for battles that aren't on a map: a Tower level or a
+// stop on a Relic Hunt expedition.
+export function ModeBadge({ name, sub = null, inline = false }) {
+  return (
+    <div className={`map-badge map-badge--mode${inline ? ' map-badge--inline' : ''}`}>
+      <span className="map-badge-name">{name}{inline && sub ? ` · ${sub}` : ''}</span>
+      {sub && !inline ? <span className="map-badge-sub">{sub}</span> : null}
+    </div>
+  );
+}

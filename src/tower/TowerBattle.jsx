@@ -5,7 +5,8 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import BattlePhase from '../BattlePhase.jsx';
 import { HEROES } from '../heroes.js';
 import { stripBackgroundFromImageData, BG_TRANSPARENCY_TOLERANCE } from '../animations/utils.js';
-import { createOfflineSocket } from '../offline/LocalGameEngine.js';
+import { usePhonePortrait } from '../phoneLayout.js';
+import { createRunSocket, openRunBattle, startRunBattle, clearRunBattle } from '../offline/runBattle.js';
 import { makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { towerPositionToIndex, indexToRow } from '../targeting.js';
 import { 
@@ -15,7 +16,9 @@ import {
   generateAugmentChoices,
   advanceLevel,
   completeLevel,
-  reportTowerProgress,
+  finishTower,
+  TOWER_LEVELS,
+  TOWER_BOSSES,
   saveTowerRun,
   clearTowerRun,
   loseTowerLife,
@@ -26,7 +29,9 @@ import {
 import { SPELLS } from '../spells.js';
 import getAssetPath from '../utils/assetPath.js';
 import TowerAugmentChoice from './TowerAugmentChoice.jsx';
+import { fillBossBoard } from './bossMinions.js';
 import TowerRecruitChoice from './TowerRecruitChoice.jsx';
+import { RunScreen, RunPanel, RunButton, RunStats } from '../components/RunParts.jsx';
 
 const keyedDialogueSpriteCache = new Map();
 const TOWER_AI_DIFFICULTY = 'easy-plus';
@@ -94,124 +99,6 @@ const styles = {
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat'
-  },
-  levelBanner: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 100,
-    background: 'linear-gradient(180deg, rgba(13, 0, 21, 0.95) 0%, transparent 100%)',
-    padding: '12px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  levelInfo: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '16px'
-  },
-  levelNumber: {
-    fontSize: '1.5rem',
-    fontWeight: 'bold',
-    color: '#fff',
-    textShadow: '0 0 10px #8b5cf6'
-  },
-  bossIndicator: {
-    background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
-    padding: '4px 12px',
-    borderRadius: '6px',
-    fontSize: '0.8rem',
-    fontWeight: 'bold',
-    color: '#fff',
-    textTransform: 'uppercase',
-    animation: 'pulse 2s infinite'
-  },
-  towerName: {
-    fontSize: '0.9rem',
-    color: '#a78bfa'
-  },
-  speedControl: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    color: '#d8b4fe',
-    fontSize: '0.8rem',
-    minWidth: '220px',
-    justifyContent: 'flex-end'
-  },
-  speedSlider: {
-    width: '120px'
-  },
-  defeatScreen: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: '100vh',
-    background: 'linear-gradient(180deg, #1a0a2e 0%, #0d0015 100%)',
-    color: '#fff',
-    padding: '20px'
-  },
-  defeatTitle: {
-    fontSize: '3rem',
-    fontWeight: 'bold',
-    marginBottom: '16px',
-    textShadow: '0 0 30px #dc2626',
-    color: '#ef4444'
-  },
-  defeatSubtitle: {
-    fontSize: '1.3rem',
-    color: '#9ca3af',
-    marginBottom: '30px'
-  },
-  defeatStats: {
-    display: 'flex',
-    gap: '30px',
-    marginBottom: '40px'
-  },
-  defeatStat: {
-    textAlign: 'center'
-  },
-  defeatStatValue: {
-    fontSize: '2rem',
-    fontWeight: 'bold',
-    color: '#fff'
-  },
-  defeatStatLabel: {
-    fontSize: '0.9rem',
-    color: '#6b7280'
-  },
-  button: {
-    padding: '16px 40px',
-    fontSize: '1.1rem',
-    fontWeight: 'bold',
-    background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '10px',
-    cursor: 'pointer',
-    boxShadow: '0 4px 20px rgba(139, 92, 246, 0.5)',
-    transition: 'all 0.2s ease',
-    textTransform: 'uppercase'
-  },
-  victoryScreen: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: '100vh',
-    background: 'linear-gradient(180deg, #1a0a2e 0%, #0d0015 100%)',
-    color: '#fff',
-    padding: '20px'
-  },
-  victoryTitle: {
-    fontSize: '3rem',
-    fontWeight: 'bold',
-    marginBottom: '16px',
-    textShadow: '0 0 30px #fbbf24',
-    color: '#f59e0b'
   }
 };
 
@@ -224,6 +111,7 @@ const PHASE = {
   RECRUIT_CHOICE: 'recruit_choice',
   VICTORY: 'victory',
   DEFEAT: 'defeat',
+  DRAW: 'draw',
   TOWER_COMPLETE: 'tower_complete'
 };
 
@@ -237,13 +125,11 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
   const [battleData, setBattleData] = useState(null);
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
-  const [battleSpeedMultiplier, setBattleSpeedMultiplier] = useState(() => {
-    const saved = Number(localStorage.getItem('towerBattleSpeedMultiplier') || 1);
-    if (!Number.isFinite(saved)) return 1;
-    return Math.min(4, Math.max(1, saved));
-  });
   const socketRef = useRef(null);
   const battleEndHandledRef = useRef(false);
+  const battleEndTimerRef = useRef(null);
+  const phoneLayout = usePhonePortrait();
+  const [logKey, setLogKey] = useState(null);
   const pendingBattleStateRef = useRef(null);
   const [preBattleDialogueIndex, setPreBattleDialogueIndex] = useState(0);
   const [preBattleDialogueActive, setPreBattleDialogueActive] = useState(false);
@@ -266,7 +152,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
 
   // Create local socket for battle
   useEffect(() => {
-    const localSocket = createOfflineSocket();
+    const localSocket = createRunSocket('tower');
     socketRef.current = localSocket;
     setSocket(localSocket);
 
@@ -293,11 +179,12 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     if (winner) {
       battleEndHandledRef.current = true;
       // Small delay to let player see the final state
-      setTimeout(() => {
-        handleBattleEnd(winner);
-      }, 2000);
+      battleEndTimerRef.current = setTimeout(() => handleBattleEnd(winner), 2000);
     }
   }, [gameState, phase]);
+
+  // Left during that delay: the result is saved and counts on the way back in.
+  useEffect(() => () => clearTimeout(battleEndTimerRef.current), []);
 
   // Reset battleEndHandled when starting a new battle
   useEffect(() => {
@@ -325,6 +212,24 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     
     const level = runState.currentLevel;
     const isBoss = isBossLevel(level);
+    const battleId = `${runState.startedAt}:${level}`;
+
+    // This level's battle was already under way: carry on with it.
+    const open = openRunBattle('tower', battleId);
+    if (open) {
+      setBattleData(open.data.battleData);
+      setLogKey(open.logKey);
+      if (open.winner) {
+        battleEndHandledRef.current = true;
+        handleBattleEnd(open.winner, open.data.battleData);
+        return;
+      }
+      if (open.state) {
+        socket.resume(open.state);
+        setPhase(PHASE.BATTLE);
+        return;
+      }
+    }
 
     const applyTowerEffectsToTile = (tile) => {
       if (!tile || !tile.hero) return;
@@ -437,30 +342,59 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
       }
     });
     
+    const launch = (enemy, data, dialogue) => {
+      pendingBattleStateRef.current = {
+        p1Main,
+        p1Reserve,
+        p2Main: enemy.p2Main,
+        p2Reserve: enemy.p2Reserve,
+        phase: 'battle',
+        priorityPlayer: 'player1',
+        round: 0
+      };
+      setBattleData(data);
+      if (dialogue && dialogue.length > 0) {
+        setPreBattleDialogueIndex(0);
+        setPreBattleDialogueActive(true);
+        setPhase(PHASE.PRE_BATTLE_DIALOGUE);
+        return;
+      }
+      socket.emit('setTestState', pendingBattleStateRef.current);
+      setPhase(PHASE.BATTLE);
+    };
+    const begin = (enemy, data, dialogue) => {
+      const record = startRunBattle('tower', battleId, { ...enemy, battleData: data, dialogue });
+      setLogKey(record.logKey);
+      launch(enemy, data, dialogue);
+    };
+
+    // Left before the first round: the same enemies wait, and your team stands
+    // where you have it now.
+    if (open && open.data.p2Main) {
+      launch({ p2Main: open.data.p2Main, p2Reserve: open.data.p2Reserve }, open.data.battleData, open.data.dialogue);
+      return;
+    }
+
     // Generate enemy team
-    let enemyData;
     
     if (isBoss) {
       const bossData = generateBossLevel(level);
       // Boss battle - boss in random main-board position
       const p2Main = makeEmptyMain('p2');
-      const bossIndex = Math.floor(Math.random() * 9);
+      // The boss starts behind its front line.
+      const bossIndex = [1, 4, 7, 2, 5, 8][Math.floor(Math.random() * 6)];
       p2Main[bossIndex].hero = bossData.boss;
       if (bossData.boss && Array.isArray(bossData.boss._startingEffects) && bossData.boss._startingEffects.length > 0) {
         p2Main[bossIndex].effects = bossData.boss._startingEffects.map(e => (e ? { ...e } : e)).filter(Boolean);
       }
       applyTowerEffectsToTile(p2Main[bossIndex]);
+      fillBossBoard(p2Main);
       // Empty reserve slots for boss
       const p2Reserve = makeReserve('p2');
-      enemyData = {
-        p2Main,
-        p2Reserve,
-        difficulty: bossData.difficulty
-      };
       const bossDialogue = Array.isArray(bossData?.bossConfig?.preFightDialogue)
         ? bossData.bossConfig.preFightDialogue
         : [];
-      setBattleData({
+      begin({ p2Main, p2Reserve }, {
         aiDifficulty: TOWER_AI_DIFFICULTY,
         level: level,
         isBoss: true,
@@ -469,30 +403,9 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         bossDialogue,
         bossPortrait: {
           name: bossData?.boss?.name || bossData?.bossConfig?.name || 'Boss',
-          image: bossData?.boss?.image || bossData?.bossConfig?.imageOverride || null,
-          spriteChromaKey: !!bossData?.boss?.spriteChromaKey,
-          spriteFit: bossData?.boss?.spriteFit || 'cover',
-          spriteOffsetY: Number.isFinite(bossData?.boss?.spriteOffsetY) ? Number(bossData.boss.spriteOffsetY) : 0,
-          spriteOffsetYPx: Number.isFinite(bossData?.boss?.spriteOffsetYPx) ? Number(bossData.boss.spriteOffsetYPx) : 0,
-          spriteScale: Number.isFinite(bossData?.boss?.spriteScale) ? Number(bossData.boss.spriteScale) : 1
+          image: bossData?.boss?.image || null
         }
-      });
-
-      if (bossDialogue.length > 0) {
-        pendingBattleStateRef.current = {
-          p1Main,
-          p1Reserve,
-          p2Main,
-          p2Reserve,
-          phase: 'battle',
-          priorityPlayer: 'player1',
-          round: 1
-        };
-        setPreBattleDialogueIndex(0);
-        setPreBattleDialogueActive(true);
-        setPhase(PHASE.PRE_BATTLE_DIALOGUE);
-        return;
-      }
+      }, bossDialogue);
     } else {
       const teamData = generateEnemyTeam(level, { playerMainBoard: p1Main });
       const fixedBattleMeta = teamData.fixedBattle || null;
@@ -515,51 +428,14 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         p2Reserve[1].hero = teamData.reserve?.[1] || null;
         applyTowerEffectsToTile(p2Reserve[1]);
       }
-      enemyData = {
-        p2Main,
-        p2Reserve,
-        difficulty: teamData.difficulty
-      };
-      setBattleData({
+      begin({ p2Main, p2Reserve }, {
         aiDifficulty: TOWER_AI_DIFFICULTY,
         level: level,
         isBoss: false,
         bossId: null,
         fixedBattle: fixedBattleMeta
-      });
-
-      if (!isBoss && fixedBattleMeta?.dialogue?.length > 0) {
-        pendingBattleStateRef.current = {
-          p1Main,
-          p1Reserve,
-          p2Main,
-          p2Reserve,
-          phase: 'battle',
-          priorityPlayer: 'player1',
-          round: 1
-        };
-        setPreBattleDialogueIndex(0);
-        setPreBattleDialogueActive(true);
-        setPhase(PHASE.PRE_BATTLE_DIALOGUE);
-        return;
-      }
+      }, fixedBattleMeta?.dialogue || []);
     }
-    // Create game state for the battle
-    const battleState = {
-      p1Main,
-      p1Reserve,
-      p2Main: enemyData.p2Main,
-      p2Reserve: enemyData.p2Reserve,
-      phase: 'battle',
-      priorityPlayer: 'player1',
-      round: 1
-    };
-
-    pendingBattleStateRef.current = battleState;
-
-    // Initialize battle via socket
-    socket.emit('setTestState', battleState);
-    setPhase(PHASE.BATTLE);
   };
 
   const launchPreparedBattle = () => {
@@ -619,20 +495,25 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     return () => clearInterval(timer);
   }, [phase, preBattleDialogueActive, preBattleDialogueIndex, battleData]);
 
-  const handleBattleEnd = (result) => {
+  const handleBattleEnd = (result, data = battleData) => {
     // result is 'player1', 'player2', or 'draw'
     // In tower mode, player is always player1
+    clearRunBattle('tower');
+    if (result === 'draw') {
+      // Nobody won: no life lost, the level is fought again.
+      setPhase(PHASE.DRAW);
+      return;
+    }
     if (result === 'player1') {
       // Player won
-      if (runState.currentLevel >= 40) {
-        // Tower complete!
-        reportTowerProgress(runState, 40);
+      if (runState.currentLevel >= TOWER_LEVELS) {
+        finishTower(runState, data?.bossId || null);
         setPhase(PHASE.TOWER_COMPLETE);
         return;
       }
       if (runState) {
         const nextRun = runState;
-        nextRun.pendingBossId = battleData?.isBoss ? (battleData.bossId || null) : null;
+        nextRun.pendingBossId = data?.isBoss ? (data.bossId || null) : null;
         if (!Array.isArray(nextRun.pendingAugmentChoice) || nextRun.pendingAugmentChoice.length === 0) {
           generateAugmentChoices(nextRun);
         } else {
@@ -644,7 +525,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
       // Advance to augment choice
       setPhase(PHASE.AUGMENT_CHOICE);
     } else {
-      // Player lost or draw (treat draw as loss for tower)
+      // Player lost
       const nextRun = loseTowerLife(runState);
       setRunState({ ...nextRun });
       if (nextRun.lives <= 0) {
@@ -708,40 +589,10 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     if (onExit) onExit();
   };
 
-  const handleSpeedChange = (event) => {
-    const value = Math.min(4, Math.max(1, Number(event.target.value || 1)));
-    setBattleSpeedMultiplier(value);
-    localStorage.setItem('towerBattleSpeedMultiplier', String(value));
-  };
-
   // Render based on phase
   if (phase === PHASE.BATTLE && battleData && socket && gameState) {
     return (
       <div style={styles.container}>
-        {/* Level banner overlay */}
-        <div style={styles.levelBanner}>
-          <div style={styles.levelInfo}>
-            <div style={styles.levelNumber}>Level {battleData.level}</div>
-            <div style={styles.bossIndicator}>Lives: {runState.lives ?? TOWER_MAX_LIVES}/{TOWER_MAX_LIVES}</div>
-            {battleData.isBoss && (
-              <div style={styles.bossIndicator}>⚔️ BOSS</div>
-            )}
-          </div>
-          <div style={styles.towerName}>Tower of Shattered Champions</div>
-          <div style={styles.speedControl}>
-            <span>Battle Speed {battleSpeedMultiplier.toFixed(1)}x</span>
-            <input
-              type="range"
-              min="1"
-              max="4"
-              step="0.1"
-              value={battleSpeedMultiplier}
-              onChange={handleSpeedChange}
-              style={styles.speedSlider}
-            />
-          </div>
-        </div>
-
         {/* The actual battle component */}
         <BattlePhase
           gameState={gameState}
@@ -751,8 +602,17 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
           towerLevel={battleData.level}
           autoPlay={true}
           showReturnToMenu={false}
-          battleSpeedMultiplier={battleSpeedMultiplier}
+          logKey={logKey}
+          onExitMatch={phoneLayout ? handleExitToMenu : null}
+          exitLabel="Leave"
+          onForfeit={() => { battleEndHandledRef.current = true; clearTimeout(battleEndTimerRef.current); handleBattleEnd('player2'); }}
+          forfeitLabel="Forfeit battle (lose 1 life)"
+          modeBadge={{
+            name: `${battleData.isBoss ? 'Boss · ' : ''}Level ${battleData.level}`,
+            sub: `${runState.lives ?? TOWER_MAX_LIVES} ${(runState.lives ?? TOWER_MAX_LIVES) === 1 ? 'life' : 'lives'}`
+          }}
         />
+        {phoneLayout ? null : <button className="duel-exit" onClick={handleExitToMenu} title="This battle is saved and waits for you">‹ Leave</button>}
       </div>
     );
   }
@@ -845,7 +705,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
                     }}
                   >
                     {enemyPortraits.map((portrait, index) => (
-                      <div className="story-dialogue__media" key={`tower-right-${index}-${portrait.name}`}>
+                      <div className={`story-dialogue__media${index === speakerIndex ? ' story-dialogue__media--speaking' : ''}${portraitCount === 1 ? ' story-dialogue__media--solo' : ''}${portrait?.spriteChromaKey ? ' story-dialogue__media--cutout' : ''}`} key={`tower-right-${index}-${portrait.name}`}>
                         {portrait?.image ? (
                           <ChromaKeyImage
                             className="story-dialogue__avatar"
@@ -885,8 +745,8 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
             </div>
 
             <div className="story-scene__actions">
-              <button className="story-scene__button" onClick={handlePreBattleDialogueSkip}>Skip</button>
-              <button className="story-scene__button story-scene__button--primary" onClick={handlePreBattleDialogueAdvance}>
+              <button className="bv-menu-btn bv-menu-btn--iron story-scene__button" onClick={handlePreBattleDialogueSkip}>Skip</button>
+              <button className="bv-menu-btn bv-menu-btn--arcane story-scene__button" onClick={handlePreBattleDialogueAdvance}>
                 {primaryLabel}
               </button>
             </div>
@@ -926,37 +786,37 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     );
 
     return (
-      <div style={styles.defeatScreen}>
-        <h1 style={styles.defeatTitle}>💀 Defeat</h1>
-        <p style={styles.defeatSubtitle}>
-          {runState.lives > 0
-            ? `Your champions have fallen at Level ${runState.currentLevel}. ${runState.lives} ${runState.lives === 1 ? 'life remains' : 'lives remain'}.`
-            : `Your champions have fallen at Level ${runState.currentLevel}. Your run is over.`}
-        </p>
-        
-        <div style={styles.defeatStats}>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>{runState.currentLevel - 1}</div>
-            <div style={styles.defeatStatLabel}>Levels Cleared</div>
-          </div>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>{totalAugments}</div>
-            <div style={styles.defeatStatLabel}>Augments Earned</div>
-          </div>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>{Math.floor((runState.currentLevel - 1) / 5)}</div>
-            <div style={styles.defeatStatLabel}>Bosses Defeated</div>
-          </div>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>{runState.lives ?? 0}</div>
-            <div style={styles.defeatStatLabel}>Lives Remaining</div>
-          </div>
-        </div>
+      <RunScreen
+        mode="tower"
+        center
+        title="Defeat"
+        lead={runState.lives > 0
+          ? `Your champions have fallen at Level ${runState.currentLevel}. ${runState.lives} ${runState.lives === 1 ? 'life remains' : 'lives remain'}.`
+          : `Your champions have fallen at Level ${runState.currentLevel}. Your run is over.`}
+      >
+        <RunPanel>
+          <RunStats
+            stats={[
+              [runState.currentLevel - 1, 'Levels cleared'],
+              [totalAugments, 'Augments earned'],
+              [Math.floor((runState.currentLevel - 1) / 5), 'Bosses defeated'],
+              [runState.lives ?? 0, 'Lives left'],
+            ]}
+          />
+          <RunButton onClick={handleExitToMenu}>Return to Tower</RunButton>
+        </RunPanel>
+      </RunScreen>
+    );
+  }
 
-        <button style={styles.button} onClick={handleExitToMenu}>
-          Return to Tower Menu
-        </button>
-      </div>
+  if (phase === PHASE.DRAW) {
+    return (
+      <RunScreen mode="tower" center title="Draw" lead={`Both teams fell at Level ${runState.currentLevel}. No life lost.`}>
+        <RunPanel>
+          <RunButton onClick={() => setPhase(PHASE.PRE_BATTLE)}>Fight Again</RunButton>
+          <RunButton quiet onClick={handleExitToMenu}>Return to Tower</RunButton>
+        </RunPanel>
+      </RunScreen>
     );
   }
 
@@ -968,40 +828,17 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     );
 
     return (
-      <div style={styles.victoryScreen}>
-        <h1 style={styles.victoryTitle}>🏆 Tower Conquered!</h1>
-        <p style={{ fontSize: '1.3rem', color: '#a78bfa', marginBottom: '30px' }}>
-          Your champions have conquered all 40 levels!
-        </p>
-        
-        <div style={styles.defeatStats}>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>40</div>
-            <div style={styles.defeatStatLabel}>Levels Cleared</div>
-          </div>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>{totalAugments}</div>
-            <div style={styles.defeatStatLabel}>Augments Earned</div>
-          </div>
-          <div style={styles.defeatStat}>
-            <div style={styles.defeatStatValue}>20</div>
-            <div style={styles.defeatStatLabel}>Bosses Defeated</div>
-          </div>
-        </div>
-
-        <button style={styles.button} onClick={handleExitToMenu}>
-          Return to Tower Menu
-        </button>
-      </div>
+      <RunScreen mode="tower" center title="Tower Conquered" lead="Your champions have conquered all 40 levels!">
+        <RunPanel>
+          <RunStats stats={[[40, 'Levels cleared'], [totalAugments, 'Augments earned'], [TOWER_BOSSES, 'Bosses defeated']]} />
+          <RunButton onClick={handleExitToMenu}>Return to Tower</RunButton>
+        </RunPanel>
+      </RunScreen>
     );
   }
 
   // Loading/preparing battle
   return (
-    <div style={styles.defeatScreen}>
-      <div style={{ fontSize: '1.5rem', color: '#a78bfa' }}>
-        Preparing Level {runState.currentLevel}...
-      </div>
-    </div>
+    <RunScreen mode="tower" center lead={`Preparing Level ${runState.currentLevel}…`} />
   );
 }

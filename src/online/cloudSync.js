@@ -193,8 +193,11 @@ const schedule = (ms = SEND_DELAY_MS) => {
 const stale = new Set();
 
 // Something about this match changed on this device.
+// Tower and Relic Hunt runs live on this device only, and so do their battles.
+const localOnly = (key) => /^(sp:run-|run:)/.test(String(key));
+
 export function markDirty(key) {
-  if (!key || !isSignedIn() || stale.has(key)) return;
+  if (!key || localOnly(key) || !isSignedIn() || stale.has(key)) return;
   deleted.delete(key);
   dirty.add(key);
   schedule();
@@ -202,7 +205,7 @@ export function markDirty(key) {
 
 // This match is over or given up here: remove it everywhere.
 export function markDeleted(key) {
-  if (!key || !isSignedIn()) return;
+  if (!key || localOnly(key) || !isSignedIn()) return;
   dirty.delete(key);
   deleted.add(key);
   schedule();

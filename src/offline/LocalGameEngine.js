@@ -38,6 +38,7 @@ import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
 import { markDirty, markDeleted } from '../online/cloudSync.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../trial/trialHeroes.js';
+import { summonAfterRound } from '../tower/bossMinions.js';
 import { GameRecorder } from '../review/gameRecorder.js';
 
 // The round being watched is kept beside the save (its steps stored as
@@ -180,6 +181,8 @@ class LocalGameEngine {
   constructor(options = {}) {
     // { aiDifficulty } turns saving on for this game.
     this.saveMeta = options.saveMeta || null;
+    // Called with the winner as soon as the last round is worked out.
+    this.onDecided = options.onDecided || null;
     // { level, mode } records this game for review (src/review/gameRecorder.js).
     this.recordOpts = options.record || null;
     this.recorder = null;
@@ -756,6 +759,8 @@ class LocalGameEngine {
         this.gameState = result;
       }
 
+      if (action && action.type === 'startRound') this._bossSummons(result.steps);
+
       if (this.recorder && action) {
         if (action.type === 'draftHero' || action.type === 'banHero' || action.type === 'advanceDraft') this.recorder.noteDraft(action, draftStep);
         else if (action.type === 'startBattle') this.recorder.noteBattleStart(this.gameState);
@@ -780,6 +785,13 @@ class LocalGameEngine {
           || !sideHasLivingHero(this.gameState.p1Main) || !sideHasLivingHero(this.gameState.p2Main);
         if (ended) {
           this.saveEnded = true;
+          if (this.onDecided) {
+            const p1 = sideHasLivingHero(this.gameState.p1Main);
+            const p2 = sideHasLivingHero(this.gameState.p2Main);
+            this.onDecided((result.steps || []).map((s) => s && s.winner).find(Boolean)
+              || (this.gameState.lastAction && this.gameState.lastAction.winner)
+              || (p1 === p2 ? 'draw' : (p1 ? 'player1' : 'player2')));
+          }
           clearSinglePlayerSave(this.saveMeta.saveId);
         } else {
           const after = cloneForWire(this.gameState);
@@ -817,6 +829,21 @@ class LocalGameEngine {
       console.error('[LocalGameEngine] Error processing move:', error);
       this._emit('error', 'Failed to process move: ' + error.message);
     }
+  }
+
+  // A Tower boss calls new minions once the round is over: one more step,
+  // shown just before the round closes.
+  _bossSummons(steps) {
+    const last = steps && steps[steps.length - 1];
+    if (!last || last.type !== 'roundComplete' || last.winner || !last.state) return;
+    if (!sideHasLivingHero(this.gameState.p1Main) || !sideHasLivingHero(this.gameState.p2Main)) return;
+    const summon = summonAfterRound(this.gameState);
+    if (!summon) return;
+    const p2Main = cloneForWire(this.gameState.p2Main);
+    steps.splice(steps.length - 1, 0, { type: 'bossSummon', seq: last.seq, ...summon, state: { ...last.state, p2Main } });
+    last.seq += 1;
+    last.state = { ...last.state, p2Main };
+    this.gameState.lastAction = last;
   }
 
   // Close connection (no-op for local)

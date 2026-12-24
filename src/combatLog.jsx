@@ -15,6 +15,7 @@ import { EFFECTS } from './effects.js';
 //   { kind: 'applied', effect, whos: [who] }
 //   { kind: 'trigger', who, effect }
 //   { kind: 'defeated', who }
+//   { kind: 'summoned', who, minions: [name] }
 // where `who` is { name, side } and side is 'p1', 'p2' or 'p3'.
 
 export const COMBAT_LOG_LIMIT = 150;
@@ -230,6 +231,9 @@ export function reduceCombatLog(entries, event) {
 
     case 'defeated':
       return push(entries, { kind: 'defeated', who: event.who });
+
+    case 'summoned':
+      return push(entries, { kind: 'summoned', who: event.who, minions: event.minions });
 
     default:
       return entries;
@@ -548,6 +552,12 @@ export function CombatLogLine({ entry, expanded = false }) {
       );
     case 'defeated':
       return <div className="cl-line cl-defeated"><Who who={entry.who} /> was defeated</div>;
+    case 'summoned':
+      return (
+        <div className="cl-line">
+          <Who who={entry.who} /> <span style={{ color: C.muted }}>summoned</span> {joinWith(entry.minions, name => <Who who={{ name, side: entry.who.side }} />)}
+        </div>
+      );
     default:
       return null;
   }

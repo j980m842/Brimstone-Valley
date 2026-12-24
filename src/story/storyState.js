@@ -4,14 +4,17 @@
 import { getStoryArc } from './storyData.js';
 import { getRandomAugments, AUGMENTS } from '../tower/augments.js';
 import { HEROES } from '../heroes.js';
+import { offerHeroes } from '../unlocks/heroOffers.js';
 import { recordProgress } from '../achievements/achievementsClient.js';
 
 const STORY_STORAGE_KEY = 'brimstone_story_run';
 export const STORY_PARTY_MAX = 7;
 export const STORY_MAIN_MAX = 5;
 export const STORY_RESERVE_MAX = 2;
+export const STORY_MAX_LIVES = 5;
 
 function migrateLoadedStoryRun(runState) {
+  if (runState && !Number.isInteger(runState.lives)) runState.lives = STORY_MAX_LIVES;
   if (!runState || runState.kingdomId !== 'brave') return runState;
 
   let changed = false;
@@ -88,6 +91,8 @@ export function createNewStoryRun(kingdomId) {
     currentNodeId: arc.map.start,
     completedNodeIds: [],
     selectedHeroes: [],
+    lives: STORY_MAX_LIVES,
+    pendingAdvance: null,
     pendingRelicChoice: null,
     pendingRecruitChoice: null,
     relics: [],
@@ -137,6 +142,7 @@ export function getStorySummary(runState) {
     kingdomId: runState.kingdomId,
     completedNodes: (runState.completedNodeIds || []).length,
     relics: (runState.relics || []).length,
+    lives: runState.lives,
     lastPlayedAt: runState.lastPlayedAt,
     completed: !!runState.completed
   };
@@ -171,35 +177,45 @@ export function generateRelicChoices(runState, count = 3) {
   return choices;
 }
 
+// Recruits come from the heroes this player has unlocked.
 export function generateRecruitChoices(runState, count = 3) {
   if (!runState) return [];
-  const selectedHeroIds = new Set((runState.selectedHeroes || []).map(entry => entry.heroId));
-  const availableHeroes = HEROES.filter(
-    hero => hero.draftable !== false && !selectedHeroIds.has(hero.id)
-  );
-
-  const shuffled = [...availableHeroes].sort(() => Math.random() - 0.5);
-  const choices = shuffled.slice(0, Math.min(count, shuffled.length));
+  const choices = offerHeroes(count, {
+    savedIds: runState.pendingRecruitChoice,
+    excludeIds: (runState.selectedHeroes || []).map(entry => entry.heroId)
+  });
   runState.pendingRecruitChoice = choices.map(hero => hero.id);
   runState.lastPlayedAt = Date.now();
   saveStoryRun(runState);
   return choices;
 }
 
-export function getStoryMercenaryChoices(runState, count = 3, excludeHeroIds = []) {
+// Replacements for a hero who leaves at a stop on the road. The same ones
+// wait if you step back and return.
+export function getStoryMercenaryChoices(runState, count = 3, excludeHeroIds = [], nodeId = null) {
   if (!runState) return [];
-  const blockedHeroIds = new Set([
-    ...(runState.selectedHeroes || []).map(entry => entry.heroId),
-    ...excludeHeroIds
-  ]);
-  const availableHeroes = HEROES.filter(
-    hero => hero.draftable !== false && !blockedHeroIds.has(hero.id)
-  );
-
-  return [...availableHeroes]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, Math.min(count, availableHeroes.length));
+  const saved = runState.eventOffers || {};
+  const choices = offerHeroes(count, {
+    savedIds: nodeId ? saved[nodeId] : [],
+    excludeIds: [...(runState.selectedHeroes || []).map(entry => entry.heroId), ...excludeHeroIds]
+  });
+  if (nodeId) {
+    runState.eventOffers = { ...saved, [nodeId]: choices.map(hero => hero.id) };
+    saveStoryRun(runState);
+  }
+  return choices;
 }
+
+// Lives work as they do in the Tower: a loss costs one, a boss restores them.
+export function loseStoryLife(runState) {
+  runState.lives = Math.max(0, runState.lives - 1);
+  runState.lastPlayedAt = Date.now();
+  if (runState.lives > 0) saveStoryRun(runState);
+  else clearStoryRun();
+  return runState;
+}
+
+export const storyBattleId = (runState) => `${runState.startedAt}:${runState.currentNodeId}`;
 
 function getFirstOpenBoardPosition(selectedHeroes) {
   const occupied = new Set(
@@ -296,6 +312,7 @@ export function markNodeComplete(runState, nodeId) {
 
 export function advanceToNextNode(runState, nodeId, nextId) {
   if (!runState) return runState;
+  runState.pendingAdvance = null;
   markNodeComplete(runState, nodeId);
   runState.currentNodeId = nextId || null;
   if (!nextId) runState.completed = true;

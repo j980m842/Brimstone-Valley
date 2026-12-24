@@ -647,16 +647,10 @@ export const BOSSES = {
       id: 'boss_infernal_demon',
       name: 'Infernal Demon',
       baseHeroId: 'demonID',
-      imageOverride: '/images/heroes/Infernal Demon Cropped.webp',
-      spriteChromaKey: true,
-      spriteFit: 'contain',
-      spriteOffsetY: -10,
-      spriteOffsetYPx: -20,
-      spriteScale: 1.2,
       title: 'The Corruptor',
       description: 'A demon empowered by dark rituals. His curses are twice as potent.',
       stats: {
-        health: 45,
+        health: 41,
         armor: 2,
         speed: 3,
         energy: 2,
@@ -674,20 +668,14 @@ export const BOSSES = {
       id: 'boss_flame_lord',
       name: 'Flame Lord',
       baseHeroId: 'fireMageID',
-      imageOverride: '/images/heroes/Flame Lord Cropped.webp',
-      spriteChromaKey: true,
-      spriteFit: 'contain',
-      spriteOffsetY: -10,
-      spriteOffsetYPx: -20,
-      spriteScale: 1.2,
       title: 'Master of Infernos',
       description: 'A fire mage whose flames burn hotter than any forge.',
       stats: {
-        health: 60,
+        health: 80,
         armor: 1,
         speed: 6,
         energy: 0,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'fireBomb', cost: 6, casts: 1 },
@@ -701,16 +689,10 @@ export const BOSSES = {
       id: 'boss_shadow_blade',
       name: 'Shadow Blade',
       baseHeroId: 'assassinID',
-      imageOverride: '/images/heroes/Shadow Blade Cropped.webp',
-      spriteChromaKey: true,
-      spriteFit: 'contain',
-      spriteOffsetY: -10,
-      spriteOffsetYPx: -20,
-      spriteScale: 1.2,
       title: 'The Silent Death',
       description: 'An assassin whose poisons are legendarily lethal.',
       stats: {
-        health: 32,
+        health: 45,
         armor: 2,
         speed: 5,
         energy: 2,
@@ -734,15 +716,14 @@ export const BOSSES = {
       id: 'boss_storm_queen',
       name: 'Storm Queen',
       baseHeroId: 'lightningMageID',
-      imageOverride: '/images/heroes/Storm Queen Cropped.webp',
       title: 'Herald of Thunder',
       description: 'Commands lightning that strikes with devastating force.',
       stats: {
-        health: 73,
+        health: 62,
         armor: 2,
-        speed: 4,
+        speed: 3,
         energy: 2,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'forkedLightning', cost: 5, casts: 5 },
@@ -756,15 +737,14 @@ export const BOSSES = {
       id: 'boss_blood_lord',
       name: 'Blood Lord',
       baseHeroId: 'bloodmageID',
-      imageOverride: '/images/heroes/Blood Lord Cropped.webp',
       title: 'The Sanguine',
       description: 'Drains life from enemies to fuel his dark power.',
       stats: {
-        health: 64,
-        armor: 4,
-        speed: 3,
+        health: 33,
+        armor: 2,
+        speed: 2,
         energy: 1,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'cut', cost: 2, casts: 5 },
@@ -772,21 +752,20 @@ export const BOSSES = {
         back: { id: 'leech', cost: 2, casts: 6 }
       },
       passives: [EFFECTS.Frenzy],
-      augments: ['keenStrikeII', 'vampiricII', 'bleedSpellsAll', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'vampiricII', 'bleedSpellsAll', 'randomAugment']
     },
     {
       id: 'boss_ice_king',
       name: 'Ice King',
       baseHeroId: 'iceMageID',
-      imageOverride: '/images/heroes/Ice King Cropped.webp',
       title: 'The Frozen Heart',
       description: 'Her cold magic slows all who oppose her to a crawl.',
       stats: {
-        health: 56,
-        armor: 4,
-        speed: 3,
+        health: 54,
+        armor: 3,
+        speed: 2,
         energy: 2,
-        spellPower: 3
+        spellPower: 1
       },
       spells: {
         front: { id: 'coneOfCold', cost: 2, casts: 3 },
@@ -794,7 +773,7 @@ export const BOSSES = {
         back: { id: 'blizzard', cost: 5, casts: 3 }
       },
       passives: [],
-      augments: ['keenStrikeII', 'slowSpellsAll', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'slowSpellsAll', 'randomAugment']
     }
   ],
 
@@ -806,15 +785,14 @@ export const BOSSES = {
       id: 'boss_behemoth_prime',
       name: 'Behemoth Prime',
       baseHeroId: 'behemothID',
-      imageOverride: '/images/heroes/Behemoth Prime Cropped.webp',
       title: 'The Unstoppable',
       description: 'A colossal beast that crushes all in its path.',
       stats: {
-        health: 82,
-        armor: 6,
-        speed: 3,
+        health: 50,
+        armor: 3,
+        speed: 2,
         energy: 1,
-        spellPower: 3
+        spellPower: 1
       },
       spells: {
         front: { id: 'brutalSmash', cost: 2, casts: 5 },
@@ -822,21 +800,20 @@ export const BOSSES = {
         back: { id: 'roar', cost: 2, casts: 3 }
       },
       passives: [EFFECTS.Regen],
-      augments: ['keenStrikeII', 'thornsStrong', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'thornsStrong', 'randomAugment']
     },
     {
       id: 'boss_dragon_elder',
       name: 'Dragon Elder',
       baseHeroId: 'greenDragonID',
-      imageOverride: '/images/heroes/Dragon Elder Cropped.webp',
       title: 'Ancient Wyrm',
       description: 'An ancient dragon whose breath brings death.',
       stats: {
-        health: 92,
-        armor: 3,
-        speed: 3,
-        energy: 2,
-        spellPower: 3
+        health: 58,
+        armor: 2,
+        speed: 2,
+        energy: 1,
+        spellPower: 1
       },
       spells: {
         front: { id: 'viciousBite', cost: 2, casts: 5 },
@@ -844,21 +821,20 @@ export const BOSSES = {
         back: { id: 'gale', cost: 3, casts: 3 }
       },
       passives: [EFFECTS.Poison],
-      augments: ['keenStrikeII', 'poisonSpellsAll', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'poisonSpellsAll', 'randomAugment']
     },
     {
       id: 'boss_fallen_champion',
       name: 'Fallen Champion',
       baseHeroId: 'fallenAngelID',
-      imageOverride: '/images/heroes/Fallen Champion Cropped.webp',
       title: 'The Betrayer',
       description: 'Once a hero, now corrupted by darkness.',
       stats: {
-        health: 40,
-        armor: 4,
-        speed: 5,
-        energy: 1,
-        spellPower: 2
+        health: 28,
+        armor: 2,
+        speed: 3,
+        energy: 0,
+        spellPower: 0
       },
       spells: {
         front: { id: 'slash', cost: 2, casts: 8 },
@@ -866,7 +842,7 @@ export const BOSSES = {
         back: { id: 'retribution', cost: 2, casts: 3 }
       },
       passives: [EFFECTS.Retribution],
-      augments: ['keenStrikeII', 'curseSpellsAll', 'deathPactAugmentII',  'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'curseSpellsAll', 'deathPactAugmentII', 'randomAugment']
     }
   ],
 
@@ -878,15 +854,14 @@ export const BOSSES = {
       id: 'boss_arcane_overlord',
       name: 'Arcane Overlord',
       baseHeroId: 'arcaneMageID',
-      imageOverride: '/images/heroes/Arcane Overlord Cropped.webp',
       title: 'Master of Magic',
       description: 'Commands arcane forces beyond mortal comprehension.',
       stats: {
-        health: 92,
-        armor: 3,
-        speed: 5,
+        health: 56,
+        armor: 2,
+        speed: 3,
         energy: 0,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'arcaneExplosion', cost: 2, casts: 5 },
@@ -894,21 +869,20 @@ export const BOSSES = {
         back: { id: 'arcaneBlast', cost: 4, casts: 3 }
       },
       passives: [],
-      augments: ['keenStrikeII', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'randomAugment', 'randomAugment']
     },
     {
       id: 'boss_death_knight',
       name: 'Death Knight',
       baseHeroId: 'darkKnightID',
-      imageOverride: '/images/heroes/Death Knight Cropped.webp',
       title: 'The Deathless',
       description: 'An undead warrior whose blade drains life.',
       stats: {
-        health: 121,
-        armor: 5,
-        speed: 3,
-        energy: 1,
-        spellPower: 2
+        health: 50,
+        armor: 2,
+        speed: 2,
+        energy: 0,
+        spellPower: 0
       },
       spells: {
         front: { id: 'darkSlash', cost: 1, casts: 10 }, 
@@ -916,7 +890,7 @@ export const BOSSES = {
         back: { id: 'treachery', cost: 2, casts: 3 }
       },
       passives: [EFFECTS.Frenzy],
-      augments: ['keenStrikeII', 'phoenixRebirth', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'phoenixRebirth']
     },
     {
       id: 'boss_elemental_fury',
@@ -924,13 +898,12 @@ export const BOSSES = {
       baseHeroId: 'fireMageID',
       title: 'Incarnation of Chaos',
       description: 'A being of pure elemental destruction.',
-      imageOverride: '/images/heroes/Elemental Fury Cropped.webp',
       stats: {
-        health: 92,
-        armor: 2,
-        speed: 5,
+        health: 46,
+        armor: 1,
+        speed: 3,
         energy: 0,
-        spellPower: 3
+        spellPower: 1
       },
       spells: {
         front: { id: 'level20EntanglingRoots', cost: 2, casts: 4 },
@@ -938,7 +911,7 @@ export const BOSSES = {
         back: { id: 'meteor', cost: 4, casts: 3 }
       },
       passives: [],
-      augments: ['keenStrikeII', 'burningSpellsAll', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeII', 'burningSpellsAll', 'randomAugment']
     }
   ],
 
@@ -950,15 +923,14 @@ export const BOSSES = {
       id: 'boss_void_mage',
       name: 'Void Mage',
       baseHeroId: 'darkMageID',
-      imageOverride: '/images/heroes/Void Mage Cropped.webp',
       title: 'The Annihilator',
       description: 'Wields the power of the void itself.',
       stats: {
-        health: 151,
-        armor: 4,
-        speed: 4,
+        health: 70,
+        armor: 2,
+        speed: 3,
         energy: 1,
-        spellPower: 1
+        spellPower: 0
       },
       spells: {
         front: { id: 'drain', cost: 2, casts: 4 },
@@ -966,21 +938,20 @@ export const BOSSES = {
         back: { id: 'gravity', cost: 6, casts: 4 }
       },
       passives: [],
-      augments: ['keenStrikeIII', 'curseSpellsAll', 'executionerII', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIII', 'curseSpellsAll', 'executionerII', 'randomAugment']
     },
     {
       id: 'boss_blood_golem_alpha',
       name: 'Blood Golem Alpha',
       baseHeroId: 'bloodGolemID',
-      imageOverride: '/images/heroes/Blood Golem Alpha Cropped.webp',
       title: 'The Immortal',
       description: 'An ancient golem that cannot be destroyed.',
       stats: {
-        health: 130,
-        armor: 4,
-        speed: 4,
+        health: 60,
+        armor: 2,
+        speed: 2,
         energy: 1,
-        spellPower: 4
+        spellPower: 1
       },
       spells: {
         front: { id: 'bloodDrain', cost: 2, casts: 7 },
@@ -988,21 +959,20 @@ export const BOSSES = {
         back: { id: 'soulDrain', cost: 2, casts: 5 }
       },
       passives: [],
-      augments: ['keenStrikeIII', 'vampiricII', 'thornsStrong', 'regenAugmentII',  'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIII', 'vampiricII', 'thornsStrong', 'regenAugmentII', 'randomAugment']
     },
     {
       id: 'boss_celestial_judge',
       name: 'Celestial Judge',
       baseHeroId: 'elderID',
-      imageOverride: '/images/heroes/Celestial Judge Cropped.webp',
       title: 'The Arbiter',
       description: 'Passes divine judgment on all who oppose.',
       stats: {
-        health: 132,
-        armor: 4,
-        speed: 4,
+        health: 64,
+        armor: 2,
+        speed: 3,
         energy: 1,
-        spellPower: 3
+        spellPower: 1
       },
       spells: {
         front: { id: 'malign', cost: 2, casts: 8 },
@@ -1010,7 +980,7 @@ export const BOSSES = {
         back: { id: 'truth', cost: 3, casts: 4 }
       },
       passives: [],
-      augments: ['keenStrikeIII', 'curseSpellsAll', 'bleedSpellsAll', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIII', 'curseSpellsAll', 'bleedSpellsAll', 'randomAugment']
     }
   ],
 
@@ -1022,15 +992,14 @@ export const BOSSES = {
       id: 'boss_sanctified_hierophant',
       name: 'Sanctified Hierophant',
       baseHeroId: 'clericID',
-      imageOverride: '/images/heroes/Sanctified Hierophant Cropped.webp',
       title: 'The Unyielding Light',
       description: 'A high cleric whose rites purge corruption and punish augmented champions.',
       stats: {
-        health: 153,
-        armor: 4,
-        speed: 4,
+        health: 80,
+        armor: 3,
+        speed: 3,
         energy: 1,
-        spellPower: 1
+        spellPower: 2
       },
       spells: {
         front: { id: 'level30SanctifiedPurify', cost: 2, casts: 7 },
@@ -1038,17 +1007,16 @@ export const BOSSES = {
         back: { id: 'level30FinalAbsolution', cost: 3, casts: 4 }
       },
       passives: [],
-      augments: ['keenStrikeIII', 'absolvingGrace', 'randomAugment', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIII', 'absolvingGrace', 'randomAugment', 'randomAugment']
     },
     {
       id: 'boss_necromancer_king',
       name: 'Necromancer King',
       baseHeroId: 'necromancerID',
-      imageOverride: '/images/heroes/Necromancer King Cropped.webp',
       title: 'Lord of Bones',
       description: 'A deathlord who commands corpses and drains the living.',
       stats: {
-        health: 166,
+        health: 122,
         armor: 3,
         speed: 4,
         energy: 1,
@@ -1060,21 +1028,20 @@ export const BOSSES = {
         back: { id: 'soulDrain', cost: 3, casts: 3 }
       },
       passives: [EFFECTS.Regen],
-      augments: ['keenStrikeIII', 'poisonSpellsMiddle', 'randomAugment', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIII', 'poisonSpellsMiddle', 'randomAugment', 'randomAugment', 'randomAugment']
     },
     {
       id: 'boss_primordial_dragon',
       name: 'Prime Wyrm',
       baseHeroId: 'dragonID',
-      imageOverride: '/images/heroes/Prime Wyrm Cropped.webp',
       title: 'The Worldflame',
       description: 'An ancient dragon whose breath ignites the world itself.',
       stats: {
-        health: 180,
-        armor: 5,
-        speed: 3,
+        health: 120,
+        armor: 4,
+        speed: 4,
         energy: 1,
-        spellPower: 2
+        spellPower: 3
       },
       spells: {
         front: { id: 'level30DragonFangs', cost: 2, casts: 6 },
@@ -1082,7 +1049,7 @@ export const BOSSES = {
         back: { id: 'level30Worldfire', cost: 4, casts: 3 }
       },
       passives: [],
-      augments: [ 'keenStrikeIII', 'doubleStrike', 'randomAugment', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIII', 'doubleStrike', 'randomAugment', 'randomAugment', 'randomAugment']
     }
   ],
 
@@ -1094,7 +1061,6 @@ export const BOSSES = {
       id: 'boss_astral_nephilim',
       name: 'Astral Nephilim',
       baseHeroId: 'nephilimID',
-      imageOverride: '/images/heroes/Astral Nephalim Cropped.webp',
       title: 'Scion of Twilight',
       description: 'The Nephilim\'s final doctrine: life and death are merely tools.',
       preFightDialogue: [
@@ -1104,11 +1070,11 @@ export const BOSSES = {
         { speaker: 'Astral Nephilim', side: 'right', text: 'Still… enough of my rambling. My blade aches for glory, and my heart for the clash that follows. Tell me—will you satisfy my hunger for battle?' }
       ],
       stats: {
-        health: 170,
-        armor: 5,
-        speed: 5,
-        energy: 2,
-        spellPower: 2
+        health: 95,
+        armor: 3,
+        speed: 3,
+        energy: 1,
+        spellPower: 1
       },
       spells: {
         front: { id: 'level35AstralLance', cost: 2, casts: 8 },
@@ -1116,7 +1082,7 @@ export const BOSSES = {
         back: { id: 'level35JudgmentOfTwilight', cost: 5, casts: 2 }
       },
       passives: [],
-      augments: ['keenStrikeIV','absolvingGrace', 'astralDominion', 'curseSpellsAll', 'randomAugment', 'randomAugment', 'randomAugment', 'randomAugment']
+      augments: ['keenStrikeIV', 'absolvingGrace', 'astralDominion', 'curseSpellsAll', 'randomAugment', 'randomAugment']
     }
   ],
 
@@ -1128,7 +1094,6 @@ export const BOSSES = {
       id: 'boss_the_boss',
       name: 'The Boss',
       baseHeroId: 'warriorID',
-      imageOverride: '/images/heroes/Boss Cropped.webp',
       title: 'Lord of the Tower',
       description: 'The final ruler of the Shattered Champions, forged by every floor below.',
       preFightDialogue: [
@@ -1139,11 +1104,11 @@ export const BOSSES = {
         { speaker: 'The Boss', side: 'right', text: 'So tell me, challenger: will our clash awaken whatever humanity I have left… or will it drag the curse to the surface instead?' }
       ],
       stats: {
-        health: 280,
-        armor: 6,
-        speed: 6,
+        health: 95,
+        armor: 4,
+        speed: 4,
         energy: 2,
-        spellPower: 4
+        spellPower: 3
       },
       spells: {
         front: { id: 'level40Overrule', cost: 2, casts: 7 },
@@ -1151,18 +1116,18 @@ export const BOSSES = {
         back: { id: 'level40Kingslaw', cost: 3, casts: 4 }
       },
       passives: [],
-      augments: ['keenStrikeIV', 'healthBoostMassive', 'healthBoostMassive', 'doubleStrike', 'shatteredChampionsCrown'],
+      augments: ['keenStrikeIV', 'doubleStrike', 'shatteredChampionsCrown'],
       phaseRevive: {
         name: 'The Boss (Ghost)',
         title: 'The Undying Will',
         description: 'His body falls, but his will refuses the grave.',
-        imageOverride: '/images/heroes/Boss Ghost Cropped.webp',
+        imageOverride: '/images/heroes/bosses/boss_the_boss_ghost.webp',
         stats: {
-          health: 240,
+          health: 75,
           armor: 0,
-          speed: 6,
+          speed: 4,
           energy: 0,
-          spellPower: 4
+          spellPower: 3
         },
         spells: {
           front: { id: 'level40PhantomOverrule', cost: 2, casts: 4 },

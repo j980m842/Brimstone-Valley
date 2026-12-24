@@ -1,6 +1,7 @@
 // src/tower/towerState.js
 // State management for Tower of Shattered Champions runs
 
+import { bossSummons } from './bossMinions.js';
 import { HEROES } from '../heroes.js';
 import { getSpellById } from '../spells.js';
 import { AUGMENTS, getRandomAugments, applyAugmentsToHero } from './augments.js';
@@ -13,6 +14,7 @@ import {
   BOSS_SPELLS
 } from './towerLevels.js';
 import { getFixedBattleForLevel } from './fixedBattles.js';
+import { offerHeroes } from '../unlocks/heroOffers.js';
 import { recordProgress } from '../achievements/achievementsClient.js';
 
 // Re-export isBossLevel for convenience
@@ -348,11 +350,9 @@ function migrateRunAugments(runState) {
  *   pendingRecruitOptions: [heroId, heroId, heroId] | null,
  *   pendingBossId: string | null,
  *   pendingRecruitChoice: boolean,
- *   towerIntroSeen: boolean,
  *   completedLevels: number[],
  *   bossesDefeated: string[],
  *   lives: number (0-5),
- *   sessionActive: boolean,
  *   startedAt: timestamp,
  *   lastPlayedAt: timestamp
  * }
@@ -376,11 +376,9 @@ export function createNewRun() {
     pendingRecruitOptions: null,
     pendingBossId: null,
     pendingRecruitChoice: false,
-    towerIntroSeen: false,
     completedLevels: [],
     bossesDefeated: [],
     lives: TOWER_MAX_LIVES,
-    sessionActive: false,
     startedAt: Date.now(),
     lastPlayedAt: Date.now()
   };
@@ -416,17 +414,11 @@ export function loadTowerRun() {
       if (run && typeof run.pendingBossId === 'undefined') {
         run.pendingBossId = null;
       }
-      if (run && typeof run.towerIntroSeen !== 'boolean') {
-        run.towerIntroSeen = Number(run.currentLevel || 1) > 1;
-      }
       if (run && !Number.isInteger(run.lives)) {
         run.lives = TOWER_MAX_LIVES;
       }
       if (run) {
         run.lives = Math.max(0, Math.min(TOWER_MAX_LIVES, run.lives));
-      }
-      if (run && typeof run.sessionActive !== 'boolean') {
-        run.sessionActive = false;
       }
       return migrateRunAugments(run);
     }
@@ -456,8 +448,23 @@ export function hasActiveRun() {
   return loadTowerRun() !== null;
 }
 
+// How many bosses the whole Tower holds (one every 5 levels).
+export const TOWER_LEVELS = 40;
+export const TOWER_BOSSES = Array.from({ length: TOWER_LEVELS }, (_, i) => i + 1).filter(isBossLevel).length;
+
 /**
- * Consume one life after a lost battle or an interrupted tower session.
+ * The last level is won: count its boss, report it, and close the run.
+ */
+export function finishTower(runState, bossId = null) {
+  runState.completedLevels.push(runState.currentLevel);
+  if (bossId && !runState.bossesDefeated.includes(bossId)) runState.bossesDefeated.push(bossId);
+  reportTowerProgress(runState, TOWER_LEVELS);
+  clearTowerRun();
+  return runState;
+}
+
+/**
+ * Consume one life after a lost battle.
  */
 export function loseTowerLife(runState) {
   if (!runState) return runState;
@@ -534,18 +541,13 @@ export function addHeroToRun(runState, heroId, swapHeroIndex = null) {
 }
 
 /**
- * Get recruit hero choices, excluding already selected heroes
+ * Recruit choices from the player's unlocked heroes, excluding the team
  */
 export function getRecruitChoices(runState, count = 3) {
-  if (runState && Array.isArray(runState.pendingRecruitOptions) && runState.pendingRecruitOptions.length > 0) {
-    return runState.pendingRecruitOptions
-      .map(id => HEROES.find(h => h.id === id))
-      .filter(Boolean);
-  }
-  const selectedIds = new Set((runState.selectedHeroes || []).map(h => h.heroId));
-  const pool = HEROES.filter(h => h.draftable !== false && !selectedIds.has(h.id));
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  const choices = shuffled.slice(0, Math.min(count, shuffled.length));
+  const choices = offerHeroes(count, {
+    savedIds: runState?.pendingRecruitOptions,
+    excludeIds: (runState?.selectedHeroes || []).map(h => h.heroId)
+  });
   if (runState) {
     runState.pendingRecruitOptions = choices.map(h => h.id);
     runState.lastPlayedAt = Date.now();
@@ -890,14 +892,6 @@ export function generateBossLevel(level) {
     return null;
   }
 
-  const DEFAULT_BOSS_SPRITE = {
-    chromaKey: true,
-    fit: 'contain',
-    offsetY: -10,
-    offsetYPx: -20,
-    scale: 1.2
-  };
-  
   // Create boss hero from config
   const bossPassives = bossConfig.passives
     ? bossConfig.passives.map(p => (p ? { ...p } : p))
@@ -908,22 +902,7 @@ export function generateBossLevel(level) {
     name: bossConfig.name,
     title: bossConfig.title,
     description: bossConfig.description,
-    image: bossConfig.imageOverride
-      || HEROES.find(h => h.id === bossConfig.baseHeroId)?.image
-      || '/images/heroes/default.jpg',
-    spriteChromaKey: typeof bossConfig.spriteChromaKey === 'boolean'
-      ? bossConfig.spriteChromaKey
-      : DEFAULT_BOSS_SPRITE.chromaKey,
-    spriteFit: bossConfig.spriteFit || DEFAULT_BOSS_SPRITE.fit,
-    spriteOffsetY: Number.isFinite(bossConfig.spriteOffsetY)
-      ? bossConfig.spriteOffsetY
-      : DEFAULT_BOSS_SPRITE.offsetY,
-    spriteOffsetYPx: Number.isFinite(bossConfig.spriteOffsetYPx)
-      ? bossConfig.spriteOffsetYPx
-      : DEFAULT_BOSS_SPRITE.offsetYPx,
-    spriteScale: Number.isFinite(bossConfig.spriteScale)
-      ? bossConfig.spriteScale
-      : DEFAULT_BOSS_SPRITE.scale,
+    image: `/images/heroes/bosses/${bossConfig.id}.webp`,
     health: bossConfig.stats.health,
     armor: bossConfig.stats.armor,
     speed: bossConfig.stats.speed,
@@ -938,7 +917,8 @@ export function generateBossLevel(level) {
     passives: bossPassives,
     monster: true,
     isBoss: true,
-    towerNoHealthCap: true
+    towerNoHealthCap: true,
+    _summons: bossSummons(bossConfig.id, level)
   };
 
   if (bossConfig.phaseRevive && typeof bossConfig.phaseRevive === 'object') {

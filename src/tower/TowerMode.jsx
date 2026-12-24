@@ -8,13 +8,13 @@ import TowerHeroDraft from './TowerHeroDraft.jsx';
 import TowerTeamView from './TowerTeamView.jsx';
 import TowerBattle from './TowerBattle.jsx';
 import musicManager from '../MusicManager.js';
+import { clearRunBattle } from '../offline/runBattle.js';
+import { clearStartingOffer } from '../unlocks/heroOffers.js';
 import { 
   loadTowerRun, 
   saveTowerRun, 
   createNewRun, 
   clearTowerRun,
-  loseTowerLife,
-  hasActiveRun,
   isBossLevel
 } from './towerState.js';
 
@@ -27,49 +27,18 @@ const SCREEN = {
   BATTLE: 'battle'
 };
 
+// The welcome is shown once per device, before the first draft.
+const INTRO_SEEN_KEY = 'bv_tower_intro_seen';
+const introSeen = () => { try { return localStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch (e) { return true; } };
+
 export default function TowerMode({ onExit }) {
   const [screen, setScreen] = useState(SCREEN.MENU);
   const [runState, setRunState] = useState(null);
 
-  const shouldShowTowerIntro = (state) => {
-    if (!state) return false;
-    const hasTeam = Array.isArray(state.selectedHeroes) && state.selectedHeroes.length >= 1;
-    return hasTeam && Number(state.currentLevel || 1) === 1 && state.towerIntroSeen !== true;
-  };
-
   // Load existing run on mount
   useEffect(() => {
     const existingRun = loadTowerRun();
-    if (existingRun) {
-      if (existingRun.sessionActive) {
-        loseTowerLife(existingRun);
-        if (existingRun.lives <= 0) {
-          clearTowerRun();
-          setRunState(null);
-          return;
-        }
-      }
-      existingRun.sessionActive = true;
-      saveTowerRun(existingRun);
-      setRunState(existingRun);
-    }
-
-    let unloading = false;
-    const markUnloading = () => {
-      unloading = true;
-    };
-    window.addEventListener('beforeunload', markUnloading);
-
-    return () => {
-      window.removeEventListener('beforeunload', markUnloading);
-      if (!unloading) {
-        const activeRun = loadTowerRun();
-        if (activeRun) {
-          activeRun.sessionActive = false;
-          saveTowerRun(activeRun);
-        }
-      }
-    };
+    if (existingRun) setRunState(existingRun);
   }, []);
 
   // Tower-specific music control
@@ -90,23 +59,32 @@ export default function TowerMode({ onExit }) {
   const handleContinueRun = () => {
     // selectedHeroes is array of { heroId, augments: [...] }
     if (runState && Array.isArray(runState.selectedHeroes) && runState.selectedHeroes.length >= 1) {
-      setScreen(shouldShowTowerIntro(runState) ? SCREEN.INTRO : SCREEN.BATTLE);
+      setScreen(SCREEN.BATTLE);
     } else if (runState) {
       // Has run but no team selected yet, go to draft
       setScreen(SCREEN.DRAFT);
     }
   };
 
-  const handleNewRun = () => {
+  const beginDraft = () => {
     const newRun = createNewRun();
-    newRun.sessionActive = true;
+    clearRunBattle('tower');
     saveTowerRun(newRun);
     setRunState(newRun);
     setScreen(SCREEN.DRAFT);
   };
 
+  const handleNewRun = () => {
+    if (!introSeen()) {
+      setScreen(SCREEN.INTRO);
+      return;
+    }
+    beginDraft();
+  };
+
   const handleAbandonRun = () => {
     clearTowerRun();
+    clearRunBattle('tower');
     setRunState(null);
     // Stay on menu, will now show "Start New Run" option
   };
@@ -126,23 +104,14 @@ export default function TowerMode({ onExit }) {
 
   const handleDraftConfirm = (updatedRun) => {
     saveTowerRun(updatedRun);
+    clearStartingOffer('tower');
     setRunState(updatedRun);
-    setScreen(shouldShowTowerIntro(updatedRun) ? SCREEN.INTRO : SCREEN.BATTLE);
+    setScreen(SCREEN.BATTLE);
   };
 
   const handleBeginTowerIntro = () => {
-    if (!runState) {
-      setScreen(SCREEN.BATTLE);
-      return;
-    }
-    const updatedRun = {
-      ...runState,
-      towerIntroSeen: true,
-      lastPlayedAt: Date.now()
-    };
-    saveTowerRun(updatedRun);
-    setRunState(updatedRun);
-    setScreen(SCREEN.BATTLE);
+    try { localStorage.setItem(INTRO_SEEN_KEY, '1'); } catch (e) { /* ignore */ }
+    beginDraft();
   };
 
   const handleTowerIntroBack = () => {
