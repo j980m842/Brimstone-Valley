@@ -6,6 +6,7 @@ import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 // Progress is a plain object:
 //   { games, wins, damage, slain, bestScore, bestCast: {amount, spellId, hero},
 //     heroWins: {heroName: n}, towerLevel, towerBosses, trial,
+//     towerBest: {cleared, score}, towerScore, towerUnbroken, towerFlawless, towerLastStand,
 //     story: {arcId: {nodes, done}}, title,
 //     cpu: {level: {games, wins}}, daily: {last, streak, best, total},
 //     quests: {from, done} (shared/heroQuests.js) }
@@ -35,10 +36,14 @@ export const ACHIEVEMENTS = [
     id: `cpu${level}`, group: 'computers', name: `Beat ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤺',
     tiers: [1], points: [CPU_POINTS[Math.min(level, CPU_POINTS.length) - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
   })),
-  { id: 'tower', group: 'story', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },
-  { id: 'towerBosses', group: 'story', name: 'Bossbreaker', unit: 'Tower bosses defeated', one: 'Tower boss defeated', icon: '👑', tiers: [1, 3, 5, 8], value: (p) => p.towerBosses || 0 },
-  { id: 'relicHunt', group: 'story', name: 'Relic Hunter', unit: 'Relic Hunt battles won', one: 'Relic Hunt battle won', icon: '🗺️', tiers: [1, 4, 8], value: (p) => Math.max(0, ...Object.values(p.story || {}).map((a) => (a && a.nodes) || 0)) },
-  { id: 'relics', group: 'story', name: 'Relics Claimed', unit: 'kingdoms finished', one: 'kingdom finished', icon: '🏺', tiers: [1, 2, 3, 4, 5], value: (p) => Object.values(p.story || {}).filter((a) => a && a.done).length },
+  { id: 'tower', group: 'tower', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },
+  { id: 'towerBosses', group: 'tower', name: 'Bossbreaker', unit: 'Tower bosses defeated', one: 'Tower boss defeated', icon: '👑', tiers: [1, 3, 5, 8], value: (p) => p.towerBosses || 0 },
+  { id: 'towerScore', group: 'tower', name: 'Tower Score', unit: 'points in one Tower run', icon: '⭐', tiers: [500, 1500, 3000, 4500, 6000], value: (p) => p.towerScore || 0, record: true },
+  { id: 'towerUnbroken', group: 'tower', name: 'Unbroken', unit: 'Tower levels cleared before your first loss', one: 'Tower level cleared before your first loss', icon: '🛡️', tiers: [3, 5, 10, 20, 40], value: (p) => p.towerUnbroken || 0, record: true },
+  { id: 'towerFlawless', group: 'tower', name: 'No One Left Behind', unit: 'Tower levels won without losing a hero, in one run', one: 'Tower level won without losing a hero', icon: '💎', tiers: [1, 3, 5, 10, 20], value: (p) => p.towerFlawless || 0, record: true },
+  { id: 'towerLastStand', group: 'tower', name: 'Last Stand', unit: 'Tower bosses beaten on your last life, in one run', one: 'Tower boss beaten on your last life', icon: '🕯️', tiers: [1, 2, 3], value: (p) => p.towerLastStand || 0, record: true },
+  { id: 'relicHunt', hunt: true, group: 'story', name: 'Relic Hunter', unit: 'Relic Hunt battles won', one: 'Relic Hunt battle won', icon: '🗺️', tiers: [1, 4, 8], value: (p) => Math.max(0, ...Object.values(p.story || {}).map((a) => (a && a.nodes) || 0)) },
+  { id: 'relics', hunt: true, group: 'story', name: 'Relics Claimed', unit: 'kingdoms finished', one: 'kingdom finished', icon: '🏺', tiers: [1, 2, 3, 4, 5], value: (p) => Object.values(p.story || {}).filter((a) => a && a.done).length },
   { id: 'trial', group: 'story', name: 'Trial by Fire', unit: 'Trial finished', icon: '🔥', tiers: [1], value: (p) => (p.trial ? 1 : 0) },
 ];
 
@@ -141,7 +146,7 @@ const clampInt = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0
 const cleanName = (s) => String(s || '').slice(0, 60);
 
 // Limits for one game's numbers (the server also checks them).
-export const GAME_LIMITS = { damage: 5000, slain: 40, score: 400, bestCast: 1000, heroes: 12 };
+export const GAME_LIMITS = { damage: 5000, slain: 40, score: 400, bestCast: 1000, heroes: 12, towerScore: 30000 };
 
 // Before XP is first added, note the level hero quests start from: heroes up to
 // it are the player's already (shared/heroQuests.js).
@@ -194,14 +199,36 @@ export function addGame(progress, game) {
   return p;
 }
 
-// Story progress: { towerLevel, towerBosses, trial, story: { arcId: { nodes, done } } }.
-// Only ever raises numbers.
+// The Tower's high score list: the most levels cleared in a run, with that
+// run's total score deciding ties. Runs from before scores were kept count
+// their levels with a score of 0.
+export const TOWER_LEVELS = 40;
+export const betterTowerRun = (a, b) => (!b || a.cleared > b.cleared || (a.cleared === b.cleared && a.score > b.score));
+export function towerBestOf(progress) {
+  const p = progress || {};
+  const best = p.towerBest || null;
+  const old = { cleared: p.towerLevel || 0, score: 0 };
+  return old.cleared > 0 && betterTowerRun(old, best) ? old : best;
+}
+// The level a run got to: clearing 12 levels reaches level 13.
+export const towerLevelReached = (cleared) => Math.min(TOWER_LEVELS, cleared + 1);
+
+// Story progress: { towerLevel, towerBosses, towerBest, towerScore, ..., trial,
+// story: { arcId: { nodes, done } } }. Only ever raises numbers.
 export function addProgress(progress, update) {
   const p = JSON.parse(JSON.stringify(progress || {}));
   startQuests(p);
   const u = update || {};
   if (u.towerLevel != null) p.towerLevel = Math.max(p.towerLevel || 0, clampInt(u.towerLevel, 40));
   if (u.towerBosses != null) p.towerBosses = Math.max(p.towerBosses || 0, clampInt(u.towerBosses, 40));
+  if (u.towerBest && typeof u.towerBest === 'object') {
+    const run = { cleared: clampInt(u.towerBest.cleared, TOWER_LEVELS), score: clampInt(u.towerBest.score, GAME_LIMITS.towerScore) };
+    if (run.cleared > 0 && betterTowerRun(run, p.towerBest)) p.towerBest = run;
+  }
+  if (u.towerScore != null) p.towerScore = Math.max(p.towerScore || 0, clampInt(u.towerScore, GAME_LIMITS.towerScore));
+  for (const key of ['towerUnbroken', 'towerFlawless', 'towerLastStand']) {
+    if (u[key] != null) p[key] = Math.max(p[key] || 0, clampInt(u[key], TOWER_LEVELS));
+  }
   if (u.trial) p.trial = true;
   if (u.story && typeof u.story === 'object') {
     p.story = p.story || {};

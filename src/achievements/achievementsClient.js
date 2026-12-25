@@ -72,9 +72,12 @@ export async function flushPending() {
     p = pending(); p.games.shift(); savePending(p);
   }
   if (p.progress) {
+    const sent = JSON.stringify(p.progress);
     const r = await sendStoryProgress(p.progress);
     remember(r);
-    p = pending(); p.progress = null; savePending(p);
+    // Something newer may have been added while this was on its way.
+    p = pending();
+    if (JSON.stringify(p.progress) === sent) { p.progress = null; savePending(p); }
   }
 }
 

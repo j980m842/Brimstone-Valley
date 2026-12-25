@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { TOWER_BOSSES, getRunSummary } from './towerState.js';
 import { openRunBattle } from '../offline/runBattle.js';
+import TowerHighScores from './TowerHighScores.jsx';
 import { RunScreen, RunPanel, RunButton, RunStats, RunConfirm } from '../components/RunParts.jsx';
 
 export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, onViewTeam, onExit }) {
@@ -56,7 +57,7 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
       <RunPanel title={summary?.hasTeam ? `Level ${summary.currentLevel}` : null}>
         {summary?.hasTeam ? (
           <>
-            <RunStats stats={[[`${summary.lives}/5`, 'Lives'], [`${summary.bossesDefeated}/${TOWER_BOSSES}`, 'Bosses'], [summary.totalAugments, 'Augments']]} />
+            <RunStats stats={[[`${summary.lives}/5`, 'Lives'], [`${summary.bossesDefeated}/${TOWER_BOSSES}`, 'Bosses'], [summary.totalAugments, 'Augments'], [summary.score.toLocaleString(), 'Score']]} />
             <div className="run-note">Last played {formatDate(summary.lastPlayedAt)}</div>
           </>
         ) : null}
@@ -70,6 +71,8 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
           <RunButton onClick={handleNewRun}>Start New Run</RunButton>
         )}
       </RunPanel>
+
+      <TowerHighScores />
 
       <RunPanel title="How to Play">
         <ul className="run-list">

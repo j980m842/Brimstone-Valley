@@ -24,7 +24,7 @@ import { createAccounts } from './accounts.js';
 import { createFriends } from './friends.js';
 import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
-import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
+import { towerBestOf, betterTowerRun, towerLevelReached, addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
 import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
 import { rivalsBeatenIn, unlockedMapIds } from '../shared/heroUnlocks.js';
 import { completeQuests } from '../shared/heroQuests.js';
@@ -833,6 +833,16 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       me: !!(me && me.id === e.p.id),
     });
 
+    // Tower high scores: most levels cleared, that run's total score breaks ties.
+    const climbers = accounts
+      .map((p) => ({ p, best: towerBestOf(p.achievements) }))
+      .filter((e) => e.best)
+      .sort((x, y) => (betterTowerRun(x.best, y.best) ? -1 : betterTowerRun(y.best, x.best) ? 1 : String(x.p.name).localeCompare(String(y.p.name))));
+    const towerRow = (e, i) => ({
+      rank: i + 1, name: e.p.name, cleared: e.best.cleared, level: towerLevelReached(e.best.cleared), score: e.best.score, me: !!(me && me.id === e.p.id),
+    });
+    const myTower = me ? climbers.findIndex((e) => e.p.id === me.id) : -1;
+
     const myStreak = me ? streakers.findIndex((e) => e.p.id === me.id) : -1;
     const myScore = me ? scorers.findIndex((e) => e.p.id === me.id) : -1;
     return {
@@ -840,6 +850,11 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         top: streakers.slice(0, BOARD_SIZE).map(streakRow),
         total: streakers.length,
         me: myStreak >= 0 ? streakRow(streakers[myStreak], myStreak) : null,
+      },
+      tower: {
+        top: climbers.slice(0, BOARD_SIZE).map(towerRow),
+        total: climbers.length,
+        me: myTower >= 0 ? towerRow(climbers[myTower], myTower) : null,
       },
       aiScores: {
         top: scorers.slice(0, BOARD_SIZE).map(scoreRow),

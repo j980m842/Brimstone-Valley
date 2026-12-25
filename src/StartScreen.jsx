@@ -8,7 +8,7 @@ import { useExperience, isTrialDone, getShowTrial } from './experience.js';
 import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
 import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
-import { ACHIEVEMENTS_EVENT, cachedAchievements } from './achievements/achievementsClient.js';
+import { ACHIEVEMENTS_EVENT, cachedAchievements, skeletonKeyOpen } from './achievements/achievementsClient.js';
 import { onlineStatus, questHeroes, watchUnlocks, ONLINE_LEVEL } from './unlocks/heroUnlocksClient.js';
 import ExitButton from './components/ExitButton.jsx';
 
@@ -234,15 +234,18 @@ export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, o
             {waitingOnYouCount > 0 ? <span className="bv-menu-badge" aria-label={`${waitingOnYouCount} waiting on you`}>{waitingOnYouCount}</span> : null}
           </button>
 
-          <button
-            className="bv-menu-btn bv-menu-btn--jade"
-            onClick={() => {
-              musicManager.tryPlay();
-              onSelectMode('story');
-            }}
-          >
-            Relic Hunt (Story)
-          </button>
+          {/* Not ready for everyone yet: only with the skeleton key unlocked. */}
+          {skeletonKeyOpen() ? (
+            <button
+              className="bv-menu-btn bv-menu-btn--jade"
+              onClick={() => {
+                musicManager.tryPlay();
+                onSelectMode('story');
+              }}
+            >
+              Relic Hunt (Story)
+            </button>
+          ) : null}
 
           <button
             className="bv-menu-btn bv-menu-btn--arcane"

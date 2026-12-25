@@ -3306,6 +3306,7 @@ button.map-badge:hover { filter: brightness(1.15); }
 .lb-info-btn:focus-visible { box-shadow: 0 0 0 3px rgba(255, 220, 140, 0.45), 0 1px 3px rgba(0, 0, 0, 0.7); }
 .lb-info-panel { margin: 2px 0 4px; }
 .lb-row--board { grid-template-columns: 2.2em 1fr auto 4.6em; }
+.lb-table--tower .lb-row { grid-template-columns: 2.2em 1fr auto 5.2em; }
 .lb-row--gap { margin-top: 8px; }
 
 /* Leaderboard: your rank on each board, as a trophy (see online/RankBadge.jsx) */
@@ -3647,6 +3648,8 @@ button.map-badge:hover { filter: brightness(1.15); }
 .run-stats b { font-size: 1.4rem; color: #f0d898; }
 .run-stats span { font-size: 0.7rem; color: #b9aa98; }
 
+.run-panel .lb-table { width: 100%; }
+.run-panel .lb-row { box-sizing: border-box; }
 .run-heroes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; }
 .run-hero { width: var(--card-px); display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .run-hero-card { cursor: pointer; border-radius: 6px; font-family: system-ui, Avenir, Helvetica, Arial, sans-serif; transition: transform 140ms ease, box-shadow 160ms ease, filter 160ms ease; }

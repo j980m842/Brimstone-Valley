@@ -24,7 +24,8 @@ export function startRunBattle(mode, id, data = {}) {
   return record;
 }
 
-// { id, data, logKey, winner, state }: `winner` once the last round is decided,
+// { id, data, logKey, winner, result, state }: `winner` and the player's `result`
+// (shared/gameStats.js gameSummary) once the last round is decided,
 // `state` once a round has been played.
 export function openRunBattle(mode, id) {
   const record = read(mode);
@@ -36,9 +37,9 @@ export function openRunBattle(mode, id) {
 export function createRunSocket(mode) {
   return createOfflineSocket({
     saveMeta: { saveId: saveIdOf(mode), run: mode },
-    onDecided: (winner) => {
+    onDecided: (winner, results) => {
       const record = read(mode);
-      if (record) write(mode, { ...record, winner });
+      if (record) write(mode, { ...record, winner, result: (results && results.player1) || null });
     },
   });
 }

@@ -17,6 +17,7 @@ import {
   advanceLevel,
   completeLevel,
   finishTower,
+  noteTowerBattle,
   TOWER_LEVELS,
   TOWER_BOSSES,
   saveTowerRun,
@@ -498,6 +499,8 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
   const handleBattleEnd = (result, data = battleData) => {
     // result is 'player1', 'player2', or 'draw'
     // In tower mode, player is always player1
+    const open = runState ? openRunBattle('tower', `${runState.startedAt}:${runState.currentLevel}`) : null;
+    noteTowerBattle(runState, result, open && open.winner === result ? open.result : null);
     clearRunBattle('tower');
     if (result === 'draw') {
       // Nobody won: no life lost, the level is fought again.
@@ -801,6 +804,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
               [totalAugments, 'Augments earned'],
               [Math.floor((runState.currentLevel - 1) / 5), 'Bosses defeated'],
               [runState.lives ?? 0, 'Lives left'],
+              [(runState.score || 0).toLocaleString(), 'Total score'],
             ]}
           />
           <RunButton onClick={handleExitToMenu}>Return to Tower</RunButton>
@@ -830,7 +834,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     return (
       <RunScreen mode="tower" center title="Tower Conquered" lead="Your champions have conquered all 40 levels!">
         <RunPanel>
-          <RunStats stats={[[40, 'Levels cleared'], [totalAugments, 'Augments earned'], [TOWER_BOSSES, 'Bosses defeated']]} />
+          <RunStats stats={[[40, 'Levels cleared'], [totalAugments, 'Augments earned'], [TOWER_BOSSES, 'Bosses defeated'], [(runState.score || 0).toLocaleString(), 'Total score']]} />
           <RunButton onClick={handleExitToMenu}>Return to Tower</RunButton>
         </RunPanel>
       </RunScreen>

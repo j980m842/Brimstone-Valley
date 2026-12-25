@@ -3,7 +3,7 @@ import {
   ACHIEVEMENTS, HERO_TIERS, LEVEL_REWARDS, REWARD_TYPE_NAMES, ART_REWARD_TYPES,
   heroTrack, tiersReached, totalPoints, levelFor, unitFor, topHeroes, detailFor, TOP_HEROES,
 } from '../../shared/achievements.js';
-import { isSignedIn, loadAchievements, cachedAchievements, flushPending, ACHIEVEMENTS_EVENT } from './achievementsClient.js';
+import { skeletonKeyOpen, isSignedIn, loadAchievements, cachedAchievements, flushPending, ACHIEVEMENTS_EVENT } from './achievementsClient.js';
 import { chooseTitle } from '../online/asyncApi.js';
 import { LevelBar, heroImage, spellName } from './GameResults.jsx';
 import ExitButton from '../components/ExitButton.jsx';
@@ -14,7 +14,8 @@ const GROUPS = [
   { id: 'records', name: 'Records' },
   { id: 'daily', name: 'Daily Challenges' },
   { id: 'computers', name: 'Rivals' },
-  { id: 'story', name: 'Story & Tower' },
+  { id: 'tower', name: 'Tower' },
+  { id: 'story', name: 'Story' },
 ];
 
 // One track: its milestones as pips, and the bar to the next one.
@@ -130,7 +131,7 @@ export default function AchievementsScreen({ onBack, onAccount }) {
       {GROUPS.map((g) => (
         <section key={g.id} className="ach-section">
           <h2 className="ach-section-title">{g.name}</h2>
-          {ACHIEVEMENTS.filter((t) => t.group === g.id).map((t) => <Track key={t.id} track={t} progress={progress} />)}
+          {ACHIEVEMENTS.filter((t) => t.group === g.id && (!t.hunt || skeletonKeyOpen())).map((t) => <Track key={t.id} track={t} progress={progress} />)}
         </section>
       ))}
 

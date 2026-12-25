@@ -806,7 +806,8 @@ class LocalGameEngine {
             const p2 = sideHasLivingHero(this.gameState.p2Main);
             this.onDecided((result.steps || []).map((s) => s && s.winner).find(Boolean)
               || (this.gameState.lastAction && this.gameState.lastAction.winner)
-              || (p1 === p2 ? 'draw' : (p1 ? 'player1' : 'player2')));
+              || (p1 === p2 ? 'draw' : (p1 ? 'player1' : 'player2')),
+              (result.steps || []).map((s) => s && s.gameResults).find(Boolean) || null);
           }
           clearSinglePlayerSave(this.saveMeta.saveId);
         } else {

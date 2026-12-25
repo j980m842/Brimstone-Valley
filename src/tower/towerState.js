@@ -15,6 +15,7 @@ import {
 } from './towerLevels.js';
 import { getFixedBattleForLevel } from './fixedBattles.js';
 import { offerHeroes } from '../unlocks/heroOffers.js';
+import { GAME_LIMITS } from '../../shared/achievements.js';
 import { recordProgress } from '../achievements/achievementsClient.js';
 
 // Re-export isBossLevel for convenience
@@ -381,6 +382,11 @@ export function createNewRun() {
     completedLevels: [],
     bossesDefeated: [],
     lives: TOWER_MAX_LIVES,
+    score: 0, // every battle's score added up
+    unbroken: 0, // levels cleared before the first loss
+    lostOne: false,
+    flawless: 0, // levels won without losing a hero
+    lastStands: 0, // bosses beaten on the last life
     startedAt: Date.now(),
     lastPlayedAt: Date.now()
   };
@@ -462,6 +468,28 @@ export function finishTower(runState, bossId = null) {
   if (bossId && !runState.bossesDefeated.includes(bossId)) runState.bossesDefeated.push(bossId);
   reportTowerProgress(runState, TOWER_LEVELS);
   clearTowerRun();
+  return runState;
+}
+
+/**
+ * A battle is over: add its score to the run and report where the run stands.
+ * Call before lives change. `result` is the player's gameSummary, or null
+ * (a forfeit has no score).
+ */
+export function noteTowerBattle(runState, winner, result = null) {
+  if (!runState) return runState;
+  const won = winner === 'player1';
+  const score = result && Number.isFinite(Number(result.score)) ? Number(result.score) : 0;
+  runState.score = (runState.score || 0) + Math.max(0, Math.min(GAME_LIMITS.score, Math.floor(score)));
+  if (winner === 'player2') runState.lostOne = true;
+  if (won) {
+    // Runs begun before these were kept have no `unbroken`: their earlier losses aren't known.
+    if (Number.isInteger(runState.unbroken) && !runState.lostOne) runState.unbroken += 1;
+    if (result && result.lost === 0) runState.flawless = (runState.flawless || 0) + 1;
+    if (isBossLevel(runState.currentLevel) && runState.lives === 1) runState.lastStands = (runState.lastStands || 0) + 1;
+  }
+  saveTowerRun(runState);
+  reportTowerProgress(runState, won ? runState.currentLevel : null);
   return runState;
 }
 
@@ -714,13 +742,22 @@ export function advanceLevel(runState) {
   return runState;
 }
 
-// Achievements (signed-in players): highest level cleared and bosses beaten.
+// Achievements and the high score list (signed-in players).
 export function reportTowerProgress(runState, clearedLevel = null) {
   try {
     const levels = (runState && runState.completedLevels) || [];
     const cleared = Math.max(clearedLevel || 0, 0, ...levels);
     const bosses = new Set((runState && runState.bossesDefeated) || []).size;
-    recordProgress({ towerLevel: cleared, towerBosses: bosses });
+    const score = runState.score || 0;
+    recordProgress({
+      towerLevel: cleared,
+      towerBosses: bosses,
+      towerBest: { cleared, score },
+      towerScore: score,
+      towerUnbroken: runState.unbroken || 0,
+      towerFlawless: runState.flawless || 0,
+      towerLastStand: runState.lastStands || 0,
+    });
   } catch (e) { /* ignore */ }
 }
 
@@ -1041,6 +1078,7 @@ export function getRunSummary(runState) {
     bossesDefeated: runState.bossesDefeated.length,
     lives: Number.isInteger(runState.lives) ? runState.lives : TOWER_MAX_LIVES,
     totalAugments,
+    score: runState.score || 0,
     heroCount: runState.selectedHeroes.length,
     hasTeam: runState.selectedHeroes.length >= 1,
     hasPendingChoice: runState.pendingAugmentChoice !== null,

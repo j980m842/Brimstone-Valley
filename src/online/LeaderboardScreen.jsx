@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import * as api from './asyncApi.js';
 import { dayKey } from '../../shared/dailyChallenges.js';
 import RankBadge from './RankBadge.jsx';
+import TowerScoreTable from '../tower/TowerScoreTable.jsx';
 import ExitButton from '../components/ExitButton.jsx';
 
 const SHOWN = 10; // rows per extra board; your own row is added below if lower
@@ -80,6 +81,12 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
           value={data && data.streaks && data.streaks.me ? `${data.streaks.me.best} ${data.streaks.me.best === 1 ? 'day' : 'days'}` : null}
           onClick={() => jump('lb-sec-streak')}
         />
+        <RankBadge
+          title="Tower"
+          rank={data && data.tower && data.tower.me ? data.tower.me.rank : null}
+          value={data && data.tower && data.tower.me ? `Level ${data.tower.me.level}` : null}
+          onClick={() => jump('lb-sec-tower')}
+        />
       </div>
 
       {!signedIn ? (
@@ -156,6 +163,15 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
           ) : (
             <div className="bv-menu-panel duel-panel duel-note">No streaks yet. Finish today’s Daily Challenge to start one.</div>
           )}
+        </div>
+      ) : null}
+
+      {data && data.tower ? (
+        <div className="lb-section" id="lb-sec-tower">
+          <SectionTitle title="Tower High Scores">
+            Ranked by the highest Tower level reached. Total score, every battle of that run added up, only breaks ties. Signed-in players only.
+          </SectionTitle>
+          <TowerScoreTable board={data.tower} />
         </div>
       ) : null}
 
