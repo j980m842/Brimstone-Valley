@@ -3719,3 +3719,9 @@ button.map-badge:hover { filter: brightness(1.15); }
 /* The battle's name plate when it isn't a map (Tower level, expedition stop) */
 .map-badge--mode { pointer-events: none; max-width: 60vw; }
 .map-badge--mode .map-badge-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* iPhones zoom the page in on a text box or dropdown with text under 16px, and
+   stay zoomed after it closes. Touch screens get 16px in all of them. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
