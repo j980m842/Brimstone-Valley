@@ -6,11 +6,12 @@ import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 // Progress is a plain object:
 //   { games, wins, damage, slain, bestScore, bestCast: {amount, spellId, hero},
 //     heroWins: {heroName: n}, towerLevel, towerBosses, trial,
-//     towerBest: {cleared, score}, towerScore, towerUnbroken, towerFlawless, towerLastStand,
+//     towerRun: {run, cleared, score} (the latest run), towerBest: the same for
+//     the best run before it, towerScore, towerUnbroken, towerFlawless, towerLastStand,
 //     story: {arcId: {nodes, done}}, title,
 //     cpu: {level: {games, wins}}, daily: {last, streak, best, total},
 //     quests: {from, done} (shared/heroQuests.js) }
-// Every number only goes up.
+// Every number only goes up, except towerRun's score.
 
 // Points for reaching each milestone of a track: later milestones are worth more.
 const TIER_POINTS = [10, 20, 35, 50, 75, 100, 150, 200];
@@ -206,24 +207,34 @@ export const TOWER_LEVELS = 40;
 export const betterTowerRun = (a, b) => (!b || a.cleared > b.cleared || (a.cleared === b.cleared && a.score > b.score));
 export function towerBestOf(progress) {
   const p = progress || {};
-  const best = p.towerBest || null;
+  let best = p.towerBest || null;
+  if (p.towerRun && p.towerRun.cleared > 0 && betterTowerRun(p.towerRun, best)) best = p.towerRun;
   const old = { cleared: p.towerLevel || 0, score: 0 };
   return old.cleared > 0 && betterTowerRun(old, best) ? old : best;
 }
 // The level a run got to: clearing 12 levels reaches level 13.
 export const towerLevelReached = (cleared) => Math.min(TOWER_LEVELS, cleared + 1);
 
-// Story progress: { towerLevel, towerBosses, towerBest, towerScore, ..., trial,
-// story: { arcId: { nodes, done } } }. Only ever raises numbers.
+// Story progress: { towerLevel, towerBosses, towerRun, towerScore, ..., trial,
+// story: { arcId: { nodes, done } } }.
 export function addProgress(progress, update) {
   const p = JSON.parse(JSON.stringify(progress || {}));
   startQuests(p);
   const u = update || {};
   if (u.towerLevel != null) p.towerLevel = Math.max(p.towerLevel || 0, clampInt(u.towerLevel, 40));
   if (u.towerBosses != null) p.towerBosses = Math.max(p.towerBosses || 0, clampInt(u.towerBosses, 40));
-  if (u.towerBest && typeof u.towerBest === 'object') {
-    const run = { cleared: clampInt(u.towerBest.cleared, TOWER_LEVELS), score: clampInt(u.towerBest.score, GAME_LIMITS.towerScore) };
-    if (run.cleared > 0 && betterTowerRun(run, p.towerBest)) p.towerBest = run;
+  // Tower runs: news of the latest run replaces what was known of it (a loss
+  // lowers its score); when another run starts, the last one is kept if it's the best.
+  const keepBest = (r) => { if (r && r.cleared > 0 && betterTowerRun(r, p.towerBest)) p.towerBest = r; };
+  for (const [entry, latest] of [[u.towerBest, false], [u.towerRun, true]]) {
+    if (!entry || typeof entry !== 'object') continue;
+    const run = { run: clampInt(entry.run, Number.MAX_SAFE_INTEGER), cleared: clampInt(entry.cleared, TOWER_LEVELS), score: clampInt(entry.score, GAME_LIMITS.towerScore) };
+    if (run.run && p.towerRun && p.towerRun.run === run.run) {
+      if (run.cleared >= p.towerRun.cleared) p.towerRun = run;
+    } else if (latest && run.run) {
+      keepBest(p.towerRun);
+      p.towerRun = run;
+    } else keepBest(run);
   }
   if (u.towerScore != null) p.towerScore = Math.max(p.towerScore || 0, clampInt(u.towerScore, GAME_LIMITS.towerScore));
   for (const key of ['towerUnbroken', 'towerFlawless', 'towerLastStand']) {

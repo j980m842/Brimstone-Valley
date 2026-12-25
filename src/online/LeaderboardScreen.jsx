@@ -169,7 +169,7 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
       {data && data.tower ? (
         <div className="lb-section" id="lb-sec-tower">
           <SectionTitle title="Tower High Scores">
-            Ranked by the highest Tower level reached. Total score, every battle of that run added up, only breaks ties. Signed-in players only.
+            Ranked by the highest Tower level reached. Total score only breaks ties: each win adds its score, each loss takes away 100 minus its score, and a forfeit takes away 100. Signed-in players only.
           </SectionTitle>
           <TowerScoreTable board={data.tower} />
         </div>

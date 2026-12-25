@@ -382,7 +382,7 @@ export function createNewRun() {
     completedLevels: [],
     bossesDefeated: [],
     lives: TOWER_MAX_LIVES,
-    score: 0, // every battle's score added up
+    score: 0, // wins add their score, losses take away 100 minus theirs
     unbroken: 0, // levels cleared before the first loss
     lostOne: false,
     flawless: 0, // levels won without losing a hero
@@ -472,15 +472,19 @@ export function finishTower(runState, bossId = null) {
 }
 
 /**
- * A battle is over: add its score to the run and report where the run stands.
- * Call before lives change. `result` is the player's gameSummary, or null
- * (a forfeit has no score).
+ * A battle is over: count it in the run's score and report where the run stands.
+ * A win adds its score; a loss takes away 100 minus its score (a forfeit scores
+ * 0, so 100). The total never goes below 0. Call before lives change.
+ * `result` is the player's gameSummary, or null if it isn't known.
  */
 export function noteTowerBattle(runState, winner, result = null) {
   if (!runState) return runState;
   const won = winner === 'player1';
-  const score = result && Number.isFinite(Number(result.score)) ? Number(result.score) : 0;
-  runState.score = (runState.score || 0) + Math.max(0, Math.min(GAME_LIMITS.score, Math.floor(score)));
+  if (result && result.score != null && Number.isFinite(Number(result.score))) {
+    const score = Math.max(0, Math.min(GAME_LIMITS.score, Math.floor(Number(result.score))));
+    const change = won ? score : (winner === 'player2' ? Math.min(0, score - 100) : 0);
+    runState.score = Math.max(0, (runState.score || 0) + change);
+  }
   if (winner === 'player2') runState.lostOne = true;
   if (won) {
     // Runs begun before these were kept have no `unbroken`: their earlier losses aren't known.
@@ -752,7 +756,7 @@ export function reportTowerProgress(runState, clearedLevel = null) {
     recordProgress({
       towerLevel: cleared,
       towerBosses: bosses,
-      towerBest: { cleared, score },
+      towerRun: { run: runState.startedAt, cleared, score },
       towerScore: score,
       towerUnbroken: runState.unbroken || 0,
       towerFlawless: runState.flawless || 0,

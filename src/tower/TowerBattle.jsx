@@ -500,7 +500,8 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     // result is 'player1', 'player2', or 'draw'
     // In tower mode, player is always player1
     const open = runState ? openRunBattle('tower', `${runState.startedAt}:${runState.currentLevel}`) : null;
-    noteTowerBattle(runState, result, open && open.winner === result ? open.result : null);
+    // Not decided on the board: the player forfeited, which scores 0.
+    noteTowerBattle(runState, result, open && open.winner ? open.result : { score: 0 });
     clearRunBattle('tower');
     if (result === 'draw') {
       // Nobody won: no life lost, the level is fought again.
@@ -609,7 +610,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
           onExitMatch={phoneLayout ? handleExitToMenu : null}
           exitLabel="Leave"
           onForfeit={() => { battleEndHandledRef.current = true; clearTimeout(battleEndTimerRef.current); handleBattleEnd('player2'); }}
-          forfeitLabel="Forfeit battle (lose 1 life)"
+          forfeitLabel="Forfeit battle (lose 1 life and 100 points)"
           modeBadge={{
             name: `${battleData.isBoss ? 'Boss · ' : ''}Level ${battleData.level}`,
             sub: `${runState.lives ?? TOWER_MAX_LIVES} ${(runState.lives ?? TOWER_MAX_LIVES) === 1 ? 'life' : 'lives'}`
