@@ -4,7 +4,7 @@
 // this device. Guests: their progress on this device.
 import { HEROES } from '../heroes.js';
 import { getIdentity } from '../online/asyncApi.js';
-import { cachedAchievements, guestProgress, isSignedIn, ACHIEVEMENTS_EVENT } from '../achievements/achievementsClient.js';
+import { cachedAchievements, guestProgress, isSignedIn, skeletonKeyOpen, ACHIEVEMENTS_EVENT } from '../achievements/achievementsClient.js';
 import { beatenLevels, LADDER_EVENT } from '../ai/rivalLadder.js';
 import { levelFor, totalPoints } from '../../shared/achievements.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
@@ -28,16 +28,15 @@ export function playerLevel() {
   return levelFor(totalPoints(guestProgress())).level;
 }
 
-export const hasUnlockAll = () => !!(isSignedIn() && (cachedAchievements() || {}).unlockAll);
-
 const rivalsBeaten = () => {
   const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress();
   return new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]);
 };
 
 // Map ids this player has (Grand Battlefield, then MAP_UNLOCKS).
-export function unlockedMaps() {
-  const have = unlockedMapIds({ level: playerLevel(), rivals: rivalsBeaten(), all: hasUnlockAll() });
+// earnedOnly: leave out what the skeleton key opens.
+export function unlockedMaps({ earnedOnly = false } = {}) {
+  const have = unlockedMapIds({ level: playerLevel(), rivals: rivalsBeaten(), all: !earnedOnly && skeletonKeyOpen() });
   MAP_IDS.forEach((id) => { if (!MAP_UNLOCK_BY_ID[id] && id !== 'grand') have.add(id); });
   return have;
 }
@@ -54,7 +53,7 @@ export function mapUnlockReason(id) {
 
 export function unlockedHeroes() {
   const rivals = rivalsBeaten();
-  const have = unlockedHeroNames({ level: playerLevel(), rivals, all: hasUnlockAll() });
+  const have = unlockedHeroNames({ level: playerLevel(), rivals, all: skeletonKeyOpen() });
   // Heroes that aren't in the unlock order at all (added later) are open.
   for (const h of HEROES) {
     if (h && h.name && h.draftable !== false && !UNLOCK_BY_HERO[h.name] && !STARTER_HEROES.includes(h.name)) have.add(h.name);
@@ -63,14 +62,14 @@ export function unlockedHeroes() {
 }
 
 // Multiplayer Online opens once you've beaten Mnemos (rival 8) and reached
-// level 15 (or used the admin key).
+// level 15 (or unlocked the skeleton key).
 export const ONLINE_LEVEL = 15;
 export const ONLINE_RIVAL = 8;
 export function onlineStatus() {
   const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress();
   const beatMnemos = new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]).has(ONLINE_RIVAL);
   const level = playerLevel();
-  const open = hasUnlockAll() || (beatMnemos && level >= ONLINE_LEVEL);
+  const open = skeletonKeyOpen() || (beatMnemos && level >= ONLINE_LEVEL);
   return { open, beatMnemos, level };
 }
 
@@ -113,6 +112,8 @@ export function markHeroesSeen(names) {
 export function pendingUnlocks() {
   // An account's level isn't known until the server has answered once.
   if (isSignedIn() && !cachedAchievements()) return [];
+  // Heroes opened by the skeleton key aren't new. Real unlocks wait until it's locked.
+  if (skeletonKeyOpen()) return [];
   // Heroes by name; maps as 'map:<id>'. A hero and a map from the same
   // event come in that order.
   const all = readSeen();
@@ -132,7 +133,6 @@ export function pendingUnlocks() {
     all[key] = [...seen];
     writeSeen(all);
   }
-  if (hasUnlockAll()) return [];
   const order = [];
   HERO_UNLOCKS.forEach((u) => {
     order.push(u.hero);

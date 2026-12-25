@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import musicManager from './MusicManager';
 import sfxManager from './SfxManager';
-import { getExperience, setExperience, getShowTrial, setShowTrial } from './experience.js';
-import { applyUnlockKey, isSignedIn } from './achievements/achievementsClient.js';
-import { markHeroesSeen, notifyUnlocksChanged } from './unlocks/heroUnlocksClient.js';
-import { HERO_UNLOCKS, MAP_UNLOCKS } from '../shared/heroUnlocks.js';
+import { getShowTrial, setShowTrial } from './experience.js';
+import { applyUnlockKey, setSkeletonKeyOpen, skeletonKeyOpen, hasSkeletonKey, isSignedIn, loadAchievements, ACHIEVEMENTS_EVENT } from './achievements/achievementsClient.js';
 import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
 import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail } from './playbackSettings.js';
@@ -84,32 +82,45 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   });
   const [playMode, setPlayModeState] = useState(getPlayMode());
   const [playSpeed, setPlaySpeedState] = useState(getPlaySpeed());
-  const [experience, setExperienceState] = useState(getExperience());
   const [logDetail, setLogDetailState] = useState(getLogDetail());
   const [showBugReport, setShowBugReport] = useState(false);
-  const chooseExperience = (v) => { setExperienceState(v); setExperience(v); };
   const [showTrial, setShowTrialState] = useState(getShowTrial());
-  // The admin key: every hero unlocked for this account.
-  const [keyOpen, setKeyOpen] = useState(false);
+  // The skeleton key: everything open while unlocked (achievementsClient.js).
+  const [keyOpen, setKeyOpen] = useState(skeletonKeyOpen());
+  const [askKey, setAskKey] = useState(false);
   const [keyText, setKeyText] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
-  const [keyMsg, setKeyMsg] = useState(null);
-  const submitKey = async (e) => {
-    e.preventDefault();
-    if (!keyText.trim() || keyBusy) return;
+  const [keyError, setKeyError] = useState('');
+  useEffect(() => {
+    const again = () => setKeyOpen(skeletonKeyOpen());
+    window.addEventListener(ACHIEVEMENTS_EVENT, again);
+    if (isSignedIn()) loadAchievements().catch(() => {});
+    return () => window.removeEventListener(ACHIEVEMENTS_EVENT, again);
+  }, []);
+  const changeKey = async (change) => {
+    if (keyBusy) return;
     setKeyBusy(true);
-    setKeyMsg(null);
+    setKeyError('');
     try {
-      await applyUnlockKey(keyText.trim());
-      markHeroesSeen([...HERO_UNLOCKS.map((u) => u.hero), ...MAP_UNLOCKS.map((u) => `map:${u.map}`)]);
-      notifyUnlocksChanged();
+      await change();
+      setAskKey(false);
       setKeyText('');
-      setKeyMsg({ ok: true, text: 'Every hero is unlocked on this account.' });
     } catch (err) {
-      setKeyMsg({ ok: false, text: (err && err.message) || 'That key did not work.' });
+      setKeyError((err && err.message) || 'That did not work.');
     } finally {
       setKeyBusy(false);
     }
+  };
+  const chooseKey = (open) => {
+    setKeyError('');
+    if (open === keyOpen) { setAskKey(false); return; }
+    if (!isSignedIn()) setKeyError('Sign in to an account to use the skeleton key.');
+    else if (open && !hasSkeletonKey()) setAskKey(true);
+    else changeKey(() => setSkeletonKeyOpen(open));
+  };
+  const submitKey = (e) => {
+    e.preventDefault();
+    if (keyText.trim()) changeKey(() => applyUnlockKey(keyText.trim()));
   };
 
   // Update music manager when settings change
@@ -262,33 +273,28 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
         <ExitButton sheet onClick={onClose} label="Close" />
         <h2 style={titleStyle}>Options</h2>
 
-        {/* Hero cast: 'new' (Beginner, the 16 starting heroes) or 'experienced' (Full cast) */}
+        {/* The skeleton key: locked for everyone; testers who have entered the key can unlock it. */}
         <div style={inGame ? { display: 'none' } : sectionStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <label style={labelStyle}>🛡️ Hero cast</label>
-            <button type="button" className="opt-key-btn" aria-label="Enter a key" title="Enter a key" onClick={() => { setKeyOpen((v) => !v); setKeyMsg(null); }}>🔑</button>
-          </div>
-          <div style={{ ...toggleContainerStyle, opacity: 0.45, pointerEvents: 'none' }}>
-            {[{ value: 'new', label: 'Beginner' }, { value: 'experienced', label: 'Full cast' }].map((o) => (
-              <button key={o.value} style={toggleButtonStyle(experience === o.value)} onClick={() => chooseExperience(o.value)}>
+          <label style={labelStyle}>🗝️ Skeleton key</label>
+          <div style={toggleContainerStyle}>
+            {[{ value: false, label: '🔒 Locked' }, { value: true, label: '🔓 Unlocked' }].map((o) => (
+              <button key={o.label} type="button" aria-pressed={keyOpen === o.value} disabled={keyBusy} style={toggleButtonStyle(keyOpen === o.value)} onClick={() => chooseKey(o.value)}>
                 {o.label}
               </button>
             ))}
           </div>
           <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#888' }}>
-            Heroes now unlock as you level up and beat rivals, so this setting is off for now.
+            {keyOpen
+              ? 'For testing. Every hero, map, rival and mode is open. Games against rivals you haven’t reached don’t count.'
+              : 'For testing. Heroes, maps and rivals unlock as you level up and beat rivals.'}
           </div>
-          {keyOpen ? (
+          {askKey ? (
             <form className="opt-key-form" onSubmit={submitKey}>
-              {isSignedIn() ? (
-                <>
-                  <input className="opt-key-input" type="password" autoComplete="off" placeholder="Key" value={keyText} onChange={(e) => setKeyText(e.target.value)} />
-                  <button type="submit" className="opt-key-go" disabled={!keyText.trim() || keyBusy}>{keyBusy ? '…' : 'Unlock'}</button>
-                </>
-              ) : <div className="opt-key-msg">Sign in to an account to use a key.</div>}
-              {keyMsg ? <div className={`opt-key-msg${keyMsg.ok ? ' opt-key-msg--ok' : ''}`}>{keyMsg.text}</div> : null}
+              <input className="opt-key-input" type="password" autoComplete="off" autoFocus placeholder="Key" value={keyText} onChange={(e) => setKeyText(e.target.value)} />
+              <button type="submit" className="opt-key-go" disabled={!keyText.trim() || keyBusy}>{keyBusy ? '…' : 'Unlock'}</button>
             </form>
           ) : null}
+          {keyError ? <div className="opt-key-msg" style={{ marginTop: '6px' }}>{keyError}</div> : null}
         </div>
 
         {/* Trial by Fire leaves the Play menu once played; this brings it back. */}

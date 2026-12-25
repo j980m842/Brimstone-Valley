@@ -132,8 +132,9 @@ export const checkIdentity = () => call('GET', '/me');
 
 export const setPlayerExperience = (experience) => call('POST', '/me', { experience });
 
-// The admin key: unlocks every hero for this account.
-export const unlockAllHeroes = (key) => call('POST', '/achievements/unlock-all', { key });
+// The skeleton key (testers): entering it, then locking and unlocking it.
+export const enterSkeletonKey = (key) => call('POST', '/achievements/unlock-all', { key });
+export const setSkeletonKey = (open) => call('POST', '/achievements/skeleton-key', { open });
 
 // A link that signs this same player in on another device.
 export const deviceLink = () => {

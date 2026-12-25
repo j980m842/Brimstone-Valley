@@ -1,8 +1,9 @@
 // Sends game results and story progress for signed-in players, keeping them
 // on the device until the server has them (no signal, server asleep...).
 // Guests' progress is kept on this device only (for their level and heroes).
-import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, unlockAllHeroes } from '../online/asyncApi.js';
+import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, enterSkeletonKey, setSkeletonKey } from '../online/asyncApi.js';
 import { addGame, addProgress, compareProgress } from '../../shared/achievements.js';
+import { earnedOpenLevel } from '../ai/rivalLadder.js';
 import { checkGameLocally, notifyDailyChanged, dailyProgress } from '../daily/dailyClient.js';
 
 const PENDING_KEY = 'bv-achievements-pending';
@@ -19,15 +20,16 @@ const writeJson = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v
 export const cachedAchievements = () => {
   const who = getIdentity();
   const c = readJson(CACHE_KEY, null);
-  return c && who && c.username === who.username ? c.view : null;
+  if (!c || !who || c.username !== who.username || !c.view) return null;
+  // Copies saved before the skeleton key could be locked have no hasKey: locked.
+  return c.view.hasKey ? c.view : { ...c.view, unlockAll: false };
 };
 const remember = (view) => {
   const who = getIdentity();
   if (!who || !view || !view.progress) return;
   const before = cachedAchievements();
   const createdAt = typeof view.createdAt === 'number' ? view.createdAt : (before && typeof before.createdAt === 'number' ? before.createdAt : null);
-  const unlockAll = !!(view.unlockAll || (before && before.unlockAll));
-  writeJson(CACHE_KEY, { username: who.username, view: { progress: view.progress, level: view.level, titles: view.titles, title: view.title, createdAt, unlockAll } });
+  writeJson(CACHE_KEY, { username: who.username, view: { progress: view.progress, level: view.level, titles: view.titles, title: view.title, createdAt, unlockAll: !!view.unlockAll, hasKey: !!view.hasKey } });
   try { window.dispatchEvent(new Event(ACHIEVEMENTS_EVENT)); } catch (e) { /* ignore */ }
 };
 
@@ -39,12 +41,13 @@ export const guestProgress = () => {
   return daily ? { ...p, daily } : p;
 };
 
-// The admin key. Returns the new view (throws with the server's message).
-export async function applyUnlockKey(key) {
-  const view = await unlockAllHeroes(key);
-  remember(view);
-  return view;
-}
+// The skeleton key (Options), for testers: while it's unlocked every hero, map,
+// rival and mode is open. An account has to enter the key once; after that it
+// can be locked and unlocked freely. Both throw with the server's message.
+export const skeletonKeyOpen = () => !!(isSignedIn() && (cachedAchievements() || {}).unlockAll);
+export const hasSkeletonKey = () => !!(isSignedIn() && (cachedAchievements() || {}).hasKey);
+export async function applyUnlockKey(key) { remember(await enterSkeletonKey(key)); }
+export async function setSkeletonKeyOpen(open) { remember(await setSkeletonKey(open)); }
 
 export async function loadAchievements() {
   const view = await getAchievements();
@@ -76,6 +79,9 @@ export async function flushPending() {
 // A finished game. Returns what to show: { saved, changes, levelBefore, levelAfter, guest }.
 export async function recordGame(game) {
   if (!game || !game.gameId) return null;
+  // A rival this player hasn't reached (opened with the skeleton key): nothing
+  // about the game counts, win or lose, even if it's finished after locking.
+  if (game.mode === 'cpu' && game.cpuLevel > earnedOpenLevel()) return { notCounted: true };
   if (!isSignedIn()) {
     // Guests: kept on this device (the daily streak is kept by dailyClient).
     const before = guestProgress();

@@ -68,9 +68,7 @@ export default function GameResults({ game, onAccount }) {
     // A forfeited game played out by the computer: shown, never recorded.
     if (game.mode === 'forfeitSim') return;
     sentFor.current = game.gameId;
-    let live = true;
-    recordGame(game).then((r) => { if (live) setShown(r); }).catch(() => {});
-    return () => { live = false; };
+    recordGame(game).then((r) => { if (sentFor.current === game.gameId) setShown(r); }).catch(() => {});
   }, [game]);
 
   if (!game) return null;
@@ -122,6 +120,7 @@ export default function GameResults({ game, onAccount }) {
           {shown.changes.slice(0, 8).map((c) => <TrackBar key={c.id} change={c} />)}
         </div>
       ) : null}
+      {shown && shown.notCounted ? <div className="ach-guest">You haven’t reached this rival yet, so this game doesn’t count.</div> : null}
       {shown ? <LevelBar level={shown.levelAfter} before={shown.levelBefore} /> : null}
 
       {shown && shown.guest ? (

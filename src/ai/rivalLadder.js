@@ -74,8 +74,8 @@ export function beatenLevels() {
   return out;
 }
 
-// The highest level open to play (8 when not on the ladder).
-export function highestOpenLevel() {
+// The highest level this player has earned (the top one when not on the ladder).
+export function earnedOpenLevel() {
   if (!onLadder()) return COMPUTERS.length;
   const beaten = beatenLevels();
   let lv = 1;
@@ -83,10 +83,14 @@ export function highestOpenLevel() {
   return lv;
 }
 
-// A win against a rival (any game against one, Trial by Fire included).
+// The highest level open to play: all of them while the skeleton key is unlocked.
+export const highestOpenLevel = () => (who() && (cachedAchievements() || {}).unlockAll ? COMPUTERS.length : earnedOpenLevel());
+
+// A win against a rival (any game against one, Trial by Fire included). Rivals
+// not reached yet (played with the skeleton key) don't count.
 export function noteRivalBeaten(level) {
   const lv = Number(level);
-  if (!(lv >= 1 && lv <= COMPUTERS.length)) return;
+  if (!(lv >= 1 && lv <= earnedOpenLevel())) return;
   try {
     const all = JSON.parse(read(BEATEN_KEY) || '{}') || {};
     const key = who() || '#guest';

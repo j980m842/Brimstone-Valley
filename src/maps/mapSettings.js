@@ -32,10 +32,13 @@ export function setMapEnabled(id, on) {
   tell();
 }
 
+// Heroes in a team that are locked (hired while the skeleton key was unlocked).
+const lockedIn = (names) => { const have = unlockedHeroes(); return names.filter((n) => !have.has(n)); };
+
 export function getMarketTeam() {
   try {
     const v = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null');
-    if (Array.isArray(v) && checkMarketTeam(v, heroNames()).ok) return v;
+    if (Array.isArray(v) && checkMarketTeam(v, heroNames()).ok && !lockedIn(v).length) return v;
   } catch (e) { /* ignore */ }
   return null;
 }
@@ -45,6 +48,8 @@ export function savedMarketTeamProblem() {
     const v = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null');
     if (!Array.isArray(v)) return null;
     const check = checkMarketTeam(v, heroNames());
+    const locked = check.ok ? lockedIn(v) : [];
+    if (locked.length) return `Your saved team has heroes you haven't unlocked: ${locked.join(', ')}. Hire it again.`;
     return check.ok ? null : `Hero prices changed, so your saved team no longer fits: ${check.error}. Hire it again.`;
   } catch (e) { return null; }
 }

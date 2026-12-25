@@ -634,16 +634,19 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   const needAccount = (p) => {
     if (!p.username) throw new HttpError(403, 'Make an account to save achievements');
   };
+  // The skeleton key (testers): p.unlockAll means the account has entered the
+  // key; p.skeletonOpen is the setting itself, locked unless turned on.
+  const keyOpen = (p) => !!(p.unlockAll && p.skeletonOpen);
   const achievementView = (p) => {
     const progress = p.achievements || {};
     const level = levelFor(totalPoints(progress));
     // createdAt: accounts made from the rival ladder's start climb it (src/ai/rivalLadder.js).
-    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null, createdAt: p.createdAt || null, unlockAll: !!p.unlockAll };
+    return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null, createdAt: p.createdAt || null, unlockAll: keyOpen(p), hasKey: !!p.unlockAll };
   };
   const achievementLimit = limit(120, 60 * 60 * 1000, 'Too many updates. Try again later', byPlayer);
 
-  // The admin key unlocks every hero for an account. Only the key's SHA-256
-  // is kept here (this code is public).
+  // Entering the key gives an account the skeleton key and unlocks it. Only the
+  // key's SHA-256 is kept here (this code is public).
   const UNLOCK_ALL_KEY_SHA256 = 'b504543539b7c17674d61839c801a5b28254eb251bd8d269b03b6cbfc743448b';
   const unlockKeyLimit = limit(8, 60 * 60 * 1000, 'Too many tries. Try again later', byPlayer);
   router.post('/achievements/unlock-all', unlockKeyLimit, handler((req) => {
@@ -653,7 +656,20 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const hash = crypto.createHash('sha256').update(key).digest();
     const want = Buffer.from(UNLOCK_ALL_KEY_SHA256, 'hex');
     if (!key || !crypto.timingSafeEqual(hash, want)) throw new HttpError(403, 'That key is not right');
-    if (!p.unlockAll) { p.unlockAll = true; savePlayers(); }
+    p.unlockAll = true;
+    p.skeletonOpen = true;
+    savePlayers();
+    return { ok: true, ...achievementView(p) };
+  }));
+
+  // Locks or unlocks the skeleton key: { open }. Locking always works.
+  router.post('/achievements/skeleton-key', achievementLimit, handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    const open = !!(req.body && req.body.open === true);
+    if (open && !p.unlockAll) throw new HttpError(403, 'Enter the key first');
+    if (open) p.skeletonOpen = true; else delete p.skeletonOpen;
+    savePlayers();
     return { ok: true, ...achievementView(p) };
   }));
 
@@ -699,7 +715,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       // Rivals in the challenge go no higher than the player has open (as it stood before this game).
       const ladder = typeof p.createdAt === 'number' && p.createdAt >= RIVAL_LADDER_FROM;
       const maxRival = openRivalLevel(rivalsBeatenIn(before), ladder);
-      const maps = [...unlockedMapIds({ level: levelFor(totalPoints(before)).level, rivals: rivalsBeatenIn(before), all: !!p.unlockAll })];
+      // The skeleton key doesn't change the challenge (src/daily/dailyClient.js does the same).
+      const maps = [...unlockedMapIds({ level: levelFor(totalPoints(before)).level, rivals: rivalsBeatenIn(before) })];
       const challenge = challengeForDay(day, DRAFTABLE_NAMES, { maxRival, maps });
       const milestone = compareProgress(before, after).changes.some((c) => c.reached.length > 0);
       const done = completes(challenge, { ...clean, milestone });

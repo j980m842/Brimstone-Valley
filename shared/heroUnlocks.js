@@ -54,7 +54,7 @@ export const HERO_UNLOCKS = [
 export const UNLOCK_BY_HERO = Object.fromEntries(HERO_UNLOCKS.map((u) => [u.hero, u]));
 
 // The heroes a player has: { level, rivals: iterable of beaten rival levels, all }.
-// all: every hero (the admin key). Heroes not on either list (new ones) are open.
+// all: every hero (the skeleton key). Heroes not on either list (new ones) are open.
 export function unlockedHeroNames({ level = 1, rivals = [], all = false } = {}) {
   const beaten = new Set([...(rivals || [])].map(Number));
   const out = new Set(STARTER_HEROES);

@@ -784,7 +784,7 @@ import GuidePanel from './trial/GuidePanel.jsx';
 import { marksFor } from './trial/boardMarks.js';
 import { isTieLessonDue, markTieLessonSeen, tieLessonSteps } from './trial/tieLesson.js';
 import { decideMove as simDecideMove } from './ai/playAnySide.js';
-import { setExperience, markTrialDone, noteGameFinished, shouldAskFullCast } from './experience.js';
+import { markTrialDone, noteGameFinished } from './experience.js';
 import { useGameRelay, relayStep, describeGame } from './online/gameRelay.js';
 import { noteRivalBeaten } from './ai/rivalLadder.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
@@ -1691,10 +1691,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
   }, [gameState?.lastAction, mySideKey]);
   const openAccount = () => { try { window.dispatchEvent(new Event('bv-open-account')); } catch (e) { /* ignore */ } };
 
-  // Finishing a Trial by Fire game takes its "Start here" mark away. New
-  // players keep the 16 starting heroes until they choose the full cast:
-  // from their third finished game on, the results ask them.
-  const [askFullCast, setAskFullCast] = useState(false);
+  // Finishing a Trial by Fire game takes its "Start here" mark away.
   const countedGameRef = useRef(false);
   useEffect(() => {
     if (!gameOver || countedGameRef.current || simulation || spectating) return;
@@ -1705,7 +1702,6 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       recordProgress({ trial: true });
     }
     noteGameFinished();
-    setAskFullCast(shouldAskFullCast());
   }, [gameOver, trial, simulation, spectating]);
 
   useEffect(() => {
@@ -4199,16 +4195,6 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
               </>
             ) : <h2 className="ach-card-title">{gameResult.won ? 'Victory' : 'Defeat'}</h2>}
             <GameResults game={gameResult} onAccount={openAccount} />
-            {askFullCast ? (
-              <div className="full-cast-ask">
-                <div className="full-cast-ask-title">Ready for the full hero cast?</div>
-                <div className="full-cast-ask-sub">You've been drafting from the 16 beginner heroes. You can change this any time in Options, under Hero cast.</div>
-                <div className="ach-card-actions">
-                  <button type="button" className="bv-menu-btn ach-card-btn" onClick={() => { setExperience('experienced'); setAskFullCast(false); }}>Yes, full cast</button>
-                  <button type="button" className="bv-menu-btn ach-card-btn" onClick={() => setAskFullCast(false)}>Not yet</button>
-                </div>
-              </div>
-            ) : null}
             <div className="ach-card-actions">
               <button type="button" className="bv-menu-btn ach-card-btn" onClick={() => setResultsOpen(false)}>See the board</button>
               {showReturnToMenu && onGameEnd ? (

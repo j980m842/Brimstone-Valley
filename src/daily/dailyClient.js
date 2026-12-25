@@ -4,16 +4,17 @@
 import { HEROES } from '../heroes.js';
 import { challengeForDay, dayKey, completes, addDaily, currentStreak, doneToday } from '../../shared/dailyChallenges.js';
 import { isSignedIn, cachedAchievements } from '../achievements/achievementsClient.js';
-import { highestOpenLevel } from '../ai/rivalLadder.js';
+import { earnedOpenLevel } from '../ai/rivalLadder.js';
 import { unlockedMaps } from '../unlocks/heroUnlocksClient.js';
 
 const GUEST_KEY = 'bv-daily-guest';
 export const DAILY_EVENT = 'bv-daily';
 
 export const draftableHeroNames = () => HEROES.filter((h) => h && h.name && h.draftable !== false).map((h) => h.name);
-// Rivals above the highest one this player has open aren't asked for.
-const maxRival = () => { try { return highestOpenLevel(); } catch (e) { return 8; } };
-const maps = () => { try { return [...unlockedMaps()]; } catch (e) { return null; } };
+// Rivals above the highest one this player has reached aren't asked for. The
+// skeleton key doesn't change the challenge (the server works it out the same way).
+const maxRival = () => { try { return earnedOpenLevel(); } catch (e) { return 8; } };
+const maps = () => { try { return [...unlockedMaps({ earnedOnly: true })]; } catch (e) { return null; } };
 export const todaysChallenge = (date = new Date()) => challengeForDay(dayKey(date), draftableHeroNames(), { maxRival: maxRival(), maps: maps() });
 
 const readGuest = () => { try { return JSON.parse(localStorage.getItem(GUEST_KEY) || 'null') || {}; } catch (e) { return {}; } };

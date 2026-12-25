@@ -1,7 +1,7 @@
 // The player's experience level: 'new' (the default, for guests and every
 // account) or 'experienced'. While it is 'new', Trial by Fire is highlighted on
 // the Play menu with "Start here"; finishing a Trial by Fire game sets it to
-// 'experienced'. It can be changed back any time in Options.
+// 'experienced'.
 // Kept on this device, and on the player's duel-server record when they have
 // one, so a signed-in account carries it to other devices.
 import { useEffect, useState } from 'react';
@@ -72,14 +72,8 @@ export function useExperience() {
   return level;
 }
 
-// New players draft from the 16 starting heroes (the Trial by Fire set) in
-// every game against the computer, until they pick Experienced in Options or
-// say yes when asked after a game (from their third finished game on).
-export const usesStarterHeroes = () => getExperience() === 'new';
-
 const GAMES_KEY = 'bv-games-finished';
 const TRIAL_DONE_KEY = 'bv-trial-done';
-export const FULL_CAST_ASK_AFTER = 3;
 
 export const getGamesFinished = () => {
   try { return Math.max(0, Number(localStorage.getItem(GAMES_KEY)) || 0); } catch (e) { return 0; }
@@ -90,9 +84,6 @@ export const noteGameFinished = () => {
   try { localStorage.setItem(GAMES_KEY, String(n)); } catch (e) {}
   return n;
 };
-// Ask about the full hero cast after this game? Not any more: heroes are
-// unlocked by levels and rivals now (src/unlocks), so the setting does nothing.
-export const shouldAskFullCast = () => false;
 
 // Finishing Trial by Fire takes the "Start here" mark off it (the hero limit stays).
 export const isTrialDone = () => {

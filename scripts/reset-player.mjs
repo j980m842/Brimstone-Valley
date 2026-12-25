@@ -18,7 +18,7 @@ import { execFileSync } from 'child_process';
 import { pathToFileURL } from 'url';
 
 const APP = 'brimstone-valley-duels';
-export const FIELDS = ['achievements', 'title', 'unlockAll', 'experience', 'createdAt'];
+export const FIELDS = ['achievements', 'title', 'unlockAll', 'skeletonOpen', 'experience', 'createdAt'];
 
 // Runs on the server. Plain CommonJS, sent as text.
 export async function remote(action, username, dataDir, FIELDS) {

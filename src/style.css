@@ -3382,9 +3382,6 @@ button.map-badge:hover { filter: brightness(1.15); }
 }
 
 /* After a game: new players are asked about the full hero cast. */
-.full-cast-ask { margin-top: 12px; padding: 12px 10px 4px; border-radius: 10px; background: linear-gradient(180deg, rgba(70, 44, 18, 0.85), rgba(34, 22, 12, 0.9)); box-shadow: inset 0 1px 0 rgba(255, 220, 150, 0.12), 0 4px 12px rgba(0, 0, 0, 0.5); text-align: center; }
-.full-cast-ask-title { font-family: 'Cinzel', Georgia, serif; font-size: 1rem; color: #ffe08a; }
-.full-cast-ask-sub { font-family: Georgia, serif; font-size: 0.8rem; color: #c9b89f; margin-top: 2px; }
 
 /* Trial by Fire scenes: a lit row, a hero dropping in, a number growing. */
 .ts-slot-lit { background: rgba(255, 200, 100, 0.34); box-shadow: 0 0 12px 2px rgba(255, 186, 80, 0.55); transition: background 0.25s ease, box-shadow 0.25s ease; }
@@ -3540,15 +3537,11 @@ button.map-badge:hover { filter: brightness(1.15); }
 .daily-result-reward { font-size: 0.75rem; color: #c9b89f; margin-top: 3px; }
 .ach-level-gain { color: #7ee08a; font-weight: 700; }
 /* Options: the admin key beside Hero cast */
-.opt-key-btn { flex: none; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; cursor: pointer; font-size: 0.95rem; line-height: 30px; background: radial-gradient(circle at 35% 30%, #4a3a26, #1a140e); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), 0 2px 5px rgba(0, 0, 0, 0.6); }
 .opt-key-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
 .opt-key-input { flex: 1; min-width: 120px; padding: 7px 9px; border-radius: 4px; border: none; background: #120d08; color: #f3e6c8; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0 2px 4px rgba(0, 0, 0, 0.6); font-size: 0.9rem; }
 .opt-key-go { padding: 7px 14px; border-radius: 4px; border: none; cursor: pointer; font-weight: 700; color: #f3e6c8; background: linear-gradient(180deg, #3a2e22, #1a140e); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 3px rgba(200, 164, 90, 0.45), 0 2px 5px rgba(0, 0, 0, 0.6); }
 .opt-key-go:disabled { opacity: 0.5; cursor: default; }
 .opt-key-msg { width: 100%; font-size: 0.8rem; color: #e57373; }
-.opt-key-msg--ok { color: #7ee08a; }
-.opt-key-btn:focus, .opt-key-btn:focus-visible { outline: none; }
-.opt-key-btn:active { transform: scale(0.94); }
 /* Play menu: Multiplayer Online before it opens (beat Mnemos, level 15) */
 .bv-menu-btn--locked { --tint-hi: #3a3631; --tint-lo: #161412; --glow: transparent; filter: saturate(0.35); opacity: 0.72; cursor: default; }
 .bv-menu-btn--locked:hover, .bv-menu-btn--locked:active { transform: none; filter: saturate(0.35); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 -10px 18px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.6); }
