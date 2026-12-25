@@ -5,7 +5,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { HEROES } from '../heroes.js';
 import { addHeroToRun, getRecruitChoices, saveTowerRun, updateHeroPositions } from './towerState.js';
 import { indexToTowerPosition } from '../targeting.js';
-import { RunScreen, RunPanel, RunActions, RunButton, HeroRow, HeroPick, PartyBoard, HOLD_HINT } from '../components/RunParts.jsx';
+import { RunScreen, RunPanel, RunSplit, RunActions, RunButton, HeroRow, HeroPick, PartyBoard, HOLD_HINT } from '../components/RunParts.jsx';
 
 export default function TowerRecruitChoice({ runState, onConfirm, onSkip, onExit }) {
   const [selectedRecruitId, setSelectedRecruitId] = useState(null);
@@ -15,6 +15,7 @@ export default function TowerRecruitChoice({ runState, onConfirm, onSkip, onExit
   const [reserveHeroes, setReserveHeroes] = useState([]);
   const [selectedHeroIndex, setSelectedHeroIndex] = useState(null);
   const [draggedHeroIndex, setDraggedHeroIndex] = useState(null);
+  const [draggingRecruit, setDraggingRecruit] = useState(false);
 
   const heroEntries = runState.selectedHeroes || [];
   const teamFull = heroEntries.length >= 7;
@@ -41,7 +42,18 @@ export default function TowerRecruitChoice({ runState, onConfirm, onSkip, onExit
 
   useEffect(() => {
     setSelectedPlacement(null);
-  }, [selectedRecruitId, runState]);
+    setSelectedSwapIndex(null);
+  }, [runState]);
+
+  // Tapping another recruit keeps the chosen spot; tapping the same one again
+  // puts them back.
+  const tapRecruit = (heroId) => {
+    setSelectedHeroIndex(null);
+    if (selectedRecruitId !== heroId) { setSelectedRecruitId(heroId); return; }
+    setSelectedRecruitId(null);
+    setSelectedPlacement(null);
+    setSelectedSwapIndex(null);
+  };
 
   const handlePlacementSelect = (placement) => {
     if (teamFull) return;
@@ -251,92 +263,109 @@ export default function TowerRecruitChoice({ runState, onConfirm, onSkip, onExit
     onSkip && onSkip(updatedRun);
   };
 
-  const canConfirm = selectedRecruitId && (!teamFull || selectedSwapIndex != null) && (teamFull || selectedPlacement);
+  const canConfirm = selectedRecruitId && (teamFull ? selectedSwapIndex != null : selectedPlacement);
+  const recruit = selectedRecruitId ? getHeroById(selectedRecruitId) : null;
+  // The recruit is chosen but has no spot yet.
+  const placing = !!recruit && !canConfirm && selectedHeroIndex === null;
 
-  const dndFor = (heroIdx, onDrop) => ({
-    draggable: heroIdx != null,
-    onDragStart: (e) => heroIdx != null && handleSlotDragStart(heroIdx, e),
-    onDragEnd: () => setDraggedHeroIndex(null),
-    onDragOver: (e) => { if (draggedHeroIndex != null) e.preventDefault(); },
-    onDrop: (e) => { e.preventDefault(); onDrop(); },
-  });
+  // One spot of the team. `type` and `index` say which; the recruit is drawn
+  // where they would stand.
+  const cellFor = (type, index, heroIdx) => {
+    const entry = heroIdx != null ? heroEntries[heroIdx] : null;
+    const own = entry ? getHeroById(entry.heroId) : null;
+    const onBoard = type === 'board';
+    const recruitHere = !!recruit && (teamFull
+      ? heroIdx != null && selectedSwapIndex === heroIdx
+      : selectedPlacement?.type === type && selectedPlacement.index === index && !own);
+    const recruitFits = teamFull ? !!own : (!own && (!onBoard || canPlaceOnBoard));
+    const movingOnBoard = selectedHeroIndex !== null && boardPositions.includes(selectedHeroIndex);
+    const moveFits = selectedHeroIndex !== null && selectedHeroIndex !== heroIdx
+      && (onBoard ? (own ? !movingOnBoard : (canPlaceOnBoard || movingOnBoard)) : !own);
+    const dragFits = draggedHeroIndex !== null && (onBoard ? canDropHeroOnBoard(draggedHeroIndex, index) : canDropHeroOnReserve(draggedHeroIndex));
+    const putRecruit = () => {
+      if (teamFull) setSelectedSwapIndex(heroIdx);
+      else handlePlacementSelect({ type, index });
+    };
+    return {
+      hero: recruitHere ? recruit : own,
+      augments: entry?.augments,
+      lit: (placing && recruitFits) || moveFits || dragFits || (draggingRecruit && recruitFits),
+      picked: recruitHere || (heroIdx != null && selectedHeroIndex === heroIdx),
+      onClick: () => {
+        if (selectedHeroIndex !== null && selectedHeroIndex === heroIdx) { setSelectedHeroIndex(null); return; }
+        if (recruitHere && selectedHeroIndex === null) { setSelectedPlacement(null); setSelectedSwapIndex(null); return; }
+        if (placing && recruitFits) { putRecruit(); return; }
+        if (onBoard) handleBoardSlotClick(index, !own);
+        else handleReserveSlotClick(index, !own);
+      },
+      dnd: {
+        draggable: heroIdx != null && !recruitHere,
+        onDragStart: (e) => handleSlotDragStart(heroIdx, e),
+        onDragEnd: () => setDraggedHeroIndex(null),
+        onDragOver: (e) => { if (draggedHeroIndex != null || (draggingRecruit && recruitFits)) e.preventDefault(); },
+        onDrop: (e) => {
+          e.preventDefault();
+          if (draggingRecruit) { if (recruitFits) putRecruit(); setDraggingRecruit(false); return; }
+          if (onBoard) handleBoardDrop(index); else handleReserveDrop(index);
+        },
+      },
+    };
+  };
+
+  let hint = 'Choose a recruit';
+  if (selectedHeroIndex !== null) hint = `Tap a tile for ${getHeroById(heroEntries[selectedHeroIndex]?.heroId)?.name || 'them'}`;
+  else if (canConfirm) hint = teamFull ? `${recruit.name} replaces ${getHeroById(heroEntries[selectedSwapIndex].heroId)?.name}` : `${recruit.name} is ready to join`;
+  else if (recruit && teamFull) hint = `Tap who ${recruit.name} replaces`;
+  else if (recruit) hint = canPlaceOnBoard ? `Tap a tile for ${recruit.name}` : `The board is full. Tap a reserve tile for ${recruit.name}`;
 
   return (
     <RunScreen
       mode="tower"
       title="Recruit a Champion"
-      lead={`${teamFull ? 'Your team is full: choose a recruit and who to swap out.' : 'Choose 1 hero to add to your team.'} ${HOLD_HINT}`}
+      lead={HOLD_HINT}
       onExit={onExit ? handleExit : null}
       exitLabel="Save & Exit"
     >
-      <RunPanel>
-        <HeroRow>
-          {recruitOptions.map(hero => (
-            <HeroPick key={hero.id} hero={hero} picked={selectedRecruitId === hero.id} onClick={() => setSelectedRecruitId(hero.id)} />
-          ))}
-        </HeroRow>
-      </RunPanel>
-
-      {teamFull ? (
-        <RunPanel title="Swap Out">
+      <RunSplit>
+        <RunPanel>
           <HeroRow>
-            {heroEntries.map((entry, idx) => (
-              <HeroPick key={`${entry.heroId}-${idx}`} hero={getHeroById(entry.heroId)} augments={entry.augments} picked={selectedSwapIndex === idx} onClick={() => setSelectedSwapIndex(idx)} />
+            {recruitOptions.map(hero => (
+              <HeroPick
+                key={hero.id}
+                hero={hero}
+                picked={selectedRecruitId === hero.id}
+                dim={!!recruit && selectedRecruitId !== hero.id}
+                onClick={() => tapRecruit(hero.id)}
+                dnd={{
+                  draggable: true,
+                  onDragStart: (e) => {
+                    setSelectedHeroIndex(null);
+                    setSelectedRecruitId(hero.id);
+                    setDraggingRecruit(true);
+                    if (e.dataTransfer) { e.dataTransfer.setData('text/plain', String(hero.id)); e.dataTransfer.effectAllowed = 'move'; }
+                  },
+                  onDragEnd: () => setDraggingRecruit(false),
+                }}
+              />
             ))}
           </HeroRow>
         </RunPanel>
-      ) : null}
 
-      <RunPanel title="Your Team">
-        <PartyBoard
-          cells={[0, 1, 2, 3, 4, 5, 6, 7, 8].map(displayIndex => {
-            const towerPos = indexToTowerPosition(displayIndex, 'p1');
-            const heroIdx = towerPos != null ? boardPositions[towerPos] : null;
-            const entry = heroIdx !== null ? heroEntries[heroIdx] : null;
-            const hero = entry ? getHeroById(entry.heroId) : null;
-            const isEmpty = !hero;
-            const selectedIsOnBoard = selectedHeroIndex !== null && boardPositions.includes(selectedHeroIndex);
-            const isValidSwapTarget = selectedHeroIndex !== null && hero && !selectedIsOnBoard;
-            const isValidEmptyTarget = selectedHeroIndex !== null && !hero && (canPlaceOnBoard || selectedIsOnBoard);
-            const isValidDragTarget = draggedHeroIndex !== null && canDropHeroOnBoard(draggedHeroIndex, towerPos);
-            return {
-              hero,
-              augments: entry?.augments,
-              lit: !!((canPlaceOnBoard && selectedRecruitId && isEmpty) || isValidSwapTarget || isValidEmptyTarget || isValidDragTarget),
-              picked: (selectedPlacement?.type === 'board' && selectedPlacement.index === towerPos) || (heroIdx !== null && selectedHeroIndex === heroIdx),
-              onClick: () => towerPos != null && handleBoardSlotClick(towerPos, isEmpty),
-              dnd: dndFor(heroIdx, () => towerPos != null && handleBoardDrop(towerPos)),
-            };
-          })}
-          reserve={[0, 1].map(idx => {
-            const heroIdx = reserveHeroes[idx];
-            const entry = heroIdx !== undefined ? heroEntries[heroIdx] : null;
-            const hero = entry ? getHeroById(entry.heroId) : null;
-            const isEmpty = !hero;
-            const isValidDragTarget = draggedHeroIndex !== null && canDropHeroOnReserve(draggedHeroIndex);
-            return {
-              hero,
-              augments: entry?.augments,
-              lit: !!((!teamFull && selectedRecruitId && isEmpty) || (selectedHeroIndex !== null && isEmpty) || isValidDragTarget),
-              picked: (selectedPlacement?.type === 'reserve' && selectedPlacement.index === idx) || (heroIdx !== undefined && selectedHeroIndex === heroIdx),
-              onClick: () => handleReserveSlotClick(idx, isEmpty),
-              dnd: dndFor(heroIdx, () => handleReserveDrop(idx)),
-            };
-          })}
-        />
-        <div className="run-note">
-          {teamFull
-            ? 'Tap a hero, then a tile, to rearrange your team.'
-            : (selectedRecruitId
-              ? (canPlaceOnBoard ? 'Tap an empty tile to place your recruit.' : 'The board is full. Place your recruit in reserve.')
-              : 'Choose a recruit, then a tile. Tap your own heroes to rearrange them.')}
-        </div>
-      </RunPanel>
+        <RunPanel>
+          <div className="run-hint" aria-live="polite">{hint}</div>
+          <PartyBoard
+            cells={[0, 1, 2, 3, 4, 5, 6, 7, 8].map(displayIndex => {
+              const towerPos = indexToTowerPosition(displayIndex, 'p1');
+              return cellFor('board', towerPos, boardPositions[towerPos]);
+            })}
+            reserve={[0, 1].map(idx => cellFor('reserve', idx, reserveHeroes[idx]))}
+          />
+        </RunPanel>
+      </RunSplit>
 
       <RunActions>
-        {onSkip ? <RunButton quiet onClick={handleSkip}>Skip Recruit</RunButton> : null}
-        {onExit ? <RunButton quiet onClick={handleExit}>Save &amp; Exit</RunButton> : null}
-        <RunButton onClick={handleConfirm} disabled={!canConfirm}>Confirm Recruit</RunButton>
+        {onSkip ? <RunButton quiet onClick={handleSkip}>Skip</RunButton> : null}
+        <RunButton onClick={handleConfirm} disabled={!canConfirm}>Recruit</RunButton>
       </RunActions>
     </RunScreen>
   );

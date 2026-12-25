@@ -552,17 +552,10 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
 
   const handleAugmentSkip = (currentRun) => {
     // Proceed to recruit even if augment is skipped
-    const nextRun = { ...currentRun, pendingRecruitChoice: true };
+    const nextRun = { ...currentRun, pendingAugmentChoice: null, pendingRecruitChoice: true };
     saveTowerRun(nextRun);
     setRunState(nextRun);
     setPhase(PHASE.RECRUIT_CHOICE);
-  };
-
-  const handleAugmentExit = (currentRun) => {
-    // Save progress and keep recruit pending for next session
-    const nextRun = { ...currentRun, pendingRecruitChoice: true };
-    saveTowerRun(nextRun);
-    if (onExit) onExit();
   };
 
   const handleRecruitConfirm = (updatedRun) => {
@@ -766,7 +759,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         runState={runState}
         onConfirm={handleAugmentConfirm}
         onSkip={handleAugmentSkip}
-        onExit={handleAugmentExit}
       />
     );
   }

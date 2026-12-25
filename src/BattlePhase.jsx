@@ -491,7 +491,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
   // Holding a hero always opens its card, even mid-move, and even once it
   // has died (a tap on a dead hero does what it did before).
   const longPress = useLongPress(() => { if (onShowCard && tile && tile.hero) onShowCard(tile, player, index, isReserve); });
-  const nativeDraggable = draggable && !isPhonePortraitViewport(); // a hold would start a drag on phones
+  const nativeDraggable = draggable && !isPhoneViewport(); // a hold would start a drag on phones
 
   if (isEmpty) {
     return (
@@ -744,7 +744,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
     >
       {!hideLabel && (
         <div className={`db-player-label ${playerClass}`}>
-          {label}{isReserve ? ' (Reserve)' : ''}
+          {isReserve ? 'Reserve' : label}
         </div>
       )}
       {isReserve ? (
@@ -772,7 +772,7 @@ function BoardGrid({ label, tiles = [], movement, player, isReserve = false, isE
 
 import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
-import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport } from './phoneLayout.js';
+import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport, isPhoneViewport } from './phoneLayout.js';
 import { useFitTileSize } from './useFitTileSize.js';
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
@@ -4284,7 +4284,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         );
       })() : null}
       {guided && !(guide && guide.move === false) && trialIntroDone && !trialMoveShown && !menuOpen && phase === 'movement' && !gameOver && (movementSide === (localSide === 'p2' ? 'p2' : 'p1') || movementSide === (localSide === 'p2' ? 'player2' : 'player1')) ? (() => {
-        const st = (guide && guide.move) || (isPhonePortraitViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP);
+        const st = (guide && guide.move) || (isPhoneViewport() ? MOVE_STEP_PHONE : MOVE_STEP_DESKTOP);
         return <GuidePanel title={st.title} text={st.text} at="top" anchor={st.anchor || null} place={st.place || 'auto'} ring={st.ring !== false} scene={st.scene || null} onNext={() => setTrialMoveShown(true)} />;
       })() : null}
       {tieLesson && !menuOpen ? (() => {

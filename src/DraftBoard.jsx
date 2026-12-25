@@ -266,35 +266,8 @@ function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShow
   );
 }
 
-/* --- Effects Column (4 effect slots) --- */
-function EffectsColumn({ tileId }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={`${tileId}-effect-${i}`}
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 4,
-            background: '#1a1a1a',
-            border: '1px solid #3a3a3a',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '0.7rem',
-            color: '#666',
-          }}
-        >
-          —
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /* --- Droppable Tile --- */
-function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, showEffects = true, onShowCard = null, guideSlot = null, omen = '' }) {
+function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, onTap, tapTarget = false, onShowCard = null, guideSlot = null, omen = '' }) {
   const longPress = useLongPress(() => { if (onShowCard && tile.hero) onShowCard(tile.hero); });
   const [{ isOver, canDrop }, drop] = useDrop({
     accept: 'HERO',
@@ -426,7 +399,6 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
       </div>
 
       {/* Effects column */}
-      {showEffects && <EffectsColumn tileId={tile.id} />}
     </div>
   );
 }
@@ -1000,7 +972,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           const disabled = !isPickForPlayer || !!tile.hero || mainCount >= 5;
           const highlightFor = isPickForPlayer ? playerId : null;
           const tapTarget = !!selectedHero && !disabled;
-          return <Tile key={tile.id} omen={mapId === 'omens' ? omenClass(playerId, i, 1) : ''} tile={tile} guideSlot={playerId === 'player1' ? `p1:${i}` : (playerId === 'player2' ? `p2:${i}` : null)} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
+          return <Tile key={tile.id} omen={mapId === 'omens' ? omenClass(playerId, i, 1) : ''} tile={tile} guideSlot={playerId === 'player1' ? `p1:${i}` : (playerId === 'player2' ? `p2:${i}` : null)} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} onShowCard={showHeroCard} />;
         })}
       </div>
     </div>
@@ -1026,7 +998,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
         const disabled = !isPickForPlayer || !!tile.hero || reserveCount >= 2;
         const highlightFor = isPickForPlayer ? playerId : null;
         const tapTarget = !!selectedHero && !disabled;
-        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} showEffects={opts.showEffects !== false} onShowCard={showHeroCard} />;
+        return <Tile key={tile.id || `${playerId}-reserve-${index}`} tile={tile} onHeroDrop={handleHeroDropToTile} disabled={disabled} highlightFor={highlightFor} onHover={handleTileHover} onUnhover={handleTileUnhover} onTap={(t) => handleTileTap(t, tapTarget)} tapTarget={tapTarget} onShowCard={showHeroCard} />;
       })}
     </div>
   );
@@ -1174,8 +1146,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
               <span className="bv-side-name-text">{side.label}</span>
               <span className="bv-side-name-count">{mainCount + reserveCount}/{iceTotals ? iceTotals[playerId] : teamTotal}</span>
             </div>
-            {renderMainGrid(side.main, side.label, playerId, isPick, mainCount, { order, showEffects: false, hideLabel: true })}
-            {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { showEffects: false, hideLabel: true })}
+            {renderMainGrid(side.main, side.label, playerId, isPick, mainCount, { order, hideLabel: true })}
+            {renderReserveColumn(side.reserve, side.label, playerId, isPick, reserveCount, { hideLabel: true })}
           </div>
         </div>
       );

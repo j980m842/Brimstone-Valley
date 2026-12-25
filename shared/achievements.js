@@ -10,15 +10,20 @@ import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 //     the best run before it, towerScore, towerUnbroken, towerFlawless, towerLastStand,
 //     story: {arcId: {nodes, done}}, title,
 //     cpu: {level: {games, wins}}, daily: {last, streak, best, total},
-//     quests: {from, done} (shared/heroQuests.js) }
-// Every number only goes up, except towerRun's score.
+//     quests: {from, done} (shared/heroQuests.js), xpCarry }
+// Every number only goes up, except towerRun's score and xpCarry (which stays put).
 
-// Points for reaching each milestone of a track: later milestones are worth more.
-const TIER_POINTS = [10, 20, 35, 50, 75, 100, 150, 200];
-// Beating each computer for the first time, by level: each rival is worth
-// about 1.6 times the one before.
-const CPU_POINTS = [10, 15, 25, 40, 60, 100, 150, 250, 400, 640, 1000];
-const HERO_TIER_POINTS = [5, 10, 20, 30, 50, 75];
+// XP is measured in wins: winning a game is worth as much as a simple
+// achievement, and losing one half as much.
+export const XP_PER_WIN = 100;
+export const XP_PER_LOSS = 50;
+export const XP_PER_DAILY = 100;
+// Reaching each milestone of a track: later milestones are worth more.
+const TIER_XP = [100, 100, 150, 250, 400, 500, 750, 1000];
+// Beating each computer for the first time, by level.
+const CPU_XP = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500];
+// Five heroes win together, so their first wins add up to one simple achievement.
+const HERO_TIER_XP = [20, 50, 100, 150, 250, 400];
 
 export const ACHIEVEMENTS = [
   { id: 'wins', group: 'battle', name: 'Victories', unit: 'wins', one: 'win', icon: '🏆', tiers: [1, 10, 25, 50, 100, 250, 500, 1000], value: (p) => p.wins || 0 },
@@ -35,7 +40,7 @@ export const ACHIEVEMENTS = [
   { id: 'dailyStreak', group: 'daily', name: 'Daily Streak', unit: 'days in a row', one: 'day in a row', icon: '🗓️', tiers: [3, 7, 14, 30, 60, 100, 200, 365], value: (p) => (p.daily && p.daily.best) || 0, record: true },
   ...Array.from({ length: RIVAL_COUNT }, (_, i) => i + 1).map((level) => ({
     id: `cpu${level}`, group: 'computers', name: `Beat ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤺',
-    tiers: [1], points: [CPU_POINTS[Math.min(level, CPU_POINTS.length) - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
+    tiers: [1], xp: [CPU_XP[Math.min(level, CPU_XP.length) - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
   })),
   { id: 'tower', group: 'tower', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },
   { id: 'towerBosses', group: 'tower', name: 'Bossbreaker', unit: 'Tower bosses defeated', one: 'Tower boss defeated', icon: '👑', tiers: [1, 3, 5, 8], value: (p) => p.towerBosses || 0 },
@@ -62,8 +67,8 @@ export const topHeroes = (progress) => Object.entries((progress && progress.hero
 export const HERO_TIERS = [1, 5, 10, 25, 50, 100];
 export const heroTrack = (heroName) => ({ id: `hero:${heroName}`, group: 'heroes', name: heroName, unit: 'wins', one: 'win', tiers: HERO_TIERS, value: (p) => (p.heroWins && p.heroWins[heroName]) || 0, hero: true });
 
-const pointsFor = (track, tiersReached) => {
-  const table = track.points || (track.hero ? HERO_TIER_POINTS : TIER_POINTS);
+const xpFor = (track, tiersReached) => {
+  const table = track.xp || (track.hero ? HERO_TIER_XP : TIER_XP);
   let n = 0;
   for (let i = 0; i < tiersReached; i += 1) n += table[Math.min(i, table.length - 1)];
   return n;
@@ -80,42 +85,57 @@ export const tracksFor = (progress) => [
   ...topHeroes(progress).map(heroTrack),
 ];
 
-// XP: achievement points count double, plus XP for every game played and
-// every daily challenge finished. Levels unlock heroes (shared/heroUnlocks.js).
-export const ACHIEVEMENT_XP_MULTIPLIER = 2;
-export const XP_PER_WIN = 10;
-export const XP_PER_LOSS = 3;
-export const XP_PER_DAILY = 150;
-
-export const achievementPoints = (progress) => {
-  const p = progress || {};
-  return tracksFor(p).reduce((n, t) => n + pointsFor(t, tiersReached(t, t.value(p))), 0);
-};
-export const playXp = (progress) => {
-  const p = progress || {};
+// XP comes from milestones, every game played and every daily challenge
+// finished. Levels unlock heroes (shared/heroUnlocks.js).
+const earnedXp = (p) => {
   const wins = Math.max(0, p.wins || 0);
   const losses = Math.max(0, (p.games || 0) - wins);
-  return wins * XP_PER_WIN + losses * XP_PER_LOSS;
+  return tracksFor(p).reduce((n, t) => n + xpFor(t, tiersReached(t, t.value(p))), 0)
+    + wins * XP_PER_WIN + losses * XP_PER_LOSS
+    + Math.max(0, (p.daily && p.daily.total) || 0) * XP_PER_DAILY;
 };
-export const dailyXp = (progress) => XP_PER_DAILY * Math.max(0, (progress && progress.daily && progress.daily.total) || 0);
 
-export function totalPoints(progress) {
-  return achievementPoints(progress) * ACHIEVEMENT_XP_MULTIPLIER + playXp(progress) + dailyXp(progress);
-}
-
-// XP for each level: going from level n to n+1 costs 50·n, at most 500.
-// So level 2 needs 50, level 5 500, level 11 2750, then 500 more per level.
-const LEVEL_STEP = 50;
-const LEVEL_STEP_MAX = 500;
+// XP to go from each level to the next, starting at level 1; the last one
+// repeats from there on. A first win sets off many first milestones at once, so
+// level 3 is a big step; level 5 comes at about 8 games with two rivals beaten.
+const LEVEL_COSTS = [450, 650, 400, 300, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500];
 export const pointsForLevel = (level) => {
   let total = 0;
-  for (let n = 1; n < level; n += 1) total += Math.min(LEVEL_STEP_MAX, LEVEL_STEP * n);
+  for (let n = 1; n < level; n += 1) total += LEVEL_COSTS[Math.min(n, LEVEL_COSTS.length) - 1];
   return total;
 };
 export function levelFor(points) {
   let level = 1;
   while (pointsForLevel(level + 1) <= points) level += 1;
   return { level, points, from: pointsForLevel(level), to: pointsForLevel(level + 1) };
+}
+
+// Players from before XP was measured in wins (Dec 2026) stay exactly where
+// they were: xpCarry is the difference between the two ways of counting, kept
+// the first time anything is added to their progress.
+const OLD_TIERS = [10, 20, 35, 50, 75, 100, 150, 200];
+const OLD_CPU = [10, 15, 25, 40, 60, 100, 150, 250, 400, 640, 1000];
+const OLD_HERO = [5, 10, 20, 30, 50, 75];
+function carriedXp(p) {
+  if (typeof p.xpCarry === 'number') return p.xpCarry;
+  const wins = Math.max(0, p.wins || 0);
+  let old = wins * 10 + Math.max(0, (p.games || 0) - wins) * 3 + 150 * Math.max(0, (p.daily && p.daily.total) || 0);
+  for (const t of tracksFor(p)) {
+    const table = t.group === 'computers' ? [OLD_CPU[Math.min(Number(t.id.slice(3)), OLD_CPU.length) - 1]] : (t.hero ? OLD_HERO : OLD_TIERS);
+    for (let i = 0; i < tiersReached(t, t.value(p)); i += 1) old += 2 * table[Math.min(i, table.length - 1)];
+  }
+  if (!old) return 0;
+  let level = 1;
+  let from = 0;
+  let step = 50;
+  while (from + step <= old) { from += step; level += 1; step = Math.min(500, 50 * level); }
+  const start = pointsForLevel(level);
+  return start + Math.floor(((old - from) / step) * (pointsForLevel(level + 1) - start)) - earnedXp(p);
+}
+
+export function totalPoints(progress) {
+  const p = progress || {};
+  return earnedXp(p) + carriedXp(p);
 }
 
 // Rewards for reaching account levels. Titles work now; the rest need art.
@@ -149,14 +169,18 @@ const cleanName = (s) => String(s || '').slice(0, 60);
 // Limits for one game's numbers (the server also checks them).
 export const GAME_LIMITS = { damage: 5000, slain: 40, score: 400, bestCast: 1000, heroes: 12, towerScore: 30000 };
 
-// Before XP is first added, note the level hero quests start from: heroes up to
-// it are the player's already (shared/heroQuests.js).
-const startQuests = (p) => { if (!p.quests) p.quests = { from: levelFor(totalPoints(p)).level, done: [] }; };
+// Before XP is first added, note where the player starts: the level hero quests
+// count from (heroes up to it are theirs already, shared/heroQuests.js), and
+// any XP carried over from the old way of counting.
+const noteStart = (p) => {
+  if (!p.quests) p.quests = { from: levelFor(totalPoints(p)).level, done: [] };
+  if (typeof p.xpCarry !== 'number') p.xpCarry = carriedXp(p);
+};
 
 // Adds one finished game. `game` is a gameSummary from shared/gameStats.js.
 export function addGame(progress, game) {
   const p = JSON.parse(JSON.stringify(progress || {}));
-  startQuests(p);
+  noteStart(p);
   const g = game || {};
   p.games = (p.games || 0) + 1;
   p.damage = (p.damage || 0) + clampInt(g.damage, GAME_LIMITS.damage);
@@ -219,7 +243,7 @@ export const towerLevelReached = (cleared) => Math.min(TOWER_LEVELS, cleared + 1
 // story: { arcId: { nodes, done } } }.
 export function addProgress(progress, update) {
   const p = JSON.parse(JSON.stringify(progress || {}));
-  startQuests(p);
+  noteStart(p);
   const u = update || {};
   if (u.towerLevel != null) p.towerLevel = Math.max(p.towerLevel || 0, clampInt(u.towerLevel, 40));
   if (u.towerBosses != null) p.towerBosses = Math.max(p.towerBosses || 0, clampInt(u.towerBosses, 40));
