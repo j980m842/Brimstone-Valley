@@ -2292,23 +2292,20 @@ html.phone-portrait img { -webkit-user-drag: none; }
   transition: transform 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
 }
 .bp-fast-icon { position: relative; display: flex; width: 34px; height: 34px; align-items: center; justify-content: center; }
-/* While holding, a gold ring fills around the arrows */
-.bp-fast-ring { position: absolute; inset: 0; width: 34px; height: 34px; transform: rotate(-90deg); pointer-events: none; }
-.bp-fast-ring circle {
-  fill: none;
-  stroke: #ffb347;
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  opacity: 0;
-  filter: drop-shadow(0 0 3px rgba(255, 150, 40, 0.9));
-}
-.bp-fast-btn.is-holding .bp-fast-ring circle {
-  opacity: 1;
+/* While holding, a line fills under the message: the same one as holding to
+   skip a move (.mv-skip-hold), clear of the finger on the button. */
+.bp-fast-charge {
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: #f0d898;
+  opacity: 0.9;
+  pointer-events: none;
+  transform-origin: left;
   animation: bp-fast-fill var(--hold-ms, 2000ms) linear forwards;
 }
-@keyframes bp-fast-fill { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes bp-fast-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .bp-fast-btn.is-holding { opacity: 1; transform: scale(0.95); }
 .bp-fast-label {
   font-family: 'Palatino Linotype', Palatino, Georgia, serif;

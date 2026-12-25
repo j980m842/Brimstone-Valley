@@ -4242,11 +4242,12 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
 
       <div className="bp-menu-anchor">
+        {/* Holding the 10x button fills the same line as holding to skip a move. */}
+        {fastHolding && !gameOver ? <div className="bp-fast-charge" style={{ '--hold-ms': `${FAST_PLAY_HOLD_MS}ms` }} aria-hidden="true" /> : null}
         {!simulation && !gameOver ? (
           <button
             type="button"
             className={`bp-fast-btn${fastPlay ? ' is-on' : ''}${fastHolding ? ' is-holding' : ''}`}
-            style={{ '--hold-ms': `${FAST_PLAY_HOLD_MS}ms` }}
             onPointerDown={(e) => { fastPointerRef.current = e.pointerType; if (e.pointerType !== 'mouse') startFastHold(); }}
             onPointerUp={(e) => { if (e.pointerType !== 'mouse') releaseFastHold(); }}
             onPointerLeave={(e) => { if (e.pointerType !== 'mouse' && !fastHoldDoneRef.current) endFastHold(); }}
@@ -4257,10 +4258,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
             aria-label={fastPlay ? `Fast play on (${FAST_PLAY_SPEED}x). Tap for normal speed` : `Fast play: play the rest of the battle at ${FAST_PLAY_SPEED}x (hold on touch screens)`}
             title={fastPlay ? 'Click for normal speed' : `Fast play (${FAST_PLAY_SPEED}x)`}
           >
-            <span className="bp-fast-icon">
-              <svg className="bp-fast-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" pathLength="100" /></svg>
-              <FastForwardIcon />
-            </span>
+            <span className="bp-fast-icon"><FastForwardIcon /></span>
             <span className="bp-fast-label">{fastHint && !fastPlay ? 'Hold' : `${FAST_PLAY_SPEED}x`}</span>
           </button>
         ) : null}
