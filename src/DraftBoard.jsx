@@ -637,7 +637,10 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // The pool you see: the shared draft pool, or your own market team.
   const availableHeroes = marketTeams ? (marketTeams[localPlayerId || 'player1'] || []) : draftPool;
   // The computer's choices.
-  const aiPool = marketTeams ? (marketTeams.player2 || []) : draftPool;
+  // Heroes the player's quest needs are left for the player, by bans and picks.
+  const questHeroes = (gameState && gameState.questHeroes) || [];
+  const leftForRival = questHeroes.length ? draftPool.filter((h) => !questHeroes.includes(h.name)) : draftPool;
+  const aiPool = marketTeams ? (marketTeams.player2 || []) : (leftForRival.length ? leftForRival : draftPool);
 
   // Track the step that AI has already acted on to prevent double actions
   const aiActedStepRef = useRef(-1);

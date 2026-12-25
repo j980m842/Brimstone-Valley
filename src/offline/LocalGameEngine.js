@@ -31,6 +31,7 @@
  */
 
 import { processMove, makeEmptyMain, makeReserve, firstPriority } from '../../shared/gameLogic.js';
+import { QUEST_GROUPS } from '../../shared/heroQuests.js';
 import { applyMapToNewGame } from '../../shared/mapSetup.js';
 import { teamSize } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
@@ -390,13 +391,26 @@ class LocalGameEngine {
           DRAFTABLE_HEROES,
           isFfa3 ? FFA3_DRAFT_POOL_SIZE : CLASSIC_DRAFT_POOL_SIZE
         );
-    // Daily challenge: make sure its hero is in the pool.
-    if (!isTrial && payload && Array.isArray(payload.includeHeroes)) {
-      for (const name of payload.includeHeroes) {
-        if (availableHeroes.some((h) => h && h.name === name)) continue;
-        const hero = DRAFTABLE_HEROES.find((h) => h && h.name === name);
-        if (hero) availableHeroes[Math.floor(Math.random() * availableHeroes.length)] = hero;
-      }
+    // Daily challenge or hero quest: make sure its heroes are in the pool, each
+    // in place of a random hero that isn't needed.
+    const quest = (!isTrial && payload && payload.quest) || null;
+    const include = !isTrial && payload && Array.isArray(payload.includeHeroes) ? [...payload.includeHeroes] : [];
+    const group = quest && quest.group && QUEST_GROUPS[quest.group[0]] ? QUEST_GROUPS[quest.group[0]].is : null;
+    const needed = (h) => include.includes(h.name) || (group && group(h));
+    const putIn = (hero) => {
+      if (!hero || availableHeroes.some((h) => h && h.name === hero.name)) return;
+      const spare = availableHeroes.map((h, i) => (h && needed(h) ? -1 : i)).filter((i) => i >= 0);
+      if (spare.length) availableHeroes[spare[Math.floor(Math.random() * spare.length)]] = hero;
+    };
+    include.forEach((name) => putIn(DRAFTABLE_HEROES.find((h) => h && h.name === name)));
+    // A quest for several of a kind: enough of them for both sides, the
+    // player's own heroes first.
+    if (group) {
+      const mine = poolNames || new Set();
+      const more = sampleHeroes(DRAFTABLE_HEROES.filter((h) => group(h) && h.name !== quest.hero && !availableHeroes.includes(h)), DRAFTABLE_HEROES.length)
+        .sort((a, b) => (mine.has(b.name) ? 1 : 0) - (mine.has(a.name) ? 1 : 0));
+      const missing = quest.group[1] - availableHeroes.filter((h) => h && group(h)).length;
+      more.slice(0, Math.max(0, missing)).forEach(putIn);
     }
 
     this.gameState = {
@@ -416,7 +430,9 @@ class LocalGameEngine {
       ...(isStarter ? { starter: true, noBans: true } : {}),
       // Trial by Ice's Skirmish: which stage's lessons the draft shows.
       ...(payload && payload.ice ? { ice: payload.ice } : {}),
-      ...(unlockedNoBans ? { noBans: true } : {})
+      ...(unlockedNoBans ? { noBans: true } : {}),
+      // The rival leaves these for the player (DraftBoard.jsx).
+      ...(quest && quest.heroes && quest.heroes.length ? { questHeroes: quest.heroes } : {})
     };
     // Maps (not for Trial or 3-player games).
     if (!isTrial && !isFfa3 && payload && payload.mapId) {

@@ -10,6 +10,7 @@ import { levelFor, totalPoints } from '../../shared/achievements.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
 import { unlockedHeroNames, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
 import { MAP_IDS } from '../../shared/maps.js';
+import { HERO_QUESTS, activeQuests, questState, questRival, questLines, questSetup } from '../../shared/heroQuests.js';
 
 export const UNLOCKS_EVENT = 'bv-hero-unlocks';
 const SEEN_KEY = 'bv-heroes-seen'; // { [username or '#guest']: [hero names shown] }
@@ -28,8 +29,9 @@ export function playerLevel() {
   return levelFor(totalPoints(guestProgress())).level;
 }
 
+const myProgress = () => (isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress());
 const rivalsBeaten = () => {
-  const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress();
+  const progress = myProgress();
   return new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]);
 };
 
@@ -53,7 +55,7 @@ export function mapUnlockReason(id) {
 
 export function unlockedHeroes() {
   const rivals = rivalsBeaten();
-  const have = unlockedHeroNames({ level: playerLevel(), rivals, all: skeletonKeyOpen() });
+  const have = unlockedHeroNames({ level: playerLevel(), rivals, all: skeletonKeyOpen(), quests: questState(myProgress()) });
   // Heroes that aren't in the unlock order at all (added later) are open.
   for (const h of HEROES) {
     if (h && h.name && h.draftable !== false && !UNLOCK_BY_HERO[h.name] && !STARTER_HEROES.includes(h.name)) have.add(h.name);
@@ -78,6 +80,17 @@ export const unlockedHeroList = () => {
   const have = unlockedHeroes();
   return HEROES.filter((h) => h && h.name && h.draftable !== false && have.has(h.name));
 };
+
+// Heroes who have offered this player a quest that isn't finished yet.
+export const questHeroes = () => (isSignedIn() && !cachedAchievements() ? [] : activeQuests(myProgress()));
+// What this player's quest for a hero asks, and how its game is set up.
+export const myQuestLines = (name) => questLines(name, questRival(myProgress(), name));
+export const myQuestSetup = (name) => questSetup(name, questRival(myProgress(), name));
+// True if this player got (or gets) the hero by finishing its quest.
+export function earnedByQuest(name) {
+  const u = UNLOCK_BY_HERO[name];
+  return !!(u && u.level != null && HERO_QUESTS[name] && questState(myProgress()).done.includes(name));
+}
 
 // Why a hero unlocks: "Reached level 4" / "Beat Dimwick".
 export function unlockReason(name) {
@@ -114,11 +127,11 @@ export function pendingUnlocks() {
   if (isSignedIn() && !cachedAchievements()) return [];
   // Heroes opened by the skeleton key aren't new. Real unlocks wait until it's locked.
   if (skeletonKeyOpen()) return [];
-  // Heroes by name; maps as 'map:<id>'. A hero and a map from the same
+  // Heroes by name; maps as 'map:<id>'; a hero offering a quest as 'quest:<hero>'. A hero and a map from the same
   // event come in that order.
   const all = readSeen();
   const key = whoKey();
-  const have = new Set([...unlockedHeroes(), ...[...unlockedMaps()].map((id) => `map:${id}`)]);
+  const have = new Set([...unlockedHeroes(), ...[...unlockedMaps()].map((id) => `map:${id}`), ...questHeroes().map((h) => `quest:${h}`)]);
   if (!all[key]) {
     all[key] = [...have];
     writeSeen(all);
@@ -133,9 +146,11 @@ export function pendingUnlocks() {
     all[key] = [...seen];
     writeSeen(all);
   }
-  const order = [];
+  // Finished quests first, then what the new level brought.
+  const order = HERO_UNLOCKS.map((u) => u.hero).filter(earnedByQuest);
   HERO_UNLOCKS.forEach((u) => {
-    order.push(u.hero);
+    if (!order.includes(u.hero)) order.push(u.hero);
+    order.push(`quest:${u.hero}`);
     MAP_UNLOCKS.filter((m) => (m.level != null && m.level === u.level) || (m.rival != null && m.rival === u.rival)).forEach((m) => order.push(`map:${m.map}`));
   });
   return order.filter((n) => have.has(n) && !seen.has(n));

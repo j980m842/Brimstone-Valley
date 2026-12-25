@@ -3,6 +3,8 @@
 // Guests' progress is kept on this device only (for their level and heroes).
 import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, enterSkeletonKey, setSkeletonKey } from '../online/asyncApi.js';
 import { addGame, addProgress, compareProgress } from '../../shared/achievements.js';
+import { completeQuests, questResults } from '../../shared/heroQuests.js';
+import { HEROES } from '../heroes.js';
 import { earnedOpenLevel } from '../ai/rivalLadder.js';
 import { checkGameLocally, notifyDailyChanged, dailyProgress } from '../daily/dailyClient.js';
 
@@ -76,7 +78,7 @@ export async function flushPending() {
   }
 }
 
-// A finished game. Returns what to show: { saved, changes, levelBefore, levelAfter, guest }.
+// A finished game. Returns what to show: { saved, quests, changes, levelBefore, levelAfter, guest }.
 export async function recordGame(game) {
   if (!game || !game.gameId) return null;
   // A rival this player hasn't reached (opened with the skeleton key): nothing
@@ -85,14 +87,14 @@ export async function recordGame(game) {
   if (!isSignedIn()) {
     // Guests: kept on this device (the daily streak is kept by dailyClient).
     const before = guestProgress();
-    const added = addGame(before, game);
+    const added = completeQuests(before, addGame(before, game), game, HEROES);
     const { daily: _d, ...toSave } = added;
     writeJson(GUEST_KEY, toSave);
     const milestone = compareProgress(before, added).changes.some((c) => c.reached.length > 0);
     const daily = checkGameLocally(game, { milestone, save: true });
     const shown = compareProgress(before, guestProgress());
     try { window.dispatchEvent(new Event(ACHIEVEMENTS_EVENT)); } catch (e) { /* ignore */ }
-    return { guest: true, saved: false, daily, ...shown };
+    return { guest: true, saved: false, daily, quests: questResults(before, game, HEROES), ...shown };
   }
   const who = getIdentity();
   const p = pending();
@@ -100,6 +102,7 @@ export async function recordGame(game) {
   p.username = who.username;
   savePending(p);
   const before = (cachedAchievements() || {}).progress || {};
+  const quests = questResults(before, game, HEROES);
   try {
     // Anything older first, then this game.
     const older = p.games.filter((g) => g.gameId !== game.gameId);
@@ -108,12 +111,12 @@ export async function recordGame(game) {
     remember(r);
     savePending({ ...pending(), games: [] });
     notifyDailyChanged();
-    return { saved: true, daily: r.daily || null, changes: r.changes, levelBefore: r.levelBefore, levelAfter: r.levelAfter, title: r.title };
+    return { saved: true, daily: r.daily || null, quests, changes: r.changes, levelBefore: r.levelBefore, levelAfter: r.levelAfter, title: r.title };
   } catch (e) {
     // Shown from the copy on this device; sent next time.
     const shown = compareProgress(before, addGame(before, game));
     const milestone = shown.changes.some((c) => c.reached.length > 0);
-    return { saved: false, offline: true, daily: checkGameLocally(game, { milestone }), ...shown };
+    return { saved: false, offline: true, quests, daily: checkGameLocally(game, { milestone }), ...shown };
   }
 }
 

@@ -4,17 +4,20 @@ import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
 import { getSpellById } from '../spells.js';
 import { HeroCardOverlay } from '../HeroCardOverlay.jsx';
-import { pendingUnlocks, markHeroesSeen, unlockReason, mapUnlockReason, watchUnlocks, notifyUnlocksChanged } from './heroUnlocksClient.js';
+import { pendingUnlocks, markHeroesSeen, unlockReason, mapUnlockReason, earnedByQuest, watchUnlocks, notifyUnlocksChanged } from './heroUnlocksClient.js';
 import { MAPS } from '../../shared/maps.js';
+import { QuestOffer } from './HeroQuest.jsx';
+import { QUEST_WORTHY } from './questWords.js';
 import { OmensPattern } from '../maps/MapBadge.jsx';
 
-// The screen for a newly unlocked hero. The player has to open the hero's
+// The screen for a newly unlocked hero, and for a hero offering a quest. The player has to open the hero's
 // full card (all three spells) before they can carry on.
 // Shown a moment after unlocks appear, so a game's Victory card is seen first.
 const SHOW_AFTER_MS = 2200;
 
 const heroByName = (name) => HEROES.find((h) => h && h.name === name) || null;
 const mapOf = (entry) => (typeof entry === 'string' && entry.startsWith('map:') ? MAPS.find((m) => m.id === entry.slice(4)) || null : null);
+const questOf = (entry) => (typeof entry === 'string' && entry.startsWith('quest:') ? heroByName(entry.slice(6)) : null);
 const spellName = (s) => { const d = s && s.id ? getSpellById(s.id) : null; return (d && d.name) || (s && s.name) || ''; };
 
 export default function HeroUnlockCelebration() {
@@ -39,7 +42,7 @@ export default function HeroUnlockCelebration() {
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       const next = queue[0];
-      if (heroByName(next) || mapOf(next)) { setCurrent(next); setStage('reveal'); }
+      if (heroByName(next) || mapOf(next) || questOf(next)) { setCurrent(next); setStage('reveal'); }
       else { markHeroesSeen([next]); check(); }
     }, SHOW_AFTER_MS);
     return () => { clearTimeout(timerRef.current); timerRef.current = null; };
@@ -76,20 +79,30 @@ export default function HeroUnlockCelebration() {
     );
     return typeof document !== 'undefined' ? createPortal(mapContent, document.body) : mapContent;
   }
+  const asking = questOf(current);
+  if (asking) {
+    // A hero this level brings: they ask for something first.
+    return (
+      <QuestOffer key={asking.name} hero={asking} note="All in one game. Find it any time in the Hero Compendium.">
+        <button type="button" className="bv-menu-btn hu-btn" onClick={finish}>{more ? `Accept (${more} more)` : 'Accept'}</button>
+      </QuestOffer>
+    );
+  }
   const hero = heroByName(current);
   if (!hero) return null;
+  const quested = earnedByQuest(hero.name);
   const spells = ['front', 'middle', 'back'].map((k) => hero.spells && hero.spells[k]).filter(Boolean);
 
   const content = (
     <div className="hu-overlay" role="dialog" aria-label={`New hero unlocked: ${hero.name}`}>
       <div className="hu-rays" aria-hidden="true" />
       <div className="hu-body">
-        <div className="hu-kicker">New hero unlocked</div>
+        <div className="hu-kicker">{quested ? 'Quest complete' : 'New hero unlocked'}</div>
         <div className="hu-portrait">
           {hero.image ? <img src={getAssetPath(hero.image)} alt="" draggable={false} /> : null}
         </div>
         <div className="hu-name">{hero.name}</div>
-        <div className="hu-reason">{unlockReason(hero.name)}</div>
+        {quested ? <div className="hu-says">“{QUEST_WORTHY}”</div> : <div className="hu-reason">{unlockReason(hero.name)}</div>}
         <div className="hu-spells">
           {spells.map((s, i) => <span key={i} className="hu-spell">{spellName(s)}</span>)}
         </div>

@@ -7,7 +7,8 @@ import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 //   { games, wins, damage, slain, bestScore, bestCast: {amount, spellId, hero},
 //     heroWins: {heroName: n}, towerLevel, towerBosses, trial,
 //     story: {arcId: {nodes, done}}, title,
-//     cpu: {level: {games, wins}}, daily: {last, streak, best, total} }
+//     cpu: {level: {games, wins}}, daily: {last, streak, best, total},
+//     quests: {from, done} (shared/heroQuests.js) }
 // Every number only goes up.
 
 // Points for reaching each milestone of a track: later milestones are worth more.
@@ -142,9 +143,14 @@ const cleanName = (s) => String(s || '').slice(0, 60);
 // Limits for one game's numbers (the server also checks them).
 export const GAME_LIMITS = { damage: 5000, slain: 40, score: 400, bestCast: 1000, heroes: 12 };
 
+// Before XP is first added, note the level hero quests start from: heroes up to
+// it are the player's already (shared/heroQuests.js).
+const startQuests = (p) => { if (!p.quests) p.quests = { from: levelFor(totalPoints(p)).level, done: [] }; };
+
 // Adds one finished game. `game` is a gameSummary from shared/gameStats.js.
 export function addGame(progress, game) {
   const p = JSON.parse(JSON.stringify(progress || {}));
+  startQuests(p);
   const g = game || {};
   p.games = (p.games || 0) + 1;
   p.damage = (p.damage || 0) + clampInt(g.damage, GAME_LIMITS.damage);
@@ -192,6 +198,7 @@ export function addGame(progress, game) {
 // Only ever raises numbers.
 export function addProgress(progress, update) {
   const p = JSON.parse(JSON.stringify(progress || {}));
+  startQuests(p);
   const u = update || {};
   if (u.towerLevel != null) p.towerLevel = Math.max(p.towerLevel || 0, clampInt(u.towerLevel, 40));
   if (u.towerBosses != null) p.towerBosses = Math.max(p.towerBosses || 0, clampInt(u.towerBosses, 40));

@@ -1,15 +1,18 @@
 // Hero Compendium: every hero as its mini card, the way it looks in the
 // draft. Tap one to see its full card. Heroes you have come first, lit up;
-// the rest follow in unlock order, greyed, with what unlocks each.
+// the rest follow, greyed, with what unlocks each: heroes with a quest for the
+// player first (a ! that opens the quest), then in unlock order.
 import React, { useMemo, useState, useEffect } from 'react';
 import { HEROES } from './heroes.js';
 import { MiniTile } from './DraftBoard.jsx';
 import { HeroCardOverlay } from './HeroCardOverlay.jsx';
 import { createPortal } from 'react-dom';
-import { unlockedHeroes, watchUnlocks } from './unlocks/heroUnlocksClient.js';
+import { unlockedHeroes, questHeroes, watchUnlocks } from './unlocks/heroUnlocksClient.js';
 import { HERO_UNLOCKS, UNLOCK_BY_HERO } from '../shared/heroUnlocks.js';
 import { COMPUTER_NAMES } from '../shared/dailyChallenges.js';
 import ExitButton from './components/ExitButton.jsx';
+import HeroQuestsScreen from './unlocks/HeroQuestsScreen.jsx';
+import { QuestOffer, QuestPlay } from './unlocks/HeroQuest.jsx';
 
 const lockNote = (name) => {
   const u = UNLOCK_BY_HERO[name];
@@ -38,7 +41,7 @@ const cardScale = () => {
   return Math.max(0.6, Math.min(1.2, ((Math.min(w, 560) - 64) / 5) / 78));
 };
 
-export default function HeroCompendium({ onBack }) {
+export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
   const [have, setHave] = useState(() => unlockedHeroes());
   useEffect(() => watchUnlocks(() => setHave(unlockedHeroes())), []);
   const { mine, locked } = useMemo(() => {
@@ -49,6 +52,11 @@ export default function HeroCompendium({ onBack }) {
       locked: all.filter((h) => !have.has(h.name)).sort((a, b) => (order.get(a.name) ?? 999) - (order.get(b.name) ?? 999)),
     };
   }, [have]);
+  // Heroes asking for something first.
+  const quests = questHeroes().map((n) => locked.find((h) => h.name === n)).filter(Boolean);
+  const waiting = locked.filter((h) => !quests.includes(h));
+  const [asking, setAsking] = useState(null); // the hero whose quest is open
+  const [showQuests, setShowQuests] = useState(false);
   const [open, setOpen] = useState(null);
   const [scale, setScale] = useState(cardScale);
   useEffect(() => {
@@ -63,6 +71,12 @@ export default function HeroCompendium({ onBack }) {
       <div className="bv-compendium-head">
         <h1 className="bv-menu-heading bv-compendium-title">Hero Compendium</h1>
       </div>
+      {quests.length ? (
+        <button type="button" className="bv-menu-btn bv-menu-btn--ember bv-compendium-quests" onClick={() => setShowQuests(true)}>
+          Active Quests
+          <span className="bv-menu-badge" aria-label={`${quests.length} active`}>{quests.length}</span>
+        </button>
+      ) : null}
       <div className="bv-compendium-section">Your heroes · {mine.length}</div>
       <div className="bv-compendium-grid" style={{ '--ui-scale': scale.toFixed(3) }}>
         {mine.map((hero) => (
@@ -75,7 +89,13 @@ export default function HeroCompendium({ onBack }) {
         <>
           <div className="bv-compendium-section bv-compendium-section--locked">Still to unlock · {locked.length}</div>
           <div className="bv-compendium-grid" style={{ '--ui-scale': scale.toFixed(3) }}>
-            {locked.map((hero) => (
+            {quests.map((hero) => (
+              <button type="button" key={hero.name} className="bv-compendium-card bv-compendium-card--quest" onClick={() => setAsking(hero)} aria-label={`${hero.name} has a quest for you`}>
+                <MiniTile tile={asTile(hero)} />
+                <span className="bv-compendium-quest" aria-hidden="true">!</span>
+              </button>
+            ))}
+            {waiting.map((hero) => (
               <button type="button" key={hero.name} className="bv-compendium-card bv-compendium-card--locked" onClick={() => setOpen(hero)} aria-label={`${hero.name} (locked: ${lockNote(hero.name)})`}>
                 <MiniTile tile={asTile(hero)} />
                 <span className="bv-compendium-lock">🔒 {lockNote(hero.name)}</span>
@@ -84,6 +104,12 @@ export default function HeroCompendium({ onBack }) {
           </div>
         </>
       ) : null}
+      {asking ? (
+        <QuestOffer hero={asking} note="All in one game." onClose={() => setAsking(null)}>
+          <QuestPlay name={asking.name} onPlay={onPlayQuest} onMaps={onMaps} className="hu-btn" />
+        </QuestOffer>
+      ) : null}
+      {showQuests ? <HeroQuestsScreen onPlay={onPlayQuest} onMaps={onMaps} onBack={() => setShowQuests(false)} /> : null}
       {open ? <HeroCardOverlay tile={{ hero: open }} onClose={() => setOpen(null)} /> : null}
     </div>
   );

@@ -9,10 +9,10 @@ import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
 import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
 import { ACHIEVEMENTS_EVENT, cachedAchievements } from './achievements/achievementsClient.js';
-import { onlineStatus, watchUnlocks, ONLINE_LEVEL } from './unlocks/heroUnlocksClient.js';
+import { onlineStatus, questHeroes, watchUnlocks, ONLINE_LEVEL } from './unlocks/heroUnlocksClient.js';
 import ExitButton from './components/ExitButton.jsx';
 
-export default function StartScreen({ onSelectMode, onMatchFound, onAccount, socket, onlineUser, onCornerTaken = null, openMatchCount = 0, waitingOnYouCount = 0 }) {
+export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, onAccount, socket, onlineUser, onCornerTaken = null, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
   // 'main' (Play, Leaderboard, Hero Compendium, Options) or 'play' (the modes).
   const [menuView, setMenuView] = useState('main');
@@ -31,7 +31,8 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
   useEffect(() => { if (onCornerTaken) onCornerTaken(cornerTaken); }, [cornerTaken]); // eslint-disable-line react-hooks/exhaustive-deps
   const [daily, setDaily] = useState(() => dailyStatus());
   const [online, setOnline] = useState(() => onlineStatus());
-  useEffect(() => watchUnlocks(() => setOnline(onlineStatus())), []);
+  const [quests, setQuests] = useState(() => questHeroes().length);
+  useEffect(() => watchUnlocks(() => { setOnline(onlineStatus()); setQuests(questHeroes().length); }), []);
   useEffect(() => {
     const refresh = () => setDaily(dailyStatus());
     window.addEventListener(DAILY_EVENT, refresh);
@@ -149,6 +150,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
             }}
           >
             Hero Compendium
+            {quests > 0 ? <span className="bv-menu-badge" aria-label={`${quests} hero ${quests === 1 ? 'quest' : 'quests'}`}>!</span> : null}
           </button>
 
           <button
@@ -279,7 +281,7 @@ export default function StartScreen({ onSelectMode, onMatchFound, onAccount, soc
 
       {/* Options Modal */}
       {showOptions && <OptionsModal onClose={() => setShowOptions(false)} />}
-      {showCompendium && <HeroCompendium onBack={() => setShowCompendium(false)} />}
+      {showCompendium && <HeroCompendium onBack={() => setShowCompendium(false)} onPlayQuest={onPlayQuest} onMaps={() => onSelectMode('maps')} />}
       {showBugReport && <BugReportModal onClose={() => setShowBugReport(false)} />}
     </div>
   );

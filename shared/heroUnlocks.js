@@ -53,13 +53,16 @@ export const HERO_UNLOCKS = [
 
 export const UNLOCK_BY_HERO = Object.fromEntries(HERO_UNLOCKS.map((u) => [u.hero, u]));
 
-// The heroes a player has: { level, rivals: iterable of beaten rival levels, all }.
+// The heroes a player has: { level, rivals: iterable of beaten rival levels, all,
+// quests: { from, done } }. Heroes that come at a level also need their quest
+// finished, unless that level is `from` or lower (shared/heroQuests.js).
 // all: every hero (the skeleton key). Heroes not on either list (new ones) are open.
-export function unlockedHeroNames({ level = 1, rivals = [], all = false } = {}) {
+export function unlockedHeroNames({ level = 1, rivals = [], all = false, quests = null } = {}) {
   const beaten = new Set([...(rivals || [])].map(Number));
+  const quested = (u) => !quests || u.level <= quests.from || quests.done.includes(u.hero);
   const out = new Set(STARTER_HEROES);
   for (const u of HERO_UNLOCKS) {
-    if (all || (u.level != null && level >= u.level) || (u.rival != null && beaten.has(u.rival))) out.add(u.hero);
+    if (all || (u.level != null && level >= u.level && quested(u)) || (u.rival != null && beaten.has(u.rival))) out.add(u.hero);
   }
   return out;
 }

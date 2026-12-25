@@ -115,6 +115,16 @@ export default function GameResults({ game, onAccount }) {
         </div>
       ) : null}
 
+      {/* Hero quests this game finished, or was set up for and missed. */}
+      {shown && shown.quests ? shown.quests.map((q) => (
+        <div key={q.hero} className={`daily-result hq-result${q.done ? ' daily-result--done' : ''}`}>
+          <div className="daily-result-top">{q.done ? `${q.hero}’s quest complete!` : `${q.hero}’s quest not finished yet`}</div>
+          <ul className="hq-lines">
+            {q.lines.map((l) => <li key={l.text} className={l.ok ? 'is-met' : 'is-missed'}>{l.text}</li>)}
+          </ul>
+        </div>
+      )) : null}
+
       {shown && shown.changes && shown.changes.length ? (
         <div className="ach-changes">
           {shown.changes.slice(0, 8).map((c) => <TrackBar key={c.id} change={c} />)}

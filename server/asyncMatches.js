@@ -27,6 +27,7 @@ import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
 import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
 import { rivalsBeatenIn, unlockedMapIds } from '../shared/heroUnlocks.js';
+import { completeQuests } from '../shared/heroQuests.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -707,7 +708,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(RIVAL_COUNT, Math.floor(Number(game.cpuLevel) || 0))) : null,
       heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
     };
-    let after = addGame(before, clean);
+    // Hero quests the player was offered before this game.
+    let after = completeQuests(before, addGame(before, clean), clean, HEROES);
     // Today's daily challenge (the day the player played it).
     let daily = null;
     const day = typeof game.day === 'string' ? game.day : null;

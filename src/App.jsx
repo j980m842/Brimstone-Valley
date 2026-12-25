@@ -897,7 +897,15 @@ function App() {
     }
   };
 
-  // After choosing a computer: pick the map, unless the daily challenge sets it.
+  // A daily challenge or hero quest: choose the rival, then its game is set up.
+  const playSetup = (setup) => {
+    if (atMatchCap) { showCapNotice(); return; }
+    setDailySetup(setup);
+    setTrialChoosing(false);
+    setCurrentScreen('difficulty');
+  };
+
+  // After choosing a computer: pick the map, unless the daily challenge or quest sets it.
   const handleChooseFoe = (difficulty) => {
     if (dailySetup && dailySetup.mapId) { handleSelectDifficulty(difficulty); return; }
     setPendingFoe(difficulty);
@@ -920,7 +928,7 @@ function App() {
     }
     const saveId = newSinglePlayerSaveId();
     setCurrentSaveId(saveId);
-    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty, saveId }, record: { level: difficulty, mode: dailySetup ? 'daily' : 'cpu' } });
+    const newLocalSocket = createOfflineSocket({ saveMeta: { aiDifficulty: difficulty, saveId }, record: { level: difficulty, mode: dailySetup && !dailySetup.quest ? 'daily' : 'cpu' } });
     setLocalSocket(newLocalSocket);
     setSocket(newLocalSocket);
     
@@ -939,6 +947,8 @@ function App() {
     if (dailySetup) {
       if (dailySetup.mapId) setup = gameSetupForMap(dailySetup.mapId) || setup;
       if (dailySetup.hero) setup = { ...setup, includeHeroes: [dailySetup.hero] };
+      // A hero quest: the heroes it asks for are always in the draft.
+      if (dailySetup.quest) setup = { ...setup, includeHeroes: dailySetup.quest.heroes, quest: dailySetup.quest };
       setDailySetup(null);
     }
     // Players draft from the heroes they've unlocked (src/unlocks/heroUnlocksClient.js).
@@ -1099,7 +1109,7 @@ function App() {
             onSignedOut={handleSignedOut}
           />
         )}
-        {currentScreen === 'start' && <StartScreen onCornerTaken={setCornerTaken} onSelectMode={handleSelectMode} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
+        {currentScreen === 'start' && <StartScreen onCornerTaken={setCornerTaken} onSelectMode={handleSelectMode} onPlayQuest={playSetup} onMatchFound={handleMatchFound} onAccount={() => setAccountOpen(true)} socket={socket} onlineUser={onlineUser} openMatchCount={openMatchCount} waitingOnYouCount={yourTurnCount + localSaves.length} />}
         {currentScreen === 'maps' && (
           <MapsScreen backLabel={mapsBackTo === 'mapPick' ? '← Back to Choose the Battlefield' : undefined} onBack={() => { setCurrentScreen(mapsBackTo); setMapsBackTo('start'); }} />
         )}
@@ -1113,12 +1123,7 @@ function App() {
         )}
         {currentScreen === 'daily' && (
           <DailyScreen
-            onPlay={(setup) => {
-              if (atMatchCap) { showCapNotice(); return; }
-              setDailySetup(setup);
-              setTrialChoosing(false);
-              setCurrentScreen('difficulty');
-            }}
+            onPlay={playSetup}
             onMaps={() => setCurrentScreen('maps')}
             onBack={() => setCurrentScreen('start')}
             onAccount={() => setAccountOpen(true)}
