@@ -63,16 +63,17 @@ export function unlockedHeroes() {
   return have;
 }
 
-// Multiplayer Online opens once you've beaten Mnemos (rival 8) and reached
+// Multiplayer Online opens once you've beaten the level 8 rival and reached
 // level 15 (or unlocked the skeleton key).
 export const ONLINE_LEVEL = 15;
 export const ONLINE_RIVAL = 8;
+export const ONLINE_RIVAL_NAME = COMPUTER_NAMES[ONLINE_RIVAL];
 export function onlineStatus() {
   const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress();
-  const beatMnemos = new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]).has(ONLINE_RIVAL);
+  const beatRival = new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]).has(ONLINE_RIVAL);
   const level = playerLevel();
-  const open = skeletonKeyOpen() || (beatMnemos && level >= ONLINE_LEVEL);
-  return { open, beatMnemos, level };
+  const open = skeletonKeyOpen() || (beatRival && level >= ONLINE_LEVEL);
+  return { open, beatRival, level };
 }
 
 // The draftable heroes this player can use, as hero objects.

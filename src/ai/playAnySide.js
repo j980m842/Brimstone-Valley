@@ -5,7 +5,8 @@
 // are mirrored back. Same method as scripts/ai-match.mjs.
 
 import * as extra from './extraHardAI.js';
-import { computerById, SEARCH_LEVELS } from './computers.js';
+import { computerById, SEARCH_LEVELS, BRAIN_LEVELS } from './computers.js';
+import { brainBan, brainPick, brainMove } from './oneBrain.js';
 import { processMove, indexToRow } from '../../shared/gameLogic.js';
 import { draftActions } from '../../shared/maps.js';
 
@@ -41,13 +42,26 @@ const randomPick = (pool, view) => {
   return { hero: pool[Math.floor(Math.random() * pool.length)], slotIndex: slot.index, slotType: slot.type };
 };
 
+// The one brain plays either side itself; if it can't, level 10 steps in.
+async function byBrain(level, think, instead) {
+  try {
+    const choice = await think(BRAIN_LEVELS[level]);
+    if (choice) return choice;
+  } catch (error) {
+    console.error('[oneBrain] could not decide, level 10 steps in', error);
+  }
+  return instead('cpu10');
+}
+
 export async function decideBan(level, side, s, timeLimitMs) {
+  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainBan(s.availableHeroes, s, side, timeLimitMs || b.draftMs), (id) => decideBan(id, side, s, timeLimitMs));
   if (isSearch(level)) return extra.chooseBan(s.availableHeroes, s, side, cfgFor(level, timeLimitMs));
   return computerById(level).ai.makeBanDecision(s.availableHeroes, viewFor(s, side));
 }
 
 export async function decidePick(level, side, s, timeLimitMs) {
   const pool = s.marketTeams ? s.marketTeams[side === 'p1' ? 'player1' : 'player2'] : s.availableHeroes;
+  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainPick(pool, s, side, timeLimitMs || b.draftMs), (id) => decidePick(id, side, s, timeLimitMs));
   if (isSearch(level)) return extra.choosePick(pool, s, side, s.mapId, cfgFor(level, timeLimitMs));
   const view = viewFor(s, side);
   // The game picks at random for Randor (see DraftBoard).
@@ -59,6 +73,12 @@ export async function decidePick(level, side, s, timeLimitMs) {
 // One movement choice for `side`: { sourceId, destinationId }.
 export async function decideMove(level, side, s, phase, timeLimitMs) {
   const ctx = { roundNumber: Number(s.roundNumber || 0), mapId: s.mapId || null, lastCastActionBySide: s.lastCastActionBySide || null };
+  if (BRAIN_LEVELS[level]) {
+    return byBrain(level, async (b) => {
+      const move = await brainMove(s, side, phase, timeLimitMs || b.moveMs);
+      return move.skip ? extra.skipDecision(s, side) : move;
+    }, (id) => decideMove(id, side, s, phase, timeLimitMs));
+  }
   if (isSearch(level)) {
     return extra.chooseMove({ p1Main: s.p1Main, p1Reserve: s.p1Reserve, p2Main: s.p2Main, p2Reserve: s.p2Reserve, ...ctx }, side, phase, cfgFor(level, timeLimitMs));
   }
@@ -75,6 +95,7 @@ export async function finishDraft(state, level, timeLimitMs) {
   const actions = draftActions(s.mapId, { noBans: !!s.noBans });
   for (let i = Number(s.step || 0); i < actions.length; i += 1) {
     const action = actions[i];
+    s = { ...s, step: i };
     const side = action.player === 'player1' ? 'p1' : 'p2';
     if (action.type === 'ban') {
       const hero = await decideBan(level, side, s, timeLimitMs);

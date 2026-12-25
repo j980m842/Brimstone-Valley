@@ -17,7 +17,7 @@ import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 const TIER_POINTS = [10, 20, 35, 50, 75, 100, 150, 200];
 // Beating each computer for the first time, by level: each rival is worth
 // about 1.6 times the one before.
-const CPU_POINTS = [10, 15, 25, 40, 60, 100, 150, 250, 400, 640];
+const CPU_POINTS = [10, 15, 25, 40, 60, 100, 150, 250, 400, 640, 1000];
 const HERO_TIER_POINTS = [5, 10, 20, 30, 50, 75];
 
 export const ACHIEVEMENTS = [
