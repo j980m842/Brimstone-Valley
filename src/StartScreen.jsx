@@ -9,7 +9,7 @@ import HeroCompendium from './HeroCompendium.jsx';
 import BugReportModal from './bugReport/BugReportModal.jsx';
 import { dailyStatus, DAILY_EVENT } from './daily/dailyClient.js';
 import { ACHIEVEMENTS_EVENT, cachedAchievements, skeletonKeyOpen } from './achievements/achievementsClient.js';
-import { onlineStatus, questHeroes, watchUnlocks, ONLINE_LEVEL } from './unlocks/heroUnlocksClient.js';
+import { onlineStatus, questHeroes, watchUnlocks, ONLINE_LEVEL, ONLINE_RIVAL_NAME } from './unlocks/heroUnlocksClient.js';
 import ExitButton from './components/ExitButton.jsx';
 
 export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, onAccount, socket, onlineUser, onCornerTaken = null, openMatchCount = 0, waitingOnYouCount = 0 }) {
@@ -270,7 +270,7 @@ export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, o
               <span className="bv-menu-btn-stack">
                 <span>🔒 Multiplayer Online</span>
                 <span className="bv-menu-btn-note">
-                  {[online.beatMnemos ? null : 'Beat Mnemos', online.level >= ONLINE_LEVEL ? null : `Reach level ${ONLINE_LEVEL} (you're ${online.level})`].filter(Boolean).join(' · ')}
+                  {[online.beatRival ? null : `Beat ${ONLINE_RIVAL_NAME}`, online.level >= ONLINE_LEVEL ? null : `Reach level ${ONLINE_LEVEL} (you're ${online.level})`].filter(Boolean).join(' · ')}
                 </span>
               </span>
             )}

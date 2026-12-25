@@ -3,14 +3,16 @@
  *
  * `id` is what saved games store, so it never changes; the older levels keep
  * their old ids ('super-easy', 'easy', 'medium').
- * Names, titles and lines are placeholders to be finished.
+ * Names, titles and lines are only themes: to add a rival, a new theme can go in
+ * at any level and the ones above it move up, while each id keeps its own play.
  */
 
 import * as superEasyAI from './superEasyAI.js';
 import * as easyAI from './easyAI.js';
 import * as mediumAI from './mediumAI.js';
-import { createComputer } from './extraHardAI.js';
+import { createComputer, skipDecision } from './extraHardAI.js';
 import { legalMoves } from './extraHardAI.js';
+import { brainBan, brainPick, brainMove } from './oneBrain.js';
 
 // The old 'medium' computer (Hard before the seven levels) still plays Story
 // battles and finishes games saved against it; it isn't offered in the menu.
@@ -49,31 +51,62 @@ export const SEARCH_LEVELS = {
   cpu5: { rootKeep: 0, secondRoundWeight: 0.5, lookRounds: 1, draftSimulate: true, timeLimitMs: 2000 },
   cpu6: { rootKeep: 6, replyKeep: 4, laterOwnKeep: 2, secondRoundWeight: 0.6, lookRounds: 3, timeLimitMs: 3000 },
   cpu7: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4 },
-  // Mnemos: Sapiento's battle play, drafting with the draft brain (src/ai/draftBrain.js)
-  // (learned from Grand Battlefield games; used on every map). Beat Sapiento
+  // cpu8: cpu7's battle play, drafting with the draft brain (src/ai/draftBrain.js)
+  // (learned from Grand Battlefield games; used on every map). Beat cpu7
   // 73-29 over 102 complete Grand Battlefield games.
   cpu8: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: {} },
-  // Hokmash: Mnemos with draft judges for each map learned from ~10,000 games
-  // each (draftMapJudgesFull.js). On The Throne it drafts the way Sapiento
-  // does, which did better there. Beat Mnemos 324-176 over all five maps.
+  // cpu9: cpu8 with draft judges for each map learned from ~10,000 games
+  // each (draftMapJudgesFull.js). On The Throne it drafts the way cpu7
+  // does, which did better there. Beat cpu8 324-176 over all five maps.
   cpu9: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] } },
-  // The Magi: Hokmash's battle play with the board drafter (boardDrafter.js),
-  // which plays the opening rounds for every pick it could make. Beat Hokmash
+  // cpu10: cpu9's battle play with the board drafter (boardDrafter.js),
+  // which plays the opening rounds for every pick it could make. Beat cpu9
   // 974-356 over all five maps.
   cpu10: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] }, boardDraft: { timeLimitMs: 5000 } },
 };
+
+// How long the one brain (oneBrain.js) may think, in ms: a slow phone uses it,
+// a fast one is done sooner. cpu11 has a brain for each map; it beat cpu10
+// 365-120 over all five maps.
+export const BRAIN_LEVELS = {
+  cpu11: { draftMs: 4000, moveMs: 3000 },
+};
+// A rival played by the one brain. If its network can't load (no connection),
+// level 10's play steps in.
+function createBrainRival({ draftMs, moveMs }) {
+  const standIn = createComputer(SEARCH_LEVELS.cpu10);
+  const orStandIn = async (think, instead) => {
+    try {
+      const choice = await think();
+      if (choice) return choice;
+    } catch (error) {
+      console.error('[oneBrain] could not decide, level 10 steps in', error);
+    }
+    return instead();
+  };
+  return {
+    makeBanDecision: (pool, boardState) => (pool?.length ? orStandIn(() => brainBan(pool, boardState, 'p2', draftMs), () => standIn.makeBanDecision(pool, boardState)) : null),
+    makePickDecision: (pool, boardState, context) => orStandIn(() => brainPick(pool, boardState, 'p2', draftMs), () => standIn.makePickDecision(pool, boardState, context)),
+    makeMovementDecision: (p2Main, p2Reserve, movement, p1Main = [], p1Reserve = [], context = {}) => orStandIn(async () => {
+      const move = await brainMove({ p1Main, p1Reserve, p2Main, p2Reserve, ...context }, 'p2', movement.movementPhase, moveMs);
+      return move.skip ? skipDecision({ p2Main, p2Reserve }, 'p2') : move;
+    }, () => standIn.makeMovementDecision(p2Main, p2Reserve, movement, p1Main, p1Reserve, context)),
+    getThinkingDelay: () => 300,
+  };
+}
 
 export const COMPUTERS = [
   { id: 'cpu1', level: 1, name: 'Dimwick', title: 'The Sputtering Automaton', blurb: "Not sure which side it's on. Losing to it takes real effort.", ai: stillAI, variant: 'jade' },
   { id: 'super-easy', level: 2, name: 'Randor', title: 'The Wheel of Whims', blurb: "Makes every choice on a whim. Every so often, a lucky one.", ai: superEasyAI, variant: 'jade' },
   { id: 'easy', level: 3, name: 'Gearhart', title: 'The Rulebook Golem', blurb: "Knows the rules. Mostly. A good first real opponent.", ai: easyAI, variant: 'tide' },
   { id: 'cpu4', level: 4, name: 'Brassmind', title: 'The Counting Engine', blurb: "Getting the hang of this. Don't get cocky.", ai: createComputer(SEARCH_LEVELS.cpu4), variant: 'tide' },
-  { id: 'cpu5', level: 5, name: 'Perplexa', title: 'The Puzzling Construct', blurb: "Crafty and hard to read. You'll wonder what just happened.", ai: createComputer(SEARCH_LEVELS.cpu5), variant: 'ember' },
-  { id: 'cpu6', level: 6, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
-  { id: 'cpu7', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
-  { id: 'cpu8', level: 8, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
-  { id: 'cpu9', level: 9, name: 'Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
-  { id: 'cpu10', level: 10, name: 'The Magi', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
+  { id: 'cpu5', level: 5, name: 'Crankton', title: 'The Stubborn Contraption', blurb: "Knows a handful of good tricks and trusts them completely. Give him a problem they don't solve.", ai: createComputer(SEARCH_LEVELS.cpu5), variant: 'ember' },
+  { id: 'cpu6', level: 6, name: 'Perplexa', title: 'The Puzzling Construct', blurb: "Crafty and hard to read. You'll wonder what just happened.", ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
+  { id: 'cpu7', level: 7, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
+  { id: 'cpu8', level: 8, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
+  { id: 'cpu9', level: 9, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
+  { id: 'cpu10', level: 10, name: 'Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
+  { id: 'cpu11', level: 11, name: 'The Magi', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createBrainRival(BRAIN_LEVELS.cpu11), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);

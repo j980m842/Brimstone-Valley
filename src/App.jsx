@@ -459,7 +459,7 @@ function App() {
   // other player).
   // Then the computer plays the rest of the game out at hyper speed and
   // shows how it would have ended (vs the computer: at its level; vs a
-  // person: Sapiento for both sides). Nothing about it is recorded.
+  // person: level 7 for both sides). Nothing about it is recorded.
   const [forfeitSim, setForfeitSim] = useState(null);
   const simStartFor = (saveId) => {
     if (trialMode || (gameState && (gameState.trial || gameState.gameMode === 'ffa3' || gameState.winner))) return null;

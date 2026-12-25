@@ -172,7 +172,7 @@ export function applyMove(state, side, move) {
 }
 
 // What the game sends for "skip this move".
-function skipDecision(state, side) {
+export function skipDecision(state, side) {
   const main = state[`${side}Main`] || [];
   const reserve = state[`${side}Reserve`] || [];
   const mainIndex = main.findIndex((tile) => tile && tile.hero && !tile._dead);
