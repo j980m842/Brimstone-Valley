@@ -865,9 +865,10 @@ class LocalGameEngine {
     const summon = summonAfterRound(this.gameState);
     if (!summon) return;
     const p2Main = cloneForWire(this.gameState.p2Main);
-    steps.splice(steps.length - 1, 0, { type: 'bossSummon', seq: last.seq, ...summon, state: { ...last.state, p2Main } });
+    const p2Reserve = cloneForWire(this.gameState.p2Reserve);
+    steps.splice(steps.length - 1, 0, { type: 'bossSummon', seq: last.seq, ...summon, state: { ...last.state, p2Main, p2Reserve } });
     last.seq += 1;
-    last.state = { ...last.state, p2Main };
+    last.state = { ...last.state, p2Main, p2Reserve };
     this.gameState.lastAction = last;
   }
 

@@ -5,15 +5,18 @@ import { bossSummons } from './bossMinions.js';
 import { HEROES } from '../heroes.js';
 import { getSpellById } from '../spells.js';
 import { AUGMENTS, getRandomAugments, applyAugmentsToHero } from './augments.js';
-import { indexToColumn, indexToRow, indexToTowerPosition } from '../targeting.js';
+import { indexToColumn, indexToRow, indexToTowerPosition, towerPositionToIndex } from '../targeting.js';
 import { 
-  getEnemyAugmentCount, 
-  getAIDifficultyForLevel,
+  getEnemyAugmentCount,
+  OUTNUMBERED_LEVEL,
   getBossForLevel,
   isBossLevel,
   BOSS_SPELLS
 } from './towerLevels.js';
 import { getFixedBattleForLevel } from './fixedBattles.js';
+import { pickEnemyTeam, strongEnemyTeams } from './enemyTeams.js';
+import { counterDraft, COUNTER_LEVEL } from './counterDraft.js';
+import { makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { offerHeroes } from '../unlocks/heroOffers.js';
 import { GAME_LIMITS } from '../../shared/achievements.js';
 import { recordProgress } from '../achievements/achievementsClient.js';
@@ -32,6 +35,8 @@ const AUGMENT_ID_MIGRATIONS = {
   earlySparkIV: 'earlySparkII',
   earlySparkV: 'earlySparkII'
 };
+
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 function buildEnemyDraftPool() {
   return HEROES.filter(hero => hero && hero.id && hero.isMinion !== true && hero.draftable !== false);
@@ -146,76 +151,26 @@ function createEnemyHero(heroId) {
   return hero;
 }
 
-function formatAppliedAugmentForDisplay(augment, value, augmentIdFallback = null) {
-  if (!augment && !augmentIdFallback) return null;
-  const id = augment?.id || augmentIdFallback;
-  const name = augment?.name || augmentIdFallback || id;
-  const description = augment?.description
-    ? augment.description.replace('{value}', value != null ? value : '')
-    : '';
-  return { id, name, rolledValue: value, description };
+// Shares `count` random augments out over the team, as evenly as they go.
+function giveAugments(heroes, level, count) {
+  const order = [...heroes].sort(() => Math.random() - 0.5);
+  order.forEach((hero, i) => {
+    const share = Math.floor(count / order.length) + (i < count % order.length ? 1 : 0);
+    const augments = getRandomAugments(level, share).filter((a) => a && a.apply);
+    augments.forEach((a) => a.apply(hero, a.rolledValue));
+    hero._towerAugments = augments.map((a) => ({ id: a.id, name: a.name, rolledValue: a.rolledValue, description: a.description || '' }));
+  });
 }
 
-function getFixedAugmentValue(augment, providedValue = null) {
-  if (providedValue != null) return providedValue;
-  if (!augment?.valueRange) return null;
-  const [min, max] = augment.valueRange;
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
-  return Math.max(min, max);
-}
-
-function applyFixedAugment(hero, augmentEntry, appliedAugments = []) {
-  const augmentId = augmentEntry?.augmentId;
-  const augment = AUGMENTS[augmentId];
-  if (!augment || !augment.apply) return;
-
-  const repeat = Math.max(1, Number(augmentEntry?.count || 1));
-  for (let i = 0; i < repeat; i++) {
-    const value = getFixedAugmentValue(augment, augmentEntry?.rolledValue ?? null);
-    augment.apply(hero, value);
-    const display = formatAppliedAugmentForDisplay(augment, value, augmentId);
-    if (display) appliedAugments.push(display);
-  }
-}
-
-function buildFixedEnemyTeam(level, difficulty, augmentCount, playerMainBoard, fixedBattleConfig) {
-  const entries = Array.isArray(fixedBattleConfig?.heroes) ? fixedBattleConfig.heroes : [];
+// A team with every hero's place chosen: { heroes: [{ heroId, slot }] },
+// slots 0-8 on the board and 9-10 in reserve.
+function buildPlacedEnemyTeam(level, playerMainBoard, config) {
+  const entries = Array.isArray(config?.heroes) ? config.heroes : [];
   if (entries.length === 0) return null;
 
-  // A hand-built team can set how many random augments it gets.
-  const randomCount = Number.isInteger(fixedBattleConfig.randomAugments) ? fixedBattleConfig.randomAugments : augmentCount;
-  const perHeroAugments = Array(entries.length).fill(0);
-  for (let i = 0; i < randomCount; i++) {
-    perHeroAugments[i % perHeroAugments.length] += 1;
-  }
-  for (let i = perHeroAugments.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [perHeroAugments[i], perHeroAugments[j]] = [perHeroAugments[j], perHeroAugments[i]];
-  }
-
   const drafted = entries
-    .map((entry, idx) => {
-      const hero = createEnemyHero(entry.heroId);
-      if (!hero) return null;
-
-      const displayAugments = [];
-
-      const randomAugments = getRandomAugments(level, perHeroAugments[idx] || 0);
-      randomAugments.forEach(aug => {
-        if (!aug || !aug.apply) return;
-        aug.apply(hero, aug.rolledValue);
-        const display = formatAppliedAugmentForDisplay(aug, aug.rolledValue, aug.id);
-        if (display) displayAugments.push(display);
-      });
-
-      (entry.fixedAugments || []).forEach(fixedAug => {
-        applyFixedAugment(hero, fixedAug, displayAugments);
-      });
-
-      hero._towerAugments = displayAugments;
-      return { hero, slot: Number(entry.slot), heroId: entry.heroId };
-    })
-    .filter(Boolean);
+    .map((entry) => ({ hero: createEnemyHero(entry.heroId), slot: Number(entry.slot) }))
+    .filter((entry) => entry.hero);
 
   const occupiedEnemyMain = Array(9).fill(null);
   const reserveSlots = [null, null];
@@ -270,13 +225,13 @@ function buildFixedEnemyTeam(level, difficulty, augmentCount, playerMainBoard, f
   return {
     mainBoard,
     reserve,
-    difficulty,
-    fixedBattle: {
+    // Only the hand-built battles have a title and dialogue.
+    fixedBattle: config.title ? {
       level,
-      title: fixedBattleConfig.title || `Fixed Encounter ${level}`,
-      dialogue: Array.isArray(fixedBattleConfig.dialogue) ? fixedBattleConfig.dialogue : [],
+      title: config.title,
+      dialogue: Array.isArray(config.dialogue) ? config.dialogue : [],
       enemyHeroIds: entries.map(entry => entry.heroId).filter(Boolean)
-    }
+    } : null
   };
 }
 
@@ -839,15 +794,26 @@ export function getPlayerHeroesForBattle(runState) {
  * @returns {Object} Enemy team configuration
  */
 export function generateEnemyTeam(level, options = {}) {
-  const augmentCount = getEnemyAugmentCount(level);
-  const difficulty = getAIDifficultyForLevel(level);
+  const team = placeEnemyTeam(level, options);
+  if (level >= OUTNUMBERED_LEVEL) {
+    const here = new Set([...team.mainBoard.map((e) => e.hero.id), ...team.reserve.map((h) => h.id)]);
+    const taken = new Set(team.mainBoard.map((e) => e.position));
+    const open = Array.from({ length: 9 }, (_, i) => indexToTowerPosition(i, 'p2')).filter((x) => !taken.has(x));
+    const extra = pickOne(strongEnemyTeams()).heroes.find((h) => !here.has(h.heroId));
+    if (extra && open.length) team.mainBoard.push({ hero: createEnemyHero(extra.heroId), position: pickOne(open) });
+  }
+  const fixed = getFixedBattleForLevel(level);
+  const count = fixed && Number.isInteger(fixed.randomAugments) ? fixed.randomAugments : getEnemyAugmentCount(level);
+  giveAugments([...team.mainBoard.map((e) => e.hero), ...team.reserve], level, count);
+  return team;
+}
+
+function placeEnemyTeam(level, options) {
   const playerMainBoard = Array.isArray(options.playerMainBoard) ? options.playerMainBoard : [];
 
-  const fixedBattleConfig = getFixedBattleForLevel(level);
-  if (fixedBattleConfig) {
-    const fixedTeam = buildFixedEnemyTeam(level, difficulty, augmentCount, playerMainBoard, fixedBattleConfig);
-    if (fixedTeam) return fixedTeam;
-  }
+  const placed = options.team || getFixedBattleForLevel(level) || pickEnemyTeam(level);
+  const placedTeam = placed && buildPlacedEnemyTeam(level, playerMainBoard, placed);
+  if (placedTeam) return placedTeam;
 
   // Two enemies on level 1, one more each level, up to a full team.
   const enemyCount = Math.min(7, Math.max(2, level + 1));
@@ -855,42 +821,8 @@ export function generateEnemyTeam(level, options = {}) {
   // Draft heroes from the full non-minion roster with pure random selection.
   const selectedIds = draftRandomEnemyHeroIds(enemyCount);
   
-  // Pre-distribute augment counts across enemies to avoid all-zero rolls
-  const perHeroAugments = Array(Math.min(enemyCount, selectedIds.length)).fill(0);
-  for (let i = 0; i < augmentCount; i++) {
-    perHeroAugments[i % perHeroAugments.length] += 1;
-  }
-  // Shuffle distribution to randomize which enemies receive augments
-  for (let i = perHeroAugments.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [perHeroAugments[i], perHeroAugments[j]] = [perHeroAugments[j], perHeroAugments[i]];
-  }
+  const enemies = selectedIds.map(createEnemyHero).filter(Boolean);
 
-  // Generate heroes with augments
-  const enemies = selectedIds.map((heroId, idx) => {
-    const hero = createEnemyHero(heroId);
-    if (!hero) return null;
-    
-    // Apply random augments based on level
-    const heroAugmentCount = perHeroAugments[idx] || 0;
-    const augments = getRandomAugments(level, heroAugmentCount);
-    
-    augments.forEach(aug => {
-      if (aug.apply) {
-        aug.apply(hero, aug.rolledValue);
-      }
-    });
-
-    // Store augment info for hover/debug display
-    hero._towerAugments = augments.map(a => ({
-      ...a,
-      rolledValue: a.rolledValue,
-      description: a.description || ''
-    }));
-    
-    return hero;
-  }).filter(Boolean);
-  
   const mainCount = Math.min(5, enemies.length);
   const mainBoardHeroes = enemies.slice(0, mainCount);
   const reserveHeroes = enemies.slice(mainCount, Math.min(enemies.length, mainCount + 2));
@@ -919,9 +851,55 @@ export function generateEnemyTeam(level, options = {}) {
   
   return {
     mainBoard,
-    reserve: reserveHeroes,
-    difficulty
+    reserve: reserveHeroes
   };
+}
+
+// Augments that work as a passive or an effect go on the tile their hero stands on.
+export function applyTowerEffectsToTile(tile) {
+  const towerEffects = tile && tile.hero && tile.hero._towerEffects;
+  if (!Array.isArray(towerEffects) || towerEffects.length === 0) return;
+  if (!tile._passives) tile._passives = (tile.hero.passives || []).filter(Boolean).map((e) => ({ ...e }));
+  towerEffects.filter(Boolean).forEach((effect) => {
+    if (effect.kind === 'passive') tile._passives.push({ ...effect });
+    else (tile.effects = tile.effects || []).push({ ...effect });
+  });
+}
+
+// An enemy team standing on the battle's own boards.
+export function enemyBoards(teamData) {
+  const p2Main = makeEmptyMain('p2');
+  const p2Reserve = makeReserve('p2');
+  teamData.mainBoard.forEach((entry) => {
+    const index = towerPositionToIndex(entry.position, 'p2');
+    if (p2Main[index]) p2Main[index].hero = entry.hero;
+  });
+  (teamData.reserve || []).forEach((hero, i) => { if (p2Reserve[i]) p2Reserve[i].hero = hero; });
+  [...p2Main, ...p2Reserve].forEach(applyTowerEffectsToTile);
+  return { p2Main, p2Reserve };
+}
+
+/**
+ * The enemy team for a regular level, facing your boards as they stand. High up
+ * it is drafted to beat yours, which takes a few seconds.
+ */
+export async function draftEnemyTeam(level, p1Main, p1Reserve, options = {}) {
+  if (level >= COUNTER_LEVEL && !getFixedBattleForLevel(level)) {
+    try {
+      const team = await counterDraft({
+        level,
+        player: { main: p1Main, reserve: p1Reserve },
+        teams: strongEnemyTeams(),
+        heroIds: buildEnemyDraftPool().map((hero) => hero.id),
+        toBoards: (t) => enemyBoards(buildPlacedEnemyTeam(level, p1Main, t)),
+        ...options,
+      });
+      if (team) return generateEnemyTeam(level, { playerMainBoard: p1Main, team });
+    } catch (error) {
+      console.error('[tower] counter draft failed, using a ready-made team', error);
+    }
+  }
+  return generateEnemyTeam(level, { playerMainBoard: p1Main });
 }
 
 /**
@@ -1045,23 +1023,7 @@ export function generateBossLevel(level) {
   
   return {
     boss,
-    bossConfig,
-    difficulty: 'hard' // Bosses always use hard AI
-  };
-}
-
-/**
- * Get current level info
- */
-export function getLevelInfo(level) {
-  const isBoss = isBossLevel(level);
-  
-  return {
-    level,
-    isBoss,
-    difficulty: getAIDifficultyForLevel(level),
-    heroPoolSize: getHeroPoolForLevel(level).length,
-    expectedEnemyAugments: getEnemyAugmentCount(level)
+    bossConfig
   };
 }
 
@@ -1119,7 +1081,6 @@ export default {
   getPlayerHeroesForBattle,
   generateEnemyTeam,
   generateBossLevel,
-  getLevelInfo,
   getRunSummary,
   registerBossSpells,
   isBossLevel,

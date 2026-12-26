@@ -81,26 +81,41 @@ export function getHeroPoolForLevel(level) {
 }
 
 /**
- * Calculate number of augments enemy should have based on level
- * Player gets 1 augment per level won (3 choices, pick 1)
- * Enemy starts matching and eventually exceeds player
+ * How many random augments the enemy team shares on each level (index = level;
+ * boss levels don't use it). Hand-built teams can set their own (fixedBattles.js).
  */
+export const ENEMY_AUGMENTS = [
+  0,
+  0, 0, 1, 2, 2,
+  4, 6, 8, 9, 9,
+  9, 10, 9, 11, 13,
+  14, 16, 18, 22, 22,
+  22, 23, 24, 25, 26,
+  27, 30, 33, 35, 37,
+  38, 39, 40, 42, 44,
+  45, 46, 48, 50, 50,
+];
+
 export function getEnemyAugmentCount(level) {
-  if (level <= 2) return 0;
-  if (level <= 5) return Math.floor(level * 0.5);
-  if (level <= 10) return Math.floor(level * 0.7);
-  if (level <= 15) return Math.floor(level * 0.85);
-  if (level <= 20) return Math.floor(level * 1.0);
-  if (level <= 25) return Math.floor(level * 1.1);
-  return Math.floor(level * 1.2); // At level 30, enemies have ~36 augments vs player's 29
+  const at = Math.max(0, Math.min(ENEMY_AUGMENTS.length - 1, Math.floor(Number(level) || 0)));
+  return ENEMY_AUGMENTS[at];
 }
 
 /**
- * Get AI difficulty for a given level
+ * From here up the enemy brings one hero more than you can: six on the board.
  */
-export function getAIDifficultyForLevel(level) {
-  return 'easy';
+export const OUTNUMBERED_LEVEL = 11;
+
+/**
+ * Which rival (src/ai/computers.js) plays the enemy team: a stronger one every
+ * two levels, up to The Magi. Teams get better too (enemyTeams.js).
+ */
+const TOWER_RIVALS = ['cpu1', 'super-easy', 'easy', 'cpu4', 'cpu5', 'cpu6', 'cpu7', 'cpu8', 'cpu9', 'cpu10', 'cpu11'];
+export function getTowerRival(level) {
+  const step = Math.floor((Math.max(1, Number(level) || 1) - 1) / 2);
+  return TOWER_RIVALS[Math.min(TOWER_RIVALS.length - 1, step)];
 }
+
 
 // ============================================
 // BOSS DEFINITIONS
@@ -650,11 +665,11 @@ export const BOSSES = {
       title: 'The Corruptor',
       description: 'A demon empowered by dark rituals. His curses are twice as potent.',
       stats: {
-        health: 41,
-        armor: 2,
+        health: 17,
+        armor: 1,
         speed: 3,
-        energy: 2,
-        spellPower: 2
+        energy: 1,
+        spellPower: 1
       },
       spells: {
         front: { id: 'siphon', cost: 2, casts: 4 },
@@ -671,11 +686,11 @@ export const BOSSES = {
       title: 'Master of Infernos',
       description: 'A fire mage whose flames burn hotter than any forge.',
       stats: {
-        health: 80,
+        health: 16,
         armor: 1,
-        speed: 6,
+        speed: 4,
         energy: 0,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'fireBomb', cost: 6, casts: 1 },
@@ -692,11 +707,11 @@ export const BOSSES = {
       title: 'The Silent Death',
       description: 'An assassin whose poisons are legendarily lethal.',
       stats: {
-        health: 45,
-        armor: 2,
-        speed: 5,
-        energy: 2,
-        spellPower: 2
+        health: 15,
+        armor: 1,
+        speed: 4,
+        energy: 1,
+        spellPower: 1
       },
       spells: {
         front: { id: 'level5PoisonDagger', cost: 2, casts: 5 },
@@ -719,10 +734,10 @@ export const BOSSES = {
       title: 'Herald of Thunder',
       description: 'Commands lightning that strikes with devastating force.',
       stats: {
-        health: 62,
-        armor: 2,
+        health: 18,
+        armor: 1,
         speed: 3,
-        energy: 2,
+        energy: 1,
         spellPower: 1
       },
       spells: {
@@ -740,8 +755,8 @@ export const BOSSES = {
       title: 'The Sanguine',
       description: 'Drains life from enemies to fuel his dark power.',
       stats: {
-        health: 33,
-        armor: 2,
+        health: 17,
+        armor: 1,
         speed: 2,
         energy: 1,
         spellPower: 1
@@ -752,7 +767,7 @@ export const BOSSES = {
         back: { id: 'leech', cost: 2, casts: 6 }
       },
       passives: [EFFECTS.Frenzy],
-      augments: ['keenStrikeII', 'vampiricII', 'bleedSpellsAll', 'randomAugment']
+      augments: ['keenStrikeII', 'vampiricII']
     },
     {
       id: 'boss_ice_king',
@@ -761,8 +776,8 @@ export const BOSSES = {
       title: 'The Frozen Heart',
       description: 'Her cold magic slows all who oppose her to a crawl.',
       stats: {
-        health: 54,
-        armor: 3,
+        health: 18,
+        armor: 2,
         speed: 2,
         energy: 2,
         spellPower: 1
@@ -788,11 +803,11 @@ export const BOSSES = {
       title: 'The Unstoppable',
       description: 'A colossal beast that crushes all in its path.',
       stats: {
-        health: 70,
-        armor: 3,
+        health: 34,
+        armor: 2,
         speed: 2,
         energy: 1,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'brutalSmash', cost: 2, casts: 5 },
@@ -800,7 +815,7 @@ export const BOSSES = {
         back: { id: 'roar', cost: 2, casts: 3 }
       },
       passives: [EFFECTS.Regen],
-      augments: ['keenStrikeII', 'thornsStrong', 'randomAugment']
+      augments: ['keenStrikeII', 'thornsStrong', 'randomAugment', 'randomAugment', 'randomAugment']
     },
     {
       id: 'boss_dragon_elder',
@@ -809,11 +824,11 @@ export const BOSSES = {
       title: 'Ancient Wyrm',
       description: 'An ancient dragon whose breath brings death.',
       stats: {
-        health: 75,
+        health: 34,
         armor: 2,
         speed: 2,
         energy: 1,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'viciousBite', cost: 2, casts: 5 },
@@ -821,7 +836,7 @@ export const BOSSES = {
         back: { id: 'gale', cost: 3, casts: 3 }
       },
       passives: [EFFECTS.Poison],
-      augments: ['keenStrikeII', 'poisonSpellsAll', 'randomAugment']
+      augments: ['keenStrikeII', 'poisonSpellsAll', 'randomAugment', 'randomAugment', 'randomAugment']
     },
     {
       id: 'boss_fallen_champion',
@@ -830,8 +845,8 @@ export const BOSSES = {
       title: 'The Betrayer',
       description: 'Once a hero, now corrupted by darkness.',
       stats: {
-        health: 35,
-        armor: 2,
+        health: 18,
+        armor: 1,
         speed: 3,
         energy: 0,
         spellPower: 1
@@ -842,7 +857,7 @@ export const BOSSES = {
         back: { id: 'retribution', cost: 2, casts: 3 }
       },
       passives: [EFFECTS.Retribution],
-      augments: ['keenStrikeII', 'curseSpellsAll', 'deathPactAugmentII', 'randomAugment']
+      augments: ['keenStrikeII', 'randomAugment']
     }
   ],
 
@@ -857,8 +872,8 @@ export const BOSSES = {
       title: 'Master of Magic',
       description: 'Commands arcane forces beyond mortal comprehension.',
       stats: {
-        health: 64,
-        armor: 2,
+        health: 28,
+        armor: 1,
         speed: 3,
         energy: 0,
         spellPower: 1
@@ -878,8 +893,8 @@ export const BOSSES = {
       title: 'The Deathless',
       description: 'An undead warrior whose blade drains life.',
       stats: {
-        health: 62,
-        armor: 2,
+        health: 26,
+        armor: 1,
         speed: 2,
         energy: 0,
         spellPower: 1
@@ -899,7 +914,7 @@ export const BOSSES = {
       title: 'Incarnation of Chaos',
       description: 'A being of pure elemental destruction.',
       stats: {
-        health: 58,
+        health: 28,
         armor: 1,
         speed: 3,
         energy: 0,
@@ -911,7 +926,7 @@ export const BOSSES = {
         back: { id: 'meteor', cost: 4, casts: 3 }
       },
       passives: [],
-      augments: ['keenStrikeII', 'burningSpellsAll', 'randomAugment']
+      augments: ['keenStrikeII', 'burningSpellsAll', 'randomAugment', 'randomAugment']
     }
   ],
 
@@ -926,7 +941,7 @@ export const BOSSES = {
       title: 'The Annihilator',
       description: 'Wields the power of the void itself.',
       stats: {
-        health: 98,
+        health: 30,
         armor: 2,
         speed: 3,
         energy: 1,
@@ -947,7 +962,7 @@ export const BOSSES = {
       title: 'The Immortal',
       description: 'An ancient golem that cannot be destroyed.',
       stats: {
-        health: 81,
+        health: 32,
         armor: 2,
         speed: 2,
         energy: 1,
@@ -968,11 +983,11 @@ export const BOSSES = {
       title: 'The Arbiter',
       description: 'Passes divine judgment on all who oppose.',
       stats: {
-        health: 83,
+        health: 30,
         armor: 2,
         speed: 3,
         energy: 1,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'malign', cost: 2, casts: 8 },
@@ -980,7 +995,7 @@ export const BOSSES = {
         back: { id: 'truth', cost: 3, casts: 4 }
       },
       passives: [],
-      augments: ['keenStrikeIII', 'curseSpellsAll', 'bleedSpellsAll', 'randomAugment']
+      augments: ['keenStrikeIII', 'curseSpellsAll', 'bleedSpellsAll', 'randomAugment', 'randomAugment']
     }
   ],
 
@@ -995,9 +1010,9 @@ export const BOSSES = {
       title: 'The Unyielding Light',
       description: 'A high cleric whose rites purge corruption and punish augmented champions.',
       stats: {
-        health: 116,
-        armor: 3,
-        speed: 4,
+        health: 36,
+        armor: 2,
+        speed: 3,
         energy: 1,
         spellPower: 2
       },
@@ -1016,11 +1031,11 @@ export const BOSSES = {
       title: 'Lord of Bones',
       description: 'A deathlord who commands corpses and drains the living.',
       stats: {
-        health: 171,
-        armor: 3,
-        speed: 4,
+        health: 38,
+        armor: 2,
+        speed: 3,
         energy: 1,
-        spellPower: 4
+        spellPower: 2
       },
       spells: {
         front: { id: 'level30GraveCurse', cost: 3, casts: 5 },
@@ -1037,11 +1052,11 @@ export const BOSSES = {
       title: 'The Worldflame',
       description: 'An ancient dragon whose breath ignites the world itself.',
       stats: {
-        health: 192,
-        armor: 4,
-        speed: 4,
+        health: 38,
+        armor: 3,
+        speed: 3,
         energy: 1,
-        spellPower: 4
+        spellPower: 2
       },
       spells: {
         front: { id: 'level30DragonFangs', cost: 2, casts: 6 },
@@ -1070,11 +1085,11 @@ export const BOSSES = {
         { speaker: 'Astral Nephilim', side: 'right', text: 'Still… enough of my rambling. My blade aches for glory, and my heart for the clash that follows. Tell me—will you satisfy my hunger for battle?' }
       ],
       stats: {
-        health: 142,
-        armor: 3,
+        health: 36,
+        armor: 2,
         speed: 3,
         energy: 1,
-        spellPower: 2
+        spellPower: 1
       },
       spells: {
         front: { id: 'level35AstralLance', cost: 2, casts: 8 },
@@ -1104,11 +1119,11 @@ export const BOSSES = {
         { speaker: 'The Boss', side: 'right', text: 'So tell me, challenger: will our clash awaken whatever humanity I have left… or will it drag the curse to the surface instead?' }
       ],
       stats: {
-        health: 128,
-        armor: 4,
-        speed: 5,
-        energy: 2,
-        spellPower: 5
+        health: 44,
+        armor: 3,
+        speed: 4,
+        energy: 1,
+        spellPower: 3
       },
       spells: {
         front: { id: 'level40Overrule', cost: 2, casts: 7 },
@@ -1123,11 +1138,11 @@ export const BOSSES = {
         description: 'His body falls, but his will refuses the grave.',
         imageOverride: '/images/heroes/bosses/boss_the_boss_ghost.webp',
         stats: {
-          health: 101,
+          health: 28,
           armor: 0,
-          speed: 5,
+          speed: 4,
           energy: 0,
-          spellPower: 5
+          spellPower: 3
         },
         spells: {
           front: { id: 'level40PhantomOverrule', cost: 2, casts: 4 },
@@ -1175,7 +1190,7 @@ export default {
   HERO_POOL_TIER_5,
   getHeroPoolForLevel,
   getEnemyAugmentCount,
-  getAIDifficultyForLevel,
+  getTowerRival,
   BOSSES,
   BOSS_EFFECTS,
   BOSS_SPELLS,

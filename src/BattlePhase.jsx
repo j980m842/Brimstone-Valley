@@ -2244,7 +2244,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
       }
     } else if (lastAction.type === 'bossSummon') {
       // The boss lights up, and its new minions appear glowing.
-      const lit = [lastAction.index, ...lastAction.summoned.map(m => m.index)].map(i => `p2:${i}`);
+      const lit = [`p2:${lastAction.index}`, ...lastAction.summoned.map(m => `${lastAction.inReserve ? 'p2Reserve' : 'p2'}:${m.index}`)];
       setEventsMap(prev => ({ ...prev, ...Object.fromEntries(lit.map(k => [k, [...(prev[k] || []), { kind: 'augment-glow' }]])) }));
       await sleep(scaleClientDelay(900));
       setEventsMap(prev => {
