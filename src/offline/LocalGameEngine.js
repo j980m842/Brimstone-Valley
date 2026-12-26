@@ -755,6 +755,14 @@ class LocalGameEngine {
       return;
     }
 
+    // While a round plays, its result is already in gameState. The screen only
+    // has the board as shown so far (it sends it when a first round is resumed),
+    // and taking that would undo whatever the round has left to show.
+    if (action && action.type === 'syncBattleState' && this.stepQueue && this.stepQueue.length) {
+      this._emit('syncBattleAck', { ok: true, requestId: action.requestId || null });
+      return;
+    }
+
     // A round left partway is already worked out: just play the rest.
     if (action && action.type === 'startRound' && this.resumingRound) {
       this._startResumedRound();
@@ -857,9 +865,10 @@ class LocalGameEngine {
     const summon = summonAfterRound(this.gameState);
     if (!summon) return;
     const p2Main = cloneForWire(this.gameState.p2Main);
-    steps.splice(steps.length - 1, 0, { type: 'bossSummon', seq: last.seq, ...summon, state: { ...last.state, p2Main } });
+    const p2Reserve = cloneForWire(this.gameState.p2Reserve);
+    steps.splice(steps.length - 1, 0, { type: 'bossSummon', seq: last.seq, ...summon, state: { ...last.state, p2Main, p2Reserve } });
     last.seq += 1;
-    last.state = { ...last.state, p2Main };
+    last.state = { ...last.state, p2Main, p2Reserve };
     this.gameState.lastAction = last;
   }
 

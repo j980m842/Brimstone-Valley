@@ -24,49 +24,69 @@ export function computePhoneUiScale(width, height) {
   return Math.max(0.45, Math.min(1, byWidth, byHeight));
 }
 
-export function usePhonePortrait() {
-  const [isPhone, setIsPhone] = useState(isPhonePortraitViewport);
+// A phone held sideways: wide, but too short for the laptop sizes.
+export function isPhoneLandscapeViewport() {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth > window.innerHeight && window.innerHeight <= 500;
+}
+
+// A phone either way up: heroes are moved by tapping, not dragging.
+export const isPhoneViewport = () => isPhonePortraitViewport() || isPhoneLandscapeViewport();
+
+// UI scale that fits the battle's row (eight tiles and the sign across, three
+// tiles high) with its instruction line below.
+export function computeLandscapeUiScale(width, height) {
+  const byWidth = (width - 150) / 1080;
+  const byHeight = (height - 150) / 400;
+  return Math.max(0.45, Math.min(1, byWidth, byHeight));
+}
+
+export const usePhonePortrait = () => useViewportCheck(isPhonePortraitViewport);
+
+function useViewportCheck(check) {
+  const [is, setIs] = useState(check);
   useEffect(() => {
-    const update = () => setIsPhone(isPhonePortraitViewport());
+    const update = () => setIs(check());
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
     };
-  }, []);
-  return isPhone;
+  }, [check]);
+  return is;
 }
 
-// Call once near the top of the app. While the viewport is a phone in
-// portrait, marks <html> with `phone-portrait` and sizes the UI to fit the
+// Call once near the top of the app. While the viewport is a phone, marks
+// <html> with `phone-portrait` or `phone-landscape` and sizes the UI to fit the
 // screen; the player's own UI scale setting applies again otherwise.
 export function usePhoneLayoutRoot() {
   const isPhone = usePhonePortrait();
+  const isSideways = useViewportCheck(isPhoneLandscapeViewport);
   useEffect(() => {
     const html = document.documentElement;
     const clear = () => {
-      html.classList.remove('phone-portrait');
+      html.classList.remove('phone-portrait', 'phone-landscape');
       html.style.removeProperty('--ui-scale');
       html.style.removeProperty('--tile-size');
     };
-    if (!isPhone) {
+    if (!isPhone && !isSideways) {
       clear();
       return undefined;
     }
     const apply = () => {
-      const scale = computePhoneUiScale(window.innerWidth, window.innerHeight);
+      const scale = (isPhone ? computePhoneUiScale : computeLandscapeUiScale)(window.innerWidth, window.innerHeight);
       html.style.setProperty('--ui-scale', scale.toFixed(3));
       html.style.setProperty('--tile-size', 'calc(120px * var(--ui-scale))');
     };
-    html.classList.add('phone-portrait');
+    html.classList.add(isPhone ? 'phone-portrait' : 'phone-landscape');
     apply();
     window.addEventListener('resize', apply);
     return () => {
       window.removeEventListener('resize', apply);
       clear();
     };
-  }, [isPhone]);
+  }, [isPhone, isSideways]);
   return isPhone;
 }
 

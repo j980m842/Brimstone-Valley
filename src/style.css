@@ -1335,22 +1335,22 @@ html.phone-portrait body {
   padding: 4px 2px;
   min-width: 0;
 }
-/* Effect icons sit on the tile instead of in a column beside it */
-.battle-portrait .bp-tile-row { position: relative; }
-.battle-portrait .db-effects-column {
+/* Effect icons sit on the tile, whichever way the board is laid out */
+.battle-phase .bp-tile-row { position: relative; }
+.battle-phase .db-effects-column {
   position: absolute;
   top: 18%;
   right: 2px;
   z-index: 4;
   gap: 1px;
 }
-.battle-portrait .db-effect-slot {
+.battle-phase .db-effect-slot {
   width: calc(var(--tile-size) * 0.2);
   height: calc(var(--tile-size) * 0.2);
   border: none;
 }
-.battle-portrait .db-effect-slot img { width: 100% !important; height: 100% !important; }
-.battle-portrait .db-effect-slot-empty { display: none !important; }
+.battle-phase .db-effect-slot img { width: 100% !important; height: 100% !important; }
+.battle-phase .db-effect-slot-empty { display: none !important; }
 /* Hover lift sticks after a tap on touch screens */
 .battle-portrait .db-tile-highlight-over { transform: none; background: transparent; }
 
@@ -3643,6 +3643,13 @@ button.map-badge:hover { filter: brightness(1.15); }
 .run-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 22px; width: min(620px, 100%); }
 .run-btn { width: auto; flex: 1 1 140px; max-width: 300px; min-height: 52px; font-size: clamp(0.85rem, 3.6vw, 1.05rem); }
 .run-panel .run-btn { width: 100%; flex: none; max-width: 340px; }
+/* The buttons stay in reach at the bottom while the page scrolls under them. */
+.run-screen > .run-actions { position: sticky; bottom: 0; z-index: 5; align-self: stretch; width: auto; margin: 0 -12px; box-sizing: border-box; padding: 12px max(12px, calc((100% - 620px) / 2)) calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(10, 8, 8, 0), rgba(10, 8, 8, 0.92) 32%); }
+.run-screen:has(> .run-actions) { padding-bottom: 0; overflow-x: hidden; }
+html.phone-portrait .run-screen > .run-actions, html.phone-landscape .run-screen > .run-actions { margin-top: auto; }
+.run-split { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.run-split > .run-panel { box-sizing: border-box; }
+.run-hint { min-height: 1.4em; font-size: 0.98rem; font-weight: 700; line-height: 1.4; letter-spacing: 0.03em; text-align: center; color: #f0d898; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
 .run-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
 .run-stats > div { flex: 1 1 70px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.32); text-align: center; }
 .run-stats:has(> :nth-child(4)) > div { flex-basis: 40%; }
@@ -3703,9 +3710,31 @@ button.map-badge:hover { filter: brightness(1.15); }
 .run-aug b { color: var(--tier-ink); margin-right: 4px; }
 .run-aug-x { flex: none; width: 30px; height: 30px; margin: -3px -6px -3px 0; padding: 0; border: none; background: none; color: #ffb59c; font-size: 0.9rem; cursor: pointer; }
 .run-carry { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; box-sizing: border-box; border-radius: 4px; background: rgba(0, 0, 0, 0.3); }
+/* Choosing who gets an augment: the whole row is the choice. */
+.run-carries { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.run-carry--tap { cursor: pointer; transition: transform 140ms ease, box-shadow 160ms ease, filter 160ms ease, background 160ms ease; }
+.run-carry--dim { filter: grayscale(0.5) brightness(0.6); }
+.run-carry--picked { position: relative; z-index: 2; transform: scale(1.02); background: linear-gradient(90deg, #b5822c, #5e3f12); box-shadow: 0 0 22px 5px rgba(255, 200, 90, 0.6); }
+.run-carry--picked .run-carry-head { color: #fff6dc; font-weight: 700; }
+.run-boons--chosen { flex-direction: column; align-items: center; gap: 10px; }
+.run-boons--chosen .run-boon { flex: none; width: 100%; min-height: 0; padding: 10px 16px; }
+.run-boon-change { flex: none; min-height: 40px !important; padding-top: 4px; padding-bottom: 4px; font-size: 0.85rem; }
 .run-carry-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .run-carry-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: #f0d898; }
 .run-carry .run-note { text-align: left; }
+
+/* Held sideways there is little height: panels go side by side. */
+html.phone-landscape .run-screen { gap: 8px !important; padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+html.phone-landscape .run-title { font-size: 1.3rem; }
+html.phone-landscape .run-split { flex-direction: row; align-items: flex-start; justify-content: center; }
+html.phone-landscape .run-split > .run-panel { flex: 1 1 0; min-width: 0; padding: 10px; gap: 8px; }
+html.phone-landscape .run-screen > .run-actions { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+html.phone-landscape .run-btn { min-height: 42px; }
+html.phone-landscape .run-carries { display: grid; grid-template-columns: 1fr 1fr; }
+
+html.phone-landscape .draft-board-root { --tile-size: 58px; --ui-scale: 0.48; }
+
+html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
 
 /* Relic Hunt: kingdoms and the road */
 .run-kingdoms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; width: min(900px, 100%); }

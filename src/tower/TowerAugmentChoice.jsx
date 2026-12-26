@@ -5,13 +5,12 @@ import React, { useState, useEffect } from 'react';
 import { HEROES } from '../heroes.js';
 import { getRandomAugments, AUGMENTS } from './augments.js';
 import { addAugmentToHero, saveTowerRun, getAugmentCap, removeAugmentFromHero } from './towerState.js';
-import { RunScreen, RunPanel, RunActions, RunButton, HeroRow, HeroPick, BoonCard, AugmentList, HOLD_HINT } from '../components/RunParts.jsx';
+import { RunScreen, RunPanel, RunActions, RunButton, RunConfirm, HeroRow, HeroPick, BoonCard, AugmentList, HOLD_HINT } from '../components/RunParts.jsx';
 
-export default function TowerAugmentChoice({ runState, onConfirm, onSkip, onExit }) {
+export default function TowerAugmentChoice({ runState, onConfirm, onSkip }) {
   const [selectedAugment, setSelectedAugment] = useState(null);
   const [selectedHeroIndex, setSelectedHeroIndex] = useState(null);
-  const [augmentApplied, setAugmentApplied] = useState(false);
-  const [appliedRunState, setAppliedRunState] = useState(null);
+  const [askSkip, setAskSkip] = useState(false);
   const [augmentChoices, setAugmentChoices] = useState(() => (
     Array.isArray(runState?.pendingAugmentChoice) ? runState.pendingAugmentChoice : []
   ));
@@ -69,40 +68,21 @@ export default function TowerAugmentChoice({ runState, onConfirm, onSkip, onExit
 
   const handleConfirm = () => {
     if (selectedAugment === null || selectedHeroIndex === null) return;
-    
     const updatedRun = addAugmentToHero(runState, selectedHeroIndex, selectedAugment.id, selectedAugment.rolledValue ?? null);
     saveTowerRun(updatedRun);
-    
-    // Show continue/exit options
-    setAppliedRunState(updatedRun);
-    setAugmentApplied(true);
-  };
-
-  const handleSkip = () => {
-    // Show continue/exit options without applying augment
-    setAppliedRunState(runState);
-    setAugmentApplied(true);
+    if (onConfirm) onConfirm(updatedRun);
   };
 
   const handleRemoveAugment = (heroIndex, augmentIndex) => {
     try {
-      const updated = removeAugmentFromHero(runState, heroIndex, augmentIndex);
+      removeAugmentFromHero(runState, heroIndex, augmentIndex);
       setRefreshNonce(v => v + 1);
-      setAppliedRunState(updated);
       if (selectedHeroIndex === heroIndex && !canHeroReceiveAugment(heroIndex)) {
         setSelectedHeroIndex(null);
       }
     } catch (e) {
       console.error('Failed to remove augment:', e);
     }
-  };
-
-  const handleContinue = () => {
-    if (onConfirm) onConfirm(appliedRunState || runState);
-  };
-
-  const handleExitToMenu = () => {
-    if (onExit) onExit(appliedRunState || runState);
   };
 
   const formatEffectText = (augment) => {
@@ -115,24 +95,15 @@ export default function TowerAugmentChoice({ runState, onConfirm, onSkip, onExit
     return '';
   };
 
-  // Show continue/exit screen after augment applied/skipped
-  if (augmentApplied) {
-    return (
-      <RunScreen mode="tower" center title={`Level ${runState.currentLevel} Complete`} lead={selectedAugment ? `${selectedAugment.name} applied` : 'Augment skipped'}>
-        <RunPanel title="Next: recruit a hero">
-          <RunButton onClick={handleContinue}>Continue</RunButton>
-          <RunButton quiet onClick={handleExitToMenu}>Save &amp; Exit</RunButton>
-        </RunPanel>
-      </RunScreen>
-    );
-  }
+  const target = selectedHeroIndex !== null ? getHeroById(heroEntries[selectedHeroIndex]?.heroId) : null;
 
   // No corner exit here: the only ways on are to take an augment or skip it,
   // and a stray tap must not cost the reward.
   return (
-    <RunScreen mode="tower" title="Victory" lead={`Level ${runState.currentLevel} cleared. Choose an augment.`}>
-      <div className="run-boons">
-        {augmentChoices.map((augment) => (
+    <RunScreen mode="tower" title="Victory" lead={selectedAugment ? null : `Level ${runState.currentLevel} cleared. Choose an augment.`}>
+      {/* Once one is chosen the others step aside; tapping it brings them back. */}
+      <div className={`run-boons${selectedAugment ? ' run-boons--chosen' : ''}`}>
+        {augmentChoices.filter((a) => !selectedAugment || a.id === selectedAugment.id).map((augment) => (
           <BoonCard
             key={augment.id}
             name={augment.name}
@@ -142,34 +113,42 @@ export default function TowerAugmentChoice({ runState, onConfirm, onSkip, onExit
             onClick={() => handleAugmentSelect(augment)}
           />
         ))}
+        {selectedAugment ? <RunButton quiet className="run-boon-change" onClick={() => setSelectedAugment(null)}>Change</RunButton> : null}
       </div>
 
       {selectedAugment ? (
-        <RunPanel title={`Who gets ${selectedAugment.name}?`}>
-          {heroEntries.map((entry, idx) => {
-            const hero = getHeroById(entry.heroId);
-            if (!hero) return null;
-            const heroAugments = Array.isArray(entry?.augments) ? entry.augments : [];
-            return (
-              <div key={idx} className="run-carry">
-                <HeroRow>
-                  <HeroPick hero={hero} augments={heroAugments} picked={selectedHeroIndex === idx} dim={!canHeroReceiveAugment(idx)} onClick={() => handleHeroSelect(idx)} />
-                </HeroRow>
-                <div className="run-carry-info">
-                  <div className="run-carry-head"><span>{hero.name}</span><span>{getHeroAugmentCount(idx)}/{getAugmentCap(runState)}</span></div>
-                  <AugmentList augments={heroAugments} onRemove={(augIdx) => handleRemoveAugment(idx, augIdx)} empty="No augments yet" />
+        <RunPanel title="Who gets it?">
+          <div className="run-carries">
+            {heroEntries.map((entry, idx) => {
+              const hero = getHeroById(entry.heroId);
+              if (!hero) return null;
+              const heroAugments = Array.isArray(entry?.augments) ? entry.augments : [];
+              const open = canHeroReceiveAugment(idx);
+              const picked = selectedHeroIndex === idx;
+              return (
+                <div key={idx} className={`run-carry run-carry--tap${picked ? ' run-carry--picked' : ''}${!open || (target && !picked) ? ' run-carry--dim' : ''}`} onClick={() => handleHeroSelect(idx)}>
+                  <HeroRow>
+                    <HeroPick hero={hero} augments={heroAugments} picked={picked} onClick={(e) => { e.stopPropagation(); handleHeroSelect(idx); }} />
+                  </HeroRow>
+                  <div className="run-carry-info">
+                    <div className="run-carry-head"><span>{hero.name}</span><span>{open ? '' : 'Full '}{getHeroAugmentCount(idx)}/{getAugmentCap(runState)}</span></div>
+                    <AugmentList augments={heroAugments} onRemove={(augIdx) => handleRemoveAugment(idx, augIdx)} empty="No augments yet" />
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
           <div className="run-note">{HOLD_HINT}</div>
         </RunPanel>
       ) : null}
 
       <RunActions>
-        <RunButton quiet onClick={handleSkip}>Skip Augment</RunButton>
-        <RunButton onClick={handleConfirm} disabled={selectedAugment === null || selectedHeroIndex === null}>Apply Augment</RunButton>
+        <RunButton quiet onClick={() => setAskSkip(true)}>Skip</RunButton>
+        <RunButton onClick={handleConfirm} disabled={!selectedAugment || !target}>{selectedAugment && target ? `Give to ${target.name}` : 'Continue'}</RunButton>
       </RunActions>
+      {askSkip ? (
+        <RunConfirm title="Skip the Augment?" text="You won't get another until you clear the next level." yes="Skip" no="Back" onYes={() => onSkip && onSkip(runState)} onNo={() => setAskSkip(false)} />
+      ) : null}
     </RunScreen>
   );
 }

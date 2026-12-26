@@ -74,19 +74,20 @@ export const BOSS_MINIONS = {
   boss_the_boss: ['shattered', 'shatteredArcher'],
 };
 
-// Bosses whose minions hit harder than others of their level: extra Spell Power.
-export const MINION_POWER = { boss_sanctified_hierophant: 2, boss_the_boss: 3 };
-
 // Enemies on the board, boss included.
-export const bossBoardSize = (level) => (level <= 10 ? 3 : level <= 25 ? 4 : 5);
+export const bossBoardSize = (level) => (level <= 5 ? 4 : 5);
+// From here up, minions wait in reserve first: two are there from the start, and
+// new ones arrive there, so you can see them coming before they step in.
+const RESERVE_LEVEL = 11;
+const MINIONS_IN_RESERVE = 2;
 // How many fallen minions a boss replaces after each round.
 const SUMMONS_PER_ROUND = 1;
 
-export function createMinion(type, level, power = 0) {
+export function createMinion(type, level) {
   const m = MINIONS[type];
   const tier = Math.max(0, Math.round(level / 5) - 1);
-  const health = Math.min(15, Math.round(m.health * (1 + 0.12 * tier)));
-  const spellPower = Math.floor(tier / 3) + power;
+  const health = m.health + Math.min(8, 2 * tier);
+  const spellPower = Math.min(3, Math.ceil(tier / 2));
   const slot = ([id, cost, casts]) => ({ id, cost, casts });
   return {
     id: `minion_${type}`,
@@ -107,12 +108,13 @@ export function createMinion(type, level, power = 0) {
 // game was closed and reopened.
 export function bossSummons(bossId, level) {
   const types = BOSS_MINIONS[bossId];
-  return types ? { types, level, size: bossBoardSize(level), perRound: SUMMONS_PER_ROUND, power: MINION_POWER[bossId] || 0 } : null;
+  return types ? { types, level, size: bossBoardSize(level), perRound: SUMMONS_PER_ROUND, reserve: level >= RESERVE_LEVEL ? MINIONS_IN_RESERVE : 0 } : null;
 }
 
 export function summonsText(summons) {
   const names = summons.types.map((t) => MINIONS[t].name).join(' and ');
-  return `Starts with ${summons.size - 1} minions (${names}). After each round, it summons one to replace a fallen minion.`;
+  const waiting = summons.reserve ? `, and ${summons.reserve} more in reserve` : '';
+  return `Starts with ${summons.size - 1} minions (${names})${waiting}. After each round, it summons one to replace a fallen minion${waiting ? ', into reserve' : ''}.`;
 }
 
 const alive = (t) => !!(t && t.hero && !t._dead && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0));
@@ -133,20 +135,23 @@ function pickTile(board, row, bossIndex) {
   return -1;
 }
 
-// Puts up to `max` minions on the board and returns [{ name, index }].
-function fillBoard(board, summons, bossIndex, max, reserve = []) {
+// Puts up to `max` minions on the board (or in reserve) and returns
+// [{ name, index }].
+function fillBoard(board, summons, bossIndex, max, reserve = [], toReserve = false) {
+  const size = summons.size + (toReserve ? summons.reserve : 0);
+  const into = toReserve ? reserve : board;
   const placed = [];
   while (placed.length < max) {
     const living = [...board, ...reserve].filter(alive);
-    if (living.length >= summons.size) break;
+    if (living.length >= size) break;
     // The type there are fewest of comes next.
     const count = (type) => living.filter((t) => t.hero.minionType === type).length;
     const type = [...summons.types].sort((a, b) => count(a) - count(b))[0];
-    const hero = createMinion(type, summons.level, summons.power);
-    const index = pickTile(board, MINIONS[type].row, bossIndex);
+    const hero = createMinion(type, summons.level);
+    const index = toReserve ? reserve.findIndex((t) => !alive(t)) : pickTile(board, MINIONS[type].row, bossIndex);
     if (index < 0) break;
-    board[index] = {
-      ...(board[index] || {}),
+    into[index] = {
+      ...(into[index] || {}),
       hero,
       _dead: false,
       effects: [],
@@ -169,18 +174,22 @@ function fillBoard(board, summons, bossIndex, max, reserve = []) {
 const bossOn = (board) => (board || []).findIndex((t) => alive(t) && t.hero._summons);
 
 // The board as the battle starts.
-export function fillBossBoard(board) {
+export function fillBossBoard(board, reserve = []) {
   const at = bossOn(board);
-  if (at >= 0) fillBoard(board, board[at].hero._summons, at, board[at].hero._summons.size);
+  if (at < 0) return board;
+  const summons = board[at].hero._summons;
+  fillBoard(board, summons, at, summons.size);
+  if (summons.reserve) fillBoard(board, summons, at, summons.reserve, reserve, true);
   return board;
 }
 
-// After a round: a living boss replaces fallen minions. Changes state.p2Main
-// and returns { boss, index, summoned } or null.
+// After a round: a living boss replaces fallen minions. Changes state.p2Main (or
+// state.p2Reserve) and returns { boss, index, summoned, inReserve } or null.
 export function summonAfterRound(state) {
   const at = bossOn(state && state.p2Main);
   if (at < 0) return null;
   const { hero } = state.p2Main[at];
-  const summoned = fillBoard(state.p2Main, hero._summons, at, hero._summons.perRound, state.p2Reserve || []);
-  return summoned.length ? { boss: hero.name, index: at, summoned } : null;
+  const inReserve = !!hero._summons.reserve;
+  const summoned = fillBoard(state.p2Main, hero._summons, at, hero._summons.perRound, state.p2Reserve || [], inReserve);
+  return summoned.length ? { boss: hero.name, index: at, summoned, inReserve } : null;
 }

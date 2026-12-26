@@ -10,7 +10,9 @@ import { createRunSocket, openRunBattle, startRunBattle, clearRunBattle } from '
 import { makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { towerPositionToIndex, indexToRow } from '../targeting.js';
 import { 
-  generateEnemyTeam, 
+  applyTowerEffectsToTile,
+  draftEnemyTeam,
+  enemyBoards,
   generateBossLevel, 
   getPlayerHeroesForBattle,
   generateAugmentChoices,
@@ -31,11 +33,11 @@ import { SPELLS } from '../spells.js';
 import getAssetPath from '../utils/assetPath.js';
 import TowerAugmentChoice from './TowerAugmentChoice.jsx';
 import { fillBossBoard } from './bossMinions.js';
+import { getTowerRival } from './towerLevels.js';
 import TowerRecruitChoice from './TowerRecruitChoice.jsx';
 import { RunScreen, RunPanel, RunButton, RunStats } from '../components/RunParts.jsx';
 
 const keyedDialogueSpriteCache = new Map();
-const TOWER_AI_DIFFICULTY = 'easy-plus';
 
 function ChromaKeyImage({ src, alt, className, style, enabled = false, tolerance = BG_TRANSPARENCY_TOLERANCE }) {
   const rawSrc = getAssetPath(encodeURI(src || ''));
@@ -207,7 +209,10 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     }
   }, [phase, socket, runState]);
 
-  const prepareBattle = () => {
+  const draftingRef = useRef(null);
+  useEffect(() => () => { draftingRef.current = null; }, []);
+
+  const prepareBattle = async () => {
     if (!socket) return;
     setGameState(null);
     
@@ -231,32 +236,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         return;
       }
     }
-
-    const applyTowerEffectsToTile = (tile) => {
-      if (!tile || !tile.hero) return;
-      const towerEffects = tile.hero._towerEffects;
-      if (!Array.isArray(towerEffects) || towerEffects.length === 0) return;
-
-      const basePassives = (tile.hero && Array.isArray(tile.hero.passives))
-        ? tile.hero.passives.map(e => (e ? { ...e } : e))
-        : [];
-
-      if (!tile._passives) {
-        tile._passives = basePassives.filter(Boolean);
-      }
-
-      towerEffects.forEach(effect => {
-        if (!effect) return;
-        const cloned = { ...effect };
-        if (cloned.kind === 'passive') {
-          tile._passives = tile._passives || [];
-          tile._passives.push(cloned);
-          return;
-        }
-        tile.effects = tile.effects || [];
-        tile.effects.push(cloned);
-      });
-    };
 
     // Get player heroes with augments applied
     const playerHeroes = getPlayerHeroesForBattle(runState);
@@ -389,14 +368,13 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         p2Main[bossIndex].effects = bossData.boss._startingEffects.map(e => (e ? { ...e } : e)).filter(Boolean);
       }
       applyTowerEffectsToTile(p2Main[bossIndex]);
-      fillBossBoard(p2Main);
-      // Empty reserve slots for boss
       const p2Reserve = makeReserve('p2');
+      fillBossBoard(p2Main, p2Reserve);
       const bossDialogue = Array.isArray(bossData?.bossConfig?.preFightDialogue)
         ? bossData.bossConfig.preFightDialogue
         : [];
       begin({ p2Main, p2Reserve }, {
-        aiDifficulty: TOWER_AI_DIFFICULTY,
+        aiDifficulty: getTowerRival(level),
         level: level,
         isBoss: true,
         bossId: bossData?.bossConfig?.id || null,
@@ -408,29 +386,15 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         }
       }, bossDialogue);
     } else {
-      const teamData = generateEnemyTeam(level, { playerMainBoard: p1Main });
+      // High up the enemy drafts against your team first, which takes a moment.
+      const drafting = { battleId };
+      draftingRef.current = drafting;
+      const teamData = await draftEnemyTeam(level, p1Main, p1Reserve);
+      if (draftingRef.current !== drafting) return; // left, or started over
       const fixedBattleMeta = teamData.fixedBattle || null;
-      // Convert to board format: { hero, boardName, index }
-      const p2Main = makeEmptyMain('p2');
-      teamData.mainBoard.forEach(entry => {
-        const battleIndex = towerPositionToIndex(entry.position, 'p2');
-        if (battleIndex !== null && battleIndex >= 0 && battleIndex < 9) {
-          p2Main[battleIndex].hero = entry.hero;
-          applyTowerEffectsToTile(p2Main[battleIndex]);
-        }
-      });
-      // Reserve slots for enemy team
-      const p2Reserve = makeReserve('p2');
-      if (p2Reserve[0]) {
-        p2Reserve[0].hero = teamData.reserve?.[0] || null;
-        applyTowerEffectsToTile(p2Reserve[0]);
-      }
-      if (p2Reserve[1]) {
-        p2Reserve[1].hero = teamData.reserve?.[1] || null;
-        applyTowerEffectsToTile(p2Reserve[1]);
-      }
+      const { p2Main, p2Reserve } = enemyBoards(teamData);
       begin({ p2Main, p2Reserve }, {
-        aiDifficulty: TOWER_AI_DIFFICULTY,
+        aiDifficulty: getTowerRival(level),
         level: level,
         isBoss: false,
         bossId: null,
@@ -552,17 +516,10 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
 
   const handleAugmentSkip = (currentRun) => {
     // Proceed to recruit even if augment is skipped
-    const nextRun = { ...currentRun, pendingRecruitChoice: true };
+    const nextRun = { ...currentRun, pendingAugmentChoice: null, pendingRecruitChoice: true };
     saveTowerRun(nextRun);
     setRunState(nextRun);
     setPhase(PHASE.RECRUIT_CHOICE);
-  };
-
-  const handleAugmentExit = (currentRun) => {
-    // Save progress and keep recruit pending for next session
-    const nextRun = { ...currentRun, pendingRecruitChoice: true };
-    saveTowerRun(nextRun);
-    if (onExit) onExit();
   };
 
   const handleRecruitConfirm = (updatedRun) => {
@@ -766,7 +723,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         runState={runState}
         onConfirm={handleAugmentConfirm}
         onSkip={handleAugmentSkip}
-        onExit={handleAugmentExit}
       />
     );
   }

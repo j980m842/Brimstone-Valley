@@ -1,163 +1,122 @@
 // src/tower/TowerHeroDraft.jsx
-// Initial draft: pick 3 heroes from 10 random options
+// Initial draft: pick 3 heroes from 10 and place them, like the draft in a
+// normal game: choose a hero, then the tile they stand on.
 
 import React, { useMemo, useState } from 'react';
 import { HEROES } from '../heroes.js';
 import { setSelectedHeroes, saveTowerRun } from './towerState.js';
 import { startingOffer } from '../unlocks/heroOffers.js';
 import { indexToTowerPosition } from '../targeting.js';
-import { RunScreen, RunPanel, RunActions, RunButton, HeroRow, HeroPick, PartyBoard, HOLD_HINT } from '../components/RunParts.jsx';
+import { RunScreen, RunPanel, RunSplit, RunActions, RunButton, HeroRow, HeroPick, PartyBoard, HOLD_HINT } from '../components/RunParts.jsx';
+
+const TEAM = 3;
+const RESERVE = 9; // spots 0-8 are the board, 9 and 10 the reserve
 
 export default function TowerHeroDraft({ runState, onConfirm, onBack }) {
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [boardPositions, setBoardPositions] = useState(Array(9).fill(null));
-  const [reserveHeroes, setReserveHeroes] = useState([]);
-  const [selectedHeroId, setSelectedHeroId] = useState(null);
+  const [spots, setSpots] = useState(() => Array(11).fill(null));
+  const [chosenId, setChosenId] = useState(null);
 
   // Your unlocked heroes. The same ones stay on offer until a team is chosen.
   const heroOptions = useMemo(() => startingOffer('tower', 10), [runState?.startedAt]);
 
-  const toggleSelect = (heroId) => {
-    setSelectedIds(prev => {
-      if (prev.includes(heroId)) {
-        // Remove hero from selection and any placement
-        setBoardPositions(current => current.map(id => (id === heroId ? null : id)));
-        setReserveHeroes(current => current.filter(id => id !== heroId));
-        if (selectedHeroId === heroId) setSelectedHeroId(null);
-        return prev.filter(id => id !== heroId);
-      }
-      if (prev.length >= 3) return prev;
-      setReserveHeroes(current => {
-        if (current.length >= 2 && !current.includes(heroId)) {
-          setBoardPositions(board => {
-            const next = [...board];
-            if (next.indexOf(heroId) === -1) {
-              const openIdx = next.findIndex(id => id === null);
-              if (openIdx >= 0) next[openIdx] = heroId;
-            }
-            return next;
-          });
-          return current;
-        }
-        return current.includes(heroId) ? current : [...current, heroId];
-      });
-      return [...prev, heroId];
-    });
-  };
-
   const getHeroById = (id) => HEROES.find(h => h.id === id);
+  const placed = spots.filter(Boolean).length;
+  const full = placed >= TEAM;
+  const chosenIsPlaced = chosenId !== null && spots.includes(chosenId);
+  const chosen = chosenId !== null ? getHeroById(chosenId) : null;
 
-  const handleBoardSlotClick = (position) => {
-    if (selectedHeroId === null) {
-      const heroId = boardPositions[position];
-      if (heroId) setSelectedHeroId(heroId);
-      return;
-    }
-
-    const currentHeroId = boardPositions[position];
-    setBoardPositions(prev => {
-      const next = [...prev];
-      const oldPos = next.indexOf(selectedHeroId);
-      if (oldPos >= 0) next[oldPos] = null;
-      if (currentHeroId && currentHeroId !== selectedHeroId) {
-        if (oldPos >= 0) {
-          next[oldPos] = currentHeroId;
-        } else {
-          setReserveHeroes(current => [...current.filter(id => id !== selectedHeroId), currentHeroId]);
-        }
-      }
-      next[position] = selectedHeroId;
-      return next;
-    });
-
-    setReserveHeroes(prev => prev.filter(id => id !== selectedHeroId));
-    setSelectedHeroId(null);
+  // A hero on the board swaps places; a new one takes the spot, and whoever
+  // stood there goes back to the choices.
+  const canPlace = (heroId, spot) => heroId !== null && (spots.includes(heroId) || !full || !!spots[spot]);
+  const place = (heroId, spot) => {
+    if (!canPlace(heroId, spot)) return;
+    const next = [...spots];
+    const from = next.indexOf(heroId);
+    if (from >= 0) next[from] = next[spot];
+    next[spot] = heroId;
+    setSpots(next);
+    setChosenId(null);
   };
 
-  const handleReserveClick = (slotIndex) => {
-    if (selectedHeroId === null) {
-      const heroId = reserveHeroes[slotIndex];
-      if (heroId) setSelectedHeroId(heroId);
-      return;
-    }
-    if (!reserveHeroes.includes(selectedHeroId) && reserveHeroes.length >= 2) {
-      return;
-    }
-
-    setBoardPositions(prev => {
-      const next = [...prev];
-      const oldPos = next.indexOf(selectedHeroId);
-      if (oldPos >= 0) next[oldPos] = null;
-      return next;
-    });
-
-    setReserveHeroes(prev => {
-      const next = prev.filter(id => id !== selectedHeroId);
-      next.push(selectedHeroId);
-      return next.slice(0, 2);
-    });
-
-    setSelectedHeroId(null);
+  const tapOption = (heroId) => {
+    if (spots.includes(heroId)) {
+      // Already placed: take them back off.
+      setSpots(spots.map(id => (id === heroId ? null : id)));
+      setChosenId(null);
+    } else setChosenId(chosenId === heroId ? null : heroId);
   };
+
+  const tapSpot = (spot) => {
+    if (chosenId === null) { if (spots[spot]) setChosenId(spots[spot]); return; }
+    if (spots[spot] === chosenId) { setChosenId(null); return; }
+    place(chosenId, spot);
+  };
+
+  const dragFrom = (heroId) => ({
+    draggable: !!heroId,
+    onDragStart: (e) => {
+      if (!heroId) return;
+      setChosenId(heroId);
+      if (e.dataTransfer) { e.dataTransfer.setData('text/plain', String(heroId)); e.dataTransfer.effectAllowed = 'move'; }
+    },
+    onDragEnd: () => setChosenId(null),
+  });
+
+  const cellFor = (spot) => {
+    const hero = spots[spot] ? getHeroById(spots[spot]) : null;
+    return {
+      hero,
+      picked: !!hero && chosenId === hero.id,
+      lit: chosenId !== null && chosenId !== spots[spot] && canPlace(chosenId, spot) && (!hero || (full && !chosenIsPlaced)),
+      onClick: () => tapSpot(spot),
+      dnd: {
+        ...dragFrom(spots[spot]),
+        onDragOver: (e) => { if (canPlace(chosenId, spot)) e.preventDefault(); },
+        onDrop: (e) => { e.preventDefault(); if (chosenId !== null) place(chosenId, spot); },
+      },
+    };
+  };
+
+  const onBoard = spots.slice(0, RESERVE).some(Boolean);
+  const ready = full && onBoard;
 
   const handleConfirm = () => {
-    if (selectedIds.length !== 3) return;
-    const heroSelections = selectedIds.map(heroId => ({
-      heroId,
-      position: boardPositions.indexOf(heroId) >= 0 ? boardPositions.indexOf(heroId) : null
-    }));
+    if (!ready) return;
+    const heroSelections = spots
+      .map((heroId, spot) => ({ heroId, position: spot < RESERVE ? spot : null }))
+      .filter(s => s.heroId);
     const updatedRun = setSelectedHeroes(runState, heroSelections);
     saveTowerRun(updatedRun);
     onConfirm && onConfirm(updatedRun);
   };
 
-  const ready = selectedIds.length === 3 && !boardPositions.every(p => p === null);
+  let hint = `Choose hero ${placed + 1} of ${TEAM}`;
+  if (chosen && full && !chosenIsPlaced) hint = `Tap who ${chosen.name} replaces`;
+  else if (chosen) hint = `Tap a tile for ${chosen.name}`;
+  else if (full && !onBoard) hint = 'At least one hero must be on the board';
+  else if (full) hint = 'Your team is ready';
 
   return (
-    <RunScreen mode="tower" title="Choose 3 Champions" lead={`${selectedIds.length} of 3 chosen. ${HOLD_HINT}`} onExit={onBack}>
-      <RunPanel>
-        <HeroRow>
-          {heroOptions.map(hero => {
-            const isSelected = selectedIds.includes(hero.id);
-            const isDisabled = !isSelected && selectedIds.length >= 3;
-            return (
-              <HeroPick key={hero.id} hero={hero} picked={isSelected} dim={isDisabled} onClick={() => !isDisabled && toggleSelect(hero.id)} />
-            );
-          })}
-        </HeroRow>
-      </RunPanel>
+    <RunScreen mode="tower" title="Choose 3 Champions" lead={HOLD_HINT} onExit={onBack}>
+      <RunSplit>
+        <RunPanel>
+          <HeroRow>
+            {heroOptions.map(hero => (
+              <HeroPick key={hero.id} hero={hero} picked={chosenId === hero.id && !spots.includes(hero.id)} dim={spots.includes(hero.id)} onClick={() => tapOption(hero.id)} dnd={spots.includes(hero.id) ? null : dragFrom(hero.id)} />
+            ))}
+          </HeroRow>
+        </RunPanel>
 
-      <RunPanel title="Starting Positions">
-        <PartyBoard
-          cells={[0, 1, 2, 3, 4, 5, 6, 7, 8].map(displayIndex => {
-            const towerPos = indexToTowerPosition(displayIndex, 'p1');
-            const heroId = towerPos != null ? boardPositions[towerPos] : null;
-            const hero = heroId ? getHeroById(heroId) : null;
-            return {
-              hero,
-              picked: !!hero && selectedHeroId === heroId,
-              lit: selectedHeroId !== null && !hero,
-              onClick: () => towerPos != null && handleBoardSlotClick(towerPos),
-            };
-          })}
-          reserve={[0, 1].map(idx => {
-            const heroId = reserveHeroes[idx];
-            const hero = heroId ? getHeroById(heroId) : null;
-            return {
-              hero,
-              picked: !!hero && selectedHeroId === heroId,
-              lit: selectedHeroId !== null && !hero,
-              onClick: () => handleReserveClick(idx),
-            };
-          })}
-        />
-        <div className="run-note">
-          {selectedHeroId !== null ? 'Now tap a tile to place them.' : 'Tap a hero, then a tile. At least one must be on the board.'}
-        </div>
-      </RunPanel>
+        <RunPanel>
+          <div className="run-hint" aria-live="polite">{hint}</div>
+          <PartyBoard
+            cells={[0, 1, 2, 3, 4, 5, 6, 7, 8].map(displayIndex => cellFor(indexToTowerPosition(displayIndex, 'p1')))}
+            reserve={[cellFor(RESERVE), cellFor(RESERVE + 1)]}
+          />
+        </RunPanel>
+      </RunSplit>
 
       <RunActions>
-        {onBack ? <RunButton quiet onClick={onBack}>Back</RunButton> : null}
         <RunButton onClick={handleConfirm} disabled={!ready}>Begin Ascent</RunButton>
       </RunActions>
     </RunScreen>

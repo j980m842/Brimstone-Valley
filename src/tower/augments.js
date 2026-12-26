@@ -47,6 +47,16 @@ export function getAugmentTierWeight(tier, level) {
   return Math.max(1, Math.round(scaledWeight));
 }
 
+// Augments can't raise a hero's Armor past this. Heroes who start higher keep
+// what they have, and effects gained in battle can still go over it.
+export const AUGMENT_ARMOR_CAP = 4;
+const addArmor = (hero, value) => {
+  const base = Number(hero.armor || 0);
+  hero.armor = Math.max(base, Math.min(AUGMENT_ARMOR_CAP, base + value));
+  hero.currentArmor = hero.armor;
+};
+export const isArmorAugment = (id) => /^armorBoost/.test(String(id || ''));
+
 /**
  * Augments are hidden effects applied to heroes during tower runs.
  * They don't show in the battle UI but their effects are active.
@@ -117,47 +127,47 @@ export const AUGMENTS = {
   armorBoostSmall: {
     id: 'armorBoostSmall',
     name: 'Fortitude I',
-    description: '+{value} Armor',
+    description: '+{value} Armor (up to 4)',
     tier: 'common',
     type: 'stat',
     valueRange: [1, 1],
-    apply: (hero, value) => { hero.armor += value; hero.currentArmor = (hero.currentArmor || hero.armor) + value; }
+    apply: addArmor
   },
   armorBoostMedium: {
     id: 'armorBoostMedium',
     name: 'Fortitude II',
-    description: '+{value} Armor',
+    description: '+{value} Armor (up to 4)',
     tier: 'uncommon',
     type: 'stat',
     valueRange: [2, 2],
-    apply: (hero, value) => { hero.armor += value; hero.currentArmor = (hero.currentArmor || hero.armor) + value; }
+    apply: addArmor
   },
   armorBoostLarge: {
     id: 'armorBoostLarge',
     name: 'Fortitude III',
-    description: '+{value} Armor',
+    description: '+{value} Armor (up to 4)',
     tier: 'rare',
     type: 'stat',
     valueRange: [3, 3],
-    apply: (hero, value) => { hero.armor += value; hero.currentArmor = (hero.currentArmor || hero.armor) + value; }
+    apply: addArmor
   },
   armorBoostHuge: {
     id: 'armorBoostHuge',
     name: 'Fortitude IV',
-    description: '+{value} Armor',
+    description: '+{value} Armor (up to 4)',
     tier: 'epic',
     type: 'stat',
     valueRange: [4, 4],
-    apply: (hero, value) => { hero.armor += value; hero.currentArmor = (hero.currentArmor || hero.armor) + value; }
+    apply: addArmor
   },
   armorBoostMassive: {
     id: 'armorBoostMassive',
     name: 'Fortitude V',
-    description: '+{value} Armor',
+    description: '+{value} Armor (up to 4)',
     tier: 'legendary',
     type: 'stat',
     valueRange: [5, 5],
-    apply: (hero, value) => { hero.armor += value; hero.currentArmor = (hero.currentArmor || hero.armor) + value; }
+    apply: addArmor
   },
 
   // Speed augments

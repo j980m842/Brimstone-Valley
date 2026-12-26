@@ -1,7 +1,7 @@
 // src/tower/fixedBattles.js
-// Fixed tower encounters (enemy composition, slots, extra fixed augments, and pre-battle dialogue)
-// randomAugments: how many random augments the team also gets (left out: as many
-// as any other enemy team on that level, which is a lot for a hand-picked team).
+// Fixed tower encounters (enemy composition, slots and pre-battle dialogue)
+// randomAugments: how many random augments the team shares (left out: as many as
+// any other enemy team on that level).
 
 export const TOWER_FIXED_BATTLES = {
   3: {
@@ -21,19 +21,9 @@ export const TOWER_FIXED_BATTLES = {
   },
   8: {
     title: 'Cinder Procession',
-    randomAugments: 3,
     heroes: [
-      {
-        heroId: 'pyroID',
-        slot: 6,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'energyBoostMedium' },
-          { augmentId: 'allCastsLarge' },
-          { augmentId: 'periodicPulseI' }
-        ]
-      },
-      { heroId: 'greenDragonID', slot: 3, fixedAugments: [{ augmentId: 'speedBoostSmall' }] },
+      { heroId: 'pyroID', slot: 6 },
+      { heroId: 'greenDragonID', slot: 3 },
       { heroId: 'priestID', slot: 2 },
       { heroId: 'giantID', slot: 4 },
       { heroId: 'samuraiID', slot: 9 },
@@ -52,12 +42,13 @@ export const TOWER_FIXED_BATTLES = {
   },
   13: {
     title: 'Velvet Ambush',
+    randomAugments: 7,
     heroes: [
       { heroId: 'fireMageID', slot: 2 },
       { heroId: 'drunkardID', slot: 5 },
       { heroId: 'darkMageID', slot: 8 },
-      { heroId: 'shieldMaidenID', slot: 0, fixedAugments: [{ augmentId: 'healthBoostHuge' }] },
-      { heroId: 'werewolfID', slot: 3, fixedAugments: [{ augmentId: 'spellPowerBoostSmall' }] },
+      { heroId: 'shieldMaidenID', slot: 0 },
+      { heroId: 'werewolfID', slot: 3 },
       { heroId: 'ninjaID', slot: 9 },
       { heroId: 'sorceressID', slot: 10 }
     ],
@@ -72,13 +63,13 @@ export const TOWER_FIXED_BATTLES = {
   },
   18: {
     title: 'Choir of Ash',
-    randomAugments: 2,
+    randomAugments: 22,
     heroes: [
-      { heroId: 'angelID', slot: 0, fixedAugments: [{ augmentId: 'prayerAugmentII' }, { augmentId: 'healthBoostHuge' }] },
+      { heroId: 'angelID', slot: 0 },
       { heroId: 'fallenAngelID', slot: 4 },
-      { heroId: 'demonID', slot: 3, fixedAugments: [{ augmentId: 'spellPowerBoostMedium' }] },
-      { heroId: 'specterID', slot: 8, fixedAugments: [{ augmentId: 'ironForgeAugmentII' }] },
-      { heroId: 'necromancerID', slot: 5, fixedAugments: [{ augmentId: 'speedBoostMedium' }] },
+      { heroId: 'demonID', slot: 3 },
+      { heroId: 'specterID', slot: 8 },
+      { heroId: 'necromancerID', slot: 5 },
       { heroId: 'nephilimID', slot: 9 },
       { heroId: 'reaperID', slot: 10 }
     ],
@@ -93,41 +84,15 @@ export const TOWER_FIXED_BATTLES = {
   },
   23: {
     title: 'Wyrm Kennels',
-    randomAugments: 3,
+    randomAugments: 26,
     heroes: [
-      {
-        heroId: 'werewolfID',
-        slot: 2,
-        fixedAugments: [
-          { augmentId: 'ironForgeAugmentII' },
-          { augmentId: 'dexterityAugmentII' }
-        ]
-      },
-      {
-        heroId: 'vampireID',
-        slot: 7,
-        fixedAugments: [
-          { augmentId: 'healthBoostMedium' },
-          { augmentId: 'periodicPulseII' }
-        ]
-      },
-      { heroId: 'titanID', slot: 3, fixedAugments: [{ augmentId: 'armorBoostHuge' }] },
-      { heroId: 'dragonlingID', slot: 8, fixedAugments: [{ augmentId: 'healthBoostMedium' }] },
-      { heroId: 'giantID', slot: 4, fixedAugments: [{ augmentId: 'healthBoostHuge' }] },
-      {
-        heroId: 'dragonID',
-        slot: 9,
-        fixedAugments: [
-          { augmentId: 'retributionAugment' },
-        ]
-      },
-      {
-        heroId: 'greenDragonID',
-        slot: 10,
-        fixedAugments: [
-          { augmentId: 'periodicPulseII' },
-        ]
-      }
+      { heroId: 'werewolfID', slot: 2 },
+      { heroId: 'vampireID', slot: 7 },
+      { heroId: 'titanID', slot: 3 },
+      { heroId: 'dragonlingID', slot: 8 },
+      { heroId: 'giantID', slot: 4 },
+      { heroId: 'dragonID', slot: 9 },
+      { heroId: 'greenDragonID', slot: 10 }
     ],
     dialogue: [
       { speaker: 'Titan', side: 'right', text: 'No one has cleared this floor. No one. This is the pinnacle of the animal kingdom, and the wall still stands.' },
@@ -140,65 +105,15 @@ export const TOWER_FIXED_BATTLES = {
   },
   28: {
     title: 'Council of Mages',
-    randomAugments: 8,
+    randomAugments: 42,
     heroes: [
-      {
-        heroId: 'fireMageID',
-        slot: 7,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'armorBoostMedium' }
-        ]
-      },
-      {
-        heroId: 'darkMageID',
-        slot: 0,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'armorBoostMedium' }
-        ]
-      },
-      {
-        heroId: 'poisonMageID',
-        slot: 6,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'armorBoostMedium' },
-          { augmentId: 'periodicPulseII' }
-        ]
-      },
-      {
-        heroId: 'timeMageID',
-        slot: 4,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'armorBoostMedium' }
-        ]
-      },
-      {
-        heroId: 'lightningMageID',
-        slot: 8,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'armorBoostMedium' }
-        ]
-      },
-      {
-        heroId: 'iceMageID',
-        slot: 9,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'armorBoostMedium' }
-        ]
-      },
-      {
-        heroId: 'arcaneMageID',
-        slot: 10,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'armorBoostMedium' }
-        ]
-      }
+      { heroId: 'fireMageID', slot: 7 },
+      { heroId: 'darkMageID', slot: 0 },
+      { heroId: 'poisonMageID', slot: 6 },
+      { heroId: 'timeMageID', slot: 4 },
+      { heroId: 'lightningMageID', slot: 8 },
+      { heroId: 'iceMageID', slot: 9 },
+      { heroId: 'arcaneMageID', slot: 10 }
     ],
     dialogue: [
       { speaker: 'Arcane Mage', side: 'right', text: 'Final exam, climbers. We are the council of the legendary Magi Counsel—never beaten, hand-selected by the boss as a bulwark against failure.' },
@@ -211,71 +126,15 @@ export const TOWER_FIXED_BATTLES = {
   },
   33: {
     title: 'Braveheart Procession',
-    randomAugments: 8,
+    randomAugments: 46,
     heroes: [
-      {
-        heroId: 'warriorID',
-        slot: 6,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'vampiricIII' },
-          { augmentId: 'ironForgeAugmentII' }
-        ]
-      },
-      {
-        heroId: 'lancerID',
-        slot: 0,
-        fixedAugments: [
-          { augmentId: 'firstStrikeIII' },
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'dexterityAugmentII' }
-        ]
-      },
-      {
-        heroId: 'tinkererID',
-        slot: 4,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'dexterityAugmentII' },
-          { augmentId: 'allCastsMedium' },
-          { augmentId: 'keenStrikeII' }
-        ]
-      },
-      {
-        heroId: 'princeID',
-        slot: 2,
-        fixedAugments: [
-          { augmentId: 'ironForgeAugmentII' },
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'earlySparkI' }
-        ]
-      },
-      {
-        heroId: 'palaceGuardID',
-        slot: 8,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'spellPowerBoostLarge' },
-          { augmentId: 'keenStrikeII' }
-        ]
-      },
-      {
-        heroId: 'queenID',
-        slot: 9,
-        fixedAugments: [
-          { augmentId: 'healthBoostHuge' },
-          { augmentId: 'speedBoostHuge' },
-          { augmentId: 'armorBreaker' }
-        ]
-      },
-      {
-        heroId: 'kingID',
-        slot: 10,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'healthBoostMassive' }
-        ]
-      }
+      { heroId: 'warriorID', slot: 6 },
+      { heroId: 'lancerID', slot: 0 },
+      { heroId: 'tinkererID', slot: 4 },
+      { heroId: 'princeID', slot: 2 },
+      { heroId: 'palaceGuardID', slot: 8 },
+      { heroId: 'queenID', slot: 9 },
+      { heroId: 'kingID', slot: 10 }
     ],
     dialogue: [
       { speaker: 'King', side: 'right', text: 'By decree of the Kingdom of the Brave, this staircase ends here. Kneel with dignity and we might call it mercy.' },
@@ -289,67 +148,15 @@ export const TOWER_FIXED_BATTLES = {
   },
   38: {
     title: 'Outcast Gauntlet',
-    randomAugments: 6,
+    randomAugments: 48,
     heroes: [
-      {
-        heroId: 'bountyHunterID',
-        slot: 3,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'earlySparkI' }
-        ]
-      },
-      {
-        heroId: 'thiefID',
-        slot: 2,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'earlySparkI' }
-        ]
-      },
-      {
-        heroId: 'rogueID',
-        slot: 8,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'earlySparkI' }
-        ]
-      },
-      {
-        heroId: 'prisonerID',
-        slot: 9,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'quicknessAugmentII' },
-          { augmentId: 'ironForgeAugmentII' }
-        ]
-      },
-      {
-        heroId: 'witchDoctorID',
-        slot: 7,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'quicknessAugmentII' }
-        ]
-      },
-      {
-        heroId: 'assassinID',
-        slot: 10,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'vampiricIII' },
-          { augmentId: 'spellPowerBoostLarge' },
-        ]
-      },
-      {
-        heroId: 'berserkerID',
-        slot: 4,
-        fixedAugments: [
-          { augmentId: 'healthBoostMassive' },
-          { augmentId: 'allCastsLarge' },
-          { augmentId: 'spellPowerBoostLarge' }
-        ]
-      }
+      { heroId: 'bountyHunterID', slot: 3 },
+      { heroId: 'thiefID', slot: 2 },
+      { heroId: 'rogueID', slot: 8 },
+      { heroId: 'prisonerID', slot: 9 },
+      { heroId: 'witchDoctorID', slot: 7 },
+      { heroId: 'assassinID', slot: 10 },
+      { heroId: 'berserkerID', slot: 4 }
     ],
     dialogue: [
       { speaker: 'Bounty Hunter', side: 'right', text: 'Welcome to The Outcasts. No crowns, no crests—just contracts and consequences.' },

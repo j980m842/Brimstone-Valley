@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { isPhonePortraitViewport } from './phoneLayout.js';
+import { isPhoneViewport } from './phoneLayout.js';
 
 // The "Your move" bar: hold it to skip this move.
 const SKIP_HOLD_MS = 600;
@@ -338,7 +338,7 @@ export function useMovement({
           <MoveSkipHold onSkip={() => onServerMove(tileId, tileId)}>
             <div className="bv-instruction">Your move</div>
             <div className="bv-instruction-sub">
-              {isPhonePortraitViewport() ? 'Tap a hero, then a tile' : 'Drag a hero onto a tile'}<br />Hold here to skip · {movementPhase.index + 1} of {movementPhase.sequence.length}
+              {isPhoneViewport() ? 'Tap a hero, then a tile' : 'Drag a hero onto a tile'}<br />Hold here to skip · {movementPhase.index + 1} of {movementPhase.sequence.length}
             </div>
           </MoveSkipHold>
         );
@@ -347,7 +347,7 @@ export function useMovement({
         <div className="bv-instruction-area mv-phone-bar">
           <div className="bv-instruction">{mine ? 'Your move' : `${moverLabel} is moving…`}</div>
           <div className="bv-instruction-sub">
-            {mine ? (isPhonePortraitViewport() ? 'Tap your hero, then a tile to swap' : 'Click or drag your hero onto a tile to swap') : (waitingNote || 'Movement')} · {movementPhase.index + 1} of {movementPhase.sequence.length}
+            {mine ? (isPhoneViewport() ? 'Tap your hero, then a tile to swap' : 'Click or drag your hero onto a tile to swap') : (waitingNote || 'Movement')} · {movementPhase.index + 1} of {movementPhase.sequence.length}
           </div>
         </div>
       );

@@ -12,14 +12,17 @@ import ExitButton from './ExitButton.jsx';
 const ShowCard = createContext(() => {});
 const CARD_PX = 78; // MiniTile's width at --ui-scale 1
 
-function useWidth() {
-  const [w, setW] = useState(() => (typeof window === 'undefined' ? 1000 : window.innerWidth));
+function useScreen() {
+  const read = () => (typeof window === 'undefined' ? { w: 1000, h: 800 } : { w: window.innerWidth, h: window.innerHeight });
+  const [screen, setScreen] = useState(read);
   useEffect(() => {
-    const on = () => setW(window.innerWidth);
+    const on = () => setScreen(read());
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
-  return w;
+  // A phone held sideways shows two panels side by side (RunSplit).
+  const sideways = screen.w > screen.h && screen.h <= 500;
+  return { ...screen, w: sideways ? screen.w / 2 : screen.w, sideways };
 }
 
 export function augmentText(entry) {
@@ -69,6 +72,12 @@ export function RunPanel({ title, children, className = '' }) {
   );
 }
 
+// Two panels: one above the other, or side by side on a phone held sideways.
+export function RunSplit({ children }) {
+  return <div className="run-split">{children}</div>;
+}
+
+// The page's buttons, kept at the bottom of the screen however long the page is.
 export function RunActions({ children }) {
   return <div className="run-actions">{children}</div>;
 }
@@ -88,7 +97,7 @@ export function RunStats({ stats }) {
 // Drawn over the whole page, wherever in it the question was asked.
 export function RunConfirm({ title, text, yes, no = 'Cancel', onYes, onNo }) {
   return createPortal(
-    <div className="ach-overlay run-confirm" role="dialog" aria-label={title} onClick={onNo}>
+    <div className="ach-overlay run-confirm" role="dialog" aria-label={title} onClick={(e) => { e.stopPropagation(); onNo(); }}>
       <div className="ach-card" onClick={(e) => e.stopPropagation()}>
         <h2 className="run-panel-title">{title}</h2>
         <p className="run-text">{text}</p>
@@ -112,8 +121,8 @@ const tapProps = (onClick) => (onClick ? {
 } : {});
 
 export function HeroRow({ children }) {
-  const w = useWidth();
-  const px = Math.max(56, Math.min(92, (Math.min(w, 620) - 72) / 5));
+  const { w } = useScreen();
+  const px = Math.max(56, Math.min(92, (Math.min(w, 620) - 92) / 5));
   return <div className="run-heroes" style={{ '--card-px': `${px}px`, '--ui-scale': (px / CARD_PX).toFixed(3) }}>{children}</div>;
 }
 
@@ -159,8 +168,8 @@ function Slot({ cell }) {
 // `cells` holds the nine board tiles in board order, `reserve` the two behind.
 export function PartyBoard({ cells, reserve }) {
   const phone = usePhonePortrait();
-  const w = useWidth();
-  const px = Math.max(48, Math.min(phone ? 84 : 92, (Math.min(w, 560) - 92) / 4));
+  const { w, h, sideways } = useScreen();
+  const px = Math.max(sideways ? 40 : 48, Math.min(phone ? 84 : 92, (Math.min(w, 560) - 92) / 4, sideways ? (h - 206) / 3 : (phone ? (h - 455) / 3 : Infinity)));
   const order = useMemo(() => (phone ? portraitTileOrder(false) : [0, 1, 2, 3, 4, 5, 6, 7, 8]), [phone]);
   const rows = phone ? ['Front', 'Middle', 'Back'] : ['Back', 'Middle', 'Front'];
   return (
