@@ -755,6 +755,14 @@ class LocalGameEngine {
       return;
     }
 
+    // While a round plays, its result is already in gameState. The screen only
+    // has the board as shown so far (it sends it when a first round is resumed),
+    // and taking that would undo whatever the round has left to show.
+    if (action && action.type === 'syncBattleState' && this.stepQueue && this.stepQueue.length) {
+      this._emit('syncBattleAck', { ok: true, requestId: action.requestId || null });
+      return;
+    }
+
     // A round left partway is already worked out: just play the rest.
     if (action && action.type === 'startRound' && this.resumingRound) {
       this._startResumedRound();
