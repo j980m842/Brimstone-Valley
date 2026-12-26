@@ -372,8 +372,12 @@ export function boardBan(names, state, side, mapId) {
 /**
  * The hero to pick and where: { name, row, type, index }, or null. With no
  * enemy hero to look at, only name and row (the caller picks the tile).
+ *
+ * bestAnswers: { suited, again, weight } looks harder for the other side's best
+ * answer: `suited` more answers that fit these two teams, the `again` most
+ * damaging ones on every tile of their row, counting `weight` times in the end.
  */
-export async function boardPick(names, state, side, mapId, { timeLimitMs = 6000 } = {}) {
+export async function boardPick(names, state, side, mapId, { timeLimitMs = 6000, bestAnswers = null } = {}) {
   const clock = makeClock(timeLimitMs);
   const foe = other(side);
   const heroes = heroesFrom(state);
@@ -419,32 +423,67 @@ export async function boardPick(names, state, side, mapId, { timeLimitMs = 6000 
     const pool = without(pools, side, c.name);
     // The other side's best answer to it.
     let reply = Infinity;
+    const replies = [];
+    let answered = null; // the most damaging one: { name, teams }
     if (foePicksAgain) {
       const theirs = openSpots(c.teams, foe, mapId).filter((s) => s.type === 'main');
       const rows = [...new Set(theirs.map((s) => s.row))];
-      const answers = pool[foe].flatMap((name) => rows.map((row) => ({ name, row, w: worth(name, row) }))).sort((a, b) => b.w - a.w).slice(0, REPLIES);
+      let answers = pool[foe].flatMap((name) => rows.map((row) => ({ name, row, w: worth(name, row) }))).sort((a, b) => b.w - a.w);
+      if (bestAnswers) {
+        // The generally strong answers, plus the ones that suit these two teams best.
+        const t = teamsFrom(c.teams, mapId);
+        const suits = answers.map((a) => {
+          put(t[foe], mapId, a.name, a.row);
+          const v = compare(t[foe], t[side], mapId);
+          put(t[foe], mapId, a.name, a.row, -1);
+          return { ...a, v };
+        }).sort((a, b) => b.v - a.v);
+        answers = [...new Map([...suits.slice(0, bestAnswers.suited), ...answers.slice(0, REPLIES)].map((a) => [a.name + a.row, a])).values()];
+      } else answers = answers.slice(0, REPLIES);
       for (const a of answers) {
         const tiles = theirs.filter((s) => s.row === a.row);
         const spot = tiles[turn++ % tiles.length];
         const v = await look(withHero(c.teams, foe, { name: a.name, ...spot }), side, mapId, [turn % 2 ? 'player1' : 'player2'], clock);
+        replies.push({ name: a.name, ...spot, v });
         reply = Math.min(reply, v);
         if (best && clock.past(1)) break;
       }
     }
     if (best && clock.past(1)) break;
     if (reply === Infinity) reply = c.v;
-    // The finished draft.
+    if (bestAnswers && replies.length) {
+      // The most damaging ones again: every tile of the row, whoever goes first.
+      replies.sort((a, b) => a.v - b.v);
+      reply = Infinity;
+      for (const a of replies.slice(0, bestAnswers.again)) {
+        for (const spot of openSpots(c.teams, foe, mapId).filter((x) => x.type === 'main' && x.row === a.row)) {
+          const teams = withHero(c.teams, foe, { name: a.name, ...spot });
+          const v = await look(teams, side, mapId, both, clock);
+          if (v < reply) { reply = v; answered = { name: a.name, teams }; }
+        }
+        if (best && clock.past(1)) break;
+      }
+      if (best && clock.past(1)) break;
+    }
+    // The finished draft, with that answer in it.
     let end = c.v;
-    const { picks } = finishDraft(teamsFrom(c.teams, mapId), pool, rest, mapId);
-    if (picks.length) {
-      let full = c.teams;
+    const from = answered ? answered.teams : c.teams;
+    let toCome = rest;
+    if (answered) {
+      const taken = rest.findIndex((a) => a.type === 'pick' && (a.player === 'player1' ? 'p1' : 'p2') === foe);
+      toCome = rest.filter((_, i) => i !== taken);
+    }
+    const { picks } = finishDraft(teamsFrom(from, mapId), answered ? without(pool, foe, answered.name) : pool, toCome, mapId);
+    if (picks.length || answered) {
+      let full = from;
       for (const p of picks) {
         const tiles = openSpots(full, p.side, mapId).filter((s) => s.row === p.row);
         if (tiles.length) full = withHero(full, p.side, { name: p.name, ...tiles[turn++ % tiles.length] });
       }
       end = await look(full, side, mapId, both, clock);
     }
-    const v = foePicksAgain ? (c.v + reply + end) / 3 : (c.v + end) / 2;
+    const replyCounts = answered ? bestAnswers.weight : 1;
+    const v = foePicksAgain ? (c.v + replyCounts * reply + end) / (2 + replyCounts) : (c.v + end) / 2;
     if (!best || v > best.v) best = { name: c.name, row: c.row, type: c.type, index: c.index, v };
   }
   return best;

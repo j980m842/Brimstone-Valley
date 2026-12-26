@@ -62,18 +62,19 @@ export const SEARCH_LEVELS = {
   // cpu10: cpu9's battle play with the board drafter (boardDrafter.js),
   // which plays the opening rounds for every pick it could make. Beat cpu9
   // 974-356 over all five maps.
-  cpu10: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] }, boardDraft: { timeLimitMs: 5000 } },
+  cpu10: { rootKeep: 8, replyKeep: 6, laterOwnKeep: 3, secondRoundWeight: 0.6, lookRounds: 5, timeLimitMs: 6000, draftHeroKeep: 12, draftSlotKeep: 4, draftBrain: { judges: 'full', notOn: ['queen'] }, boardDraft: { timeLimitMs: 8000, bestAnswers: { suited: 14, again: 4, weight: 3 } } },
 };
 
 // How long the one brain (oneBrain.js) may think, in ms: a slow phone uses it,
 // a fast one is done sooner. cpu11 has a brain for each map; it beat cpu10
-// 365-120 over all five maps.
+// 365-120 over all five maps. `answer`: in the draft, its last few choices are
+// also judged by the best pick the other side could make against them.
 export const BRAIN_LEVELS = {
-  cpu11: { draftMs: 4000, moveMs: 3000 },
+  cpu11: { draftMs: 10000, moveMs: 3000, answer: { weight: 0.5, top: 5 } },
 };
 // A rival played by the one brain. If its network can't load (no connection),
 // level 10's play steps in.
-function createBrainRival({ draftMs, moveMs }) {
+function createBrainRival({ draftMs, moveMs, answer }) {
   const standIn = createComputer(SEARCH_LEVELS.cpu10);
   const orStandIn = async (think, instead) => {
     try {
@@ -85,8 +86,8 @@ function createBrainRival({ draftMs, moveMs }) {
     return instead();
   };
   return {
-    makeBanDecision: (pool, boardState) => (pool?.length ? orStandIn(() => brainBan(pool, boardState, 'p2', draftMs), () => standIn.makeBanDecision(pool, boardState)) : null),
-    makePickDecision: (pool, boardState, context) => orStandIn(() => brainPick(pool, boardState, 'p2', draftMs), () => standIn.makePickDecision(pool, boardState, context)),
+    makeBanDecision: (pool, boardState) => (pool?.length ? orStandIn(() => brainBan(pool, boardState, 'p2', draftMs, answer), () => standIn.makeBanDecision(pool, boardState)) : null),
+    makePickDecision: (pool, boardState, context) => orStandIn(() => brainPick(pool, boardState, 'p2', draftMs, answer), () => standIn.makePickDecision(pool, boardState, context)),
     makeMovementDecision: (p2Main, p2Reserve, movement, p1Main = [], p1Reserve = [], context = {}) => orStandIn(async () => {
       const move = await brainMove({ p1Main, p1Reserve, p2Main, p2Reserve, ...context }, 'p2', movement.movementPhase, moveMs);
       return move.skip ? skipDecision({ p2Main, p2Reserve }, 'p2') : move;

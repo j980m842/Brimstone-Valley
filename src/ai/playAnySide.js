@@ -54,14 +54,14 @@ async function byBrain(level, think, instead) {
 }
 
 export async function decideBan(level, side, s, timeLimitMs) {
-  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainBan(s.availableHeroes, s, side, timeLimitMs || b.draftMs), (id) => decideBan(id, side, s, timeLimitMs));
+  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainBan(s.availableHeroes, s, side, timeLimitMs || b.draftMs, b.answer), (id) => decideBan(id, side, s, timeLimitMs));
   if (isSearch(level)) return extra.chooseBan(s.availableHeroes, s, side, cfgFor(level, timeLimitMs));
   return computerById(level).ai.makeBanDecision(s.availableHeroes, viewFor(s, side));
 }
 
 export async function decidePick(level, side, s, timeLimitMs) {
   const pool = s.marketTeams ? s.marketTeams[side === 'p1' ? 'player1' : 'player2'] : s.availableHeroes;
-  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainPick(pool, s, side, timeLimitMs || b.draftMs), (id) => decidePick(id, side, s, timeLimitMs));
+  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainPick(pool, s, side, timeLimitMs || b.draftMs, b.answer), (id) => decidePick(id, side, s, timeLimitMs));
   if (isSearch(level)) return extra.choosePick(pool, s, side, s.mapId, cfgFor(level, timeLimitMs));
   const view = viewFor(s, side);
   // The game picks at random for Randor (see DraftBoard).

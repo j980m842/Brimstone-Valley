@@ -644,6 +644,13 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   // Track the step that AI has already acted on to prevent double actions
   const aiActedStepRef = useRef(-1);
+  // Left the draft while the rival was still thinking: its choice is dropped,
+  // so it can't land in the next game.
+  const leftRef = useRef(false);
+  useEffect(() => {
+    leftRef.current = false;
+    return () => { leftRef.current = true; };
+  }, []);
   
   // Hover info state for showing spell details
   const [hoverInfo, setHoverInfo] = useState(null);
@@ -829,6 +836,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           priorityPlayer: priorityKey,
         };
         const decision = await ai.makeBanDecision(aiPool, boardState);
+        if (leftRef.current) return;
         if (decision) {
           handleBanDrop(decision);
         }
@@ -880,6 +888,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
           decision = await ai.makePickDecision(aiPool, boardState, { mapId });
         }
         
+        if (leftRef.current) return;
         if (decision) {
           
           handleHeroDropToTile(decision.hero, 'player2', decision.slotIndex, decision.slotType);

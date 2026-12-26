@@ -10,7 +10,9 @@
 //
 // Draft: a first impression of every hero in every open spot, then the best
 // ones with both teams filled out the way drafts usually go and the first two
-// rounds played, over and over, dropping the weakest options as it goes.
+// rounds played, over and over, dropping the weakest options as it goes. The
+// last few are then judged by the other side's best answer to them as well, so
+// it doesn't take a hero the next pick would punish.
 // Battle: every legal move with the next round played, then the best ones
 // against the next mover's best answer.
 //
@@ -417,12 +419,13 @@ function draftOptions(d) {
 
 // The rest of the draft, the way it usually goes from here (a little
 // different each time): both sides' likely bans, picks and spots.
-async function fillOut(net, start) {
+// It can stop early, at action number `stop`.
+async function fillOut(net, start, stop = Infinity) {
   const d = { ...start, teams: { p1: [...start.teams.p1], p2: [...start.teams.p2] } };
   const p1 = [...start.pools.p1];
   d.pools = start.shared ? { p1, p2: p1 } : { p1, p2: [...start.pools.p2] };
   const board = await standing(d.teams);
-  for (; d.i < d.actions.length; d.i += 1) {
+  for (; d.i < d.actions.length && d.i < stop; d.i += 1) {
     const side = drafter(d);
     const pool = d.pools[side];
     if (!pool.length) continue;
@@ -447,7 +450,59 @@ async function fillOut(net, start) {
 const DRAFT_LOOKS = [[24, 4], [12, 8], [5, 16]];
 const FIRST_IMPRESSION_COUNTS = 6; // as much as this many finished drafts
 
-async function chooseDraft(net, d, timeLimitMs) {
+// One finished draft from here with its first two rounds played: `me`'s chance.
+async function tryFinish(net, d, me) {
+  const end = await fillOut(net, d);
+  const { now, next } = await playOpening(end.teams, end.first, end.map);
+  return chance(judge(net, boardOf(now), boardOf(next), draftInfo(end), end.pools, me));
+}
+
+// The other side's most damaging next pick: every hero in every open spot, the
+// worst ones for `me` tried in more finished drafts. Returns `me`'s chance
+// after it, or null if they don't pick again or time ran out first.
+const ANSWER_LOOKS = [[24, 2], [8, 4], [3, 8]];
+const ANSWER_IMPRESSION_COUNTS = 4;
+async function chanceAfterBestAnswer(net, d, me, clock) {
+  const foe = other(me);
+  let at = d.i;
+  while (at < d.actions.length && !(d.actions[at].type === 'pick' && sideOf(d.actions[at].player) === foe)) at += 1;
+  if (at >= d.actions.length) return null;
+  // With other choices in between, two likely ways those could go.
+  const ways = at === d.i ? 1 : 2;
+  let total = 0;
+  let count = 0;
+  for (let n = 0; n < ways; n += 1) {
+    const from = at === d.i ? d : await fillOut(net, d, at);
+    let answers = draftOptions(from);
+    if (!answers.length) continue;
+    for (const o of answers) {
+      const board = await standing(o.after.teams);
+      o.total = chance(judge(net, board, board, draftInfo(o.after), o.after.pools, foe)) * ANSWER_IMPRESSION_COUNTS;
+      o.count = ANSWER_IMPRESSION_COUNTS;
+      await clock.rest();
+    }
+    const byWorth = (a, b) => b.total / b.count - a.total / a.count;
+    answers.sort(byWorth);
+    for (const [keep, times] of ANSWER_LOOKS) {
+      answers = answers.slice(0, Math.ceil(keep / Math.sqrt(ways)));
+      for (let t = 0; t < times; t += 1) {
+        for (const o of answers) {
+          if (clock.out()) return count ? total / count : null;
+          o.total += await tryFinish(net, o.after, foe);
+          o.count += 1;
+          await clock.rest();
+        }
+      }
+      answers.sort(byWorth);
+    }
+    total += 1 - answers[0].total / answers[0].count;
+    count += 1;
+  }
+  return count ? total / count : null;
+}
+
+// answer: { weight, top }: how much the best answer counts, for how many picks.
+async function chooseDraft(net, d, timeLimitMs, answer) {
   const me = drafter(d);
   const clock = makeClock(timeLimitMs);
   let options = draftOptions(d);
@@ -465,16 +520,21 @@ async function chooseDraft(net, d, timeLimitMs) {
     for (let n = 0; n < times; n += 1) {
       for (const o of options) {
         if (clock.out()) break;
-        const end = await fillOut(net, o.after);
-        const { now, next } = await playOpening(end.teams, end.first, end.map);
-        o.total += chance(judge(net, boardOf(now), boardOf(next), draftInfo(end), end.pools, me));
+        o.total += await tryFinish(net, o.after, me);
         o.count += 1;
         await clock.rest();
       }
     }
     options.sort(byWorth);
   }
-  return options[0];
+  if (!answer) return options[0];
+  options = options.slice(0, answer.top);
+  for (const o of options) {
+    const after = await chanceAfterBestAnswer(net, o.after, me, clock);
+    if (after === null) return options[0];
+    o.worth = (1 - answer.weight) * (o.total / o.count) + answer.weight * after;
+  }
+  return options.sort((a, b) => b.worth - a.worth)[0];
 }
 
 // ---- battle ----
@@ -561,13 +621,13 @@ function draftFrom(state, side, type, poolNames) {
   return { map, first, actions, i, teams, pools, shared };
 }
 
-export async function brainBan(pool, state, side, timeLimitMs) {
-  const choice = await chooseDraft(await brainReady(state.mapId), draftFrom(state, side, 'ban', pool.map((h) => h.name)), timeLimitMs);
+export async function brainBan(pool, state, side, timeLimitMs, answer = null) {
+  const choice = await chooseDraft(await brainReady(state.mapId), draftFrom(state, side, 'ban', pool.map((h) => h.name)), timeLimitMs, answer);
   return choice && pool.find((h) => h.name === choice.name);
 }
 
-export async function brainPick(pool, state, side, timeLimitMs) {
-  const choice = await chooseDraft(await brainReady(state.mapId), draftFrom(state, side, 'pick', pool.map((h) => h.name)), timeLimitMs);
+export async function brainPick(pool, state, side, timeLimitMs, answer = null) {
+  const choice = await chooseDraft(await brainReady(state.mapId), draftFrom(state, side, 'pick', pool.map((h) => h.name)), timeLimitMs, answer);
   const hero = choice && pool.find((h) => h.name === choice.name);
   return hero ? { hero, slotIndex: choice.spot.index, slotType: choice.spot.reserve ? 'reserve' : 'main' } : null;
 }
