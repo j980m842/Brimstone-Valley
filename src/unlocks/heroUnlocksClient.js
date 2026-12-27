@@ -8,7 +8,7 @@ import { cachedAchievements, guestProgress, isSignedIn, skeletonKeyOpen, ACHIEVE
 import { beatenLevels, LADDER_EVENT } from '../ai/rivalLadder.js';
 import { levelFor, totalPoints } from '../../shared/achievements.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
-import { unlockedHeroNames, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
+import { unlockedHeroNames, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, STARTER_MAPS, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
 import { MAP_IDS } from '../../shared/maps.js';
 import { HERO_QUESTS, activeQuests, questState, questRival, questLines, questSetup } from '../../shared/heroQuests.js';
 
@@ -35,11 +35,11 @@ const rivalsBeaten = () => {
   return new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]);
 };
 
-// Map ids this player has (Grand Battlefield, then MAP_UNLOCKS).
+// Map ids this player has (STARTER_MAPS, then MAP_UNLOCKS).
 // earnedOnly: leave out what the skeleton key opens.
 export function unlockedMaps({ earnedOnly = false } = {}) {
   const have = unlockedMapIds({ level: playerLevel(), rivals: rivalsBeaten(), all: !earnedOnly && skeletonKeyOpen() });
-  MAP_IDS.forEach((id) => { if (!MAP_UNLOCK_BY_ID[id] && id !== 'grand') have.add(id); });
+  MAP_IDS.forEach((id) => { if (!MAP_UNLOCK_BY_ID[id] && !STARTER_MAPS.includes(id)) have.add(id); });
   return have;
 }
 export function mapUnlockNote(id) {
@@ -141,9 +141,8 @@ export function pendingUnlocks() {
   const seen = new Set(all[key]);
   // Maps were added after heroes: a player seen before then gets the maps
   // they already have without a screen for each.
-  if (!seen.has('map:grand')) {
+  if (![...seen].some((n) => n.startsWith('map:'))) {
     [...have].filter((n) => n.startsWith('map:')).forEach((n) => seen.add(n));
-    seen.add('map:grand');
     all[key] = [...seen];
     writeSeen(all);
   }

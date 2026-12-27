@@ -33,7 +33,7 @@
 import { processMove, makeEmptyMain, makeReserve, firstPriority } from '../../shared/gameLogic.js';
 import { QUEST_GROUPS } from '../../shared/heroQuests.js';
 import { applyMapToNewGame } from '../../shared/mapSetup.js';
-import { teamSize } from '../../shared/maps.js';
+import { teamSize, tooFewForBans } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import { cloneForWire, createStepEncoder, createStepDecoder } from '../../shared/statePatch.js';
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
@@ -381,7 +381,7 @@ class LocalGameEngine {
     const size = teamSize(payload && payload.mapId);
     const picksNeeded = 2 * (size.total - (size.preplaced || 0));
     const useUnlocked = !!(unlockedPool && unlockedPool.length >= picksNeeded);
-    const unlockedNoBans = useUnlocked && unlockedPool.length < 2 * picksNeeded + 2;
+    const unlockedNoBans = useUnlocked && tooFewForBans(unlockedPool.length, payload && payload.mapId);
     // Sample heroes for the draft pool
     const availableHeroes = (isTrial || isStarter)
       ? sampleHeroes(trialHeroes(), TRIAL_POOL_SIZE)

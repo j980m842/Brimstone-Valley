@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { OmensPattern } from './MapBadge.jsx';
-import { MAPS, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
+import { MAPS, getMap, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
 import { unlockedHeroList, unlockedMaps, mapUnlockNote } from '../unlocks/heroUnlocksClient.js';
 import { MiniTile } from '../DraftBoard.jsx';
-import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, MAPS_EVENT } from './mapSettings.js';
+import { getEnabledMaps, setMapEnabled, getMarketTeam, setMarketTeam, savedMarketTeamProblem, fallbackMapId, MAPS_EVENT } from './mapSettings.js';
 import ExitButton from '../components/ExitButton.jsx';
 
 // Players hire from the heroes they've unlocked.
@@ -148,7 +148,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
           </div>
         );
       })}
-      {enabled.length === 0 ? <div className="bv-menu-panel duel-panel duel-note">With every map off, Random uses Grand Battlefield.</div> : null}
+      {enabled.length === 0 ? <div className="bv-menu-panel duel-panel duel-note">With every map off, Random uses {getMap(fallbackMapId()).name}.</div> : null}
       <button className="bv-menu-back" onClick={onBack}>{backLabel}</button>
     </div>
   );

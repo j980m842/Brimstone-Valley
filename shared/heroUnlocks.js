@@ -3,35 +3,35 @@
 // for the first time. Shared by the game and the server.
 
 export const STARTER_HEROES = [
-  'Lancer', 'Axeman', 'Archer', 'Drunkard', 'Blacksmith', 'Paladin', 'Sorceress',
-  'Angel', 'Thief', 'Inn Keeper', 'Prisoner', 'Elder', 'Ice Mage', 'Warrior',
+  'Warrior', 'Drunkard', 'Archer', 'Ice Mage', 'Paladin', 'Thief', 'Lancer',
+  'Angel', 'Fire Mage', 'Apothecary', 'Cleric', 'Alchemist', 'Poison Mage', 'Palace Guard',
 ];
 
 // The order heroes unlock in. { level: n } is reaching account level n;
 // { rival: n } is the first win against the rival of level n (1 Dimwick ... 11 The Magi).
 export const HERO_UNLOCKS = [
-  { hero: 'Fire Mage', level: 2 },
-  { hero: 'Apothecary', level: 3 },
-  { hero: 'Cleric', rival: 1 },
-  { hero: 'Alchemist', level: 4 },
-  { hero: 'Poison Mage', level: 5 },
-  { hero: 'Palace Guard', rival: 2 },
-  { hero: 'Berserker', level: 6 },
-  { hero: 'Dragonling', level: 7 },
+  { hero: 'Dragonling', level: 2 },
+  { hero: 'Axeman', level: 3 },
+  { hero: 'Inn Keeper', rival: 1 },
+  { hero: 'Berserker', level: 4 },
+  { hero: 'Elementalist', level: 5 },
+  { hero: 'Blacksmith', rival: 2 },
+  { hero: 'Elder', level: 6 },
+  { hero: 'Time Mage', level: 7 },
   { hero: 'Tinkerer', rival: 3 },
-  { hero: 'Elementalist', level: 8 },
-  { hero: 'Time Mage', level: 9 },
+  { hero: 'Behemoth', level: 8 },
+  { hero: 'Assassin', level: 9 },
   { hero: 'Water Golem', rival: 4 },
-  { hero: 'Behemoth', level: 10 },
-  { hero: 'Assassin', level: 11 },
+  { hero: 'Bounty Hunter', level: 10 },
+  { hero: 'Prisoner', level: 11 },
   { hero: 'Arcane Mage', rival: 5 },
-  { hero: 'Bounty Hunter', level: 12 },
-  { hero: 'Dragon', level: 13 },
+  { hero: 'Dragon', level: 12 },
+  { hero: 'Lightning Mage', level: 13 },
   { hero: 'Troll', rival: 6 },
-  { hero: 'Lightning Mage', level: 14 },
-  { hero: 'Fallen Angel', level: 15 },
+  { hero: 'Fallen Angel', level: 14 },
+  { hero: 'Knight', level: 15 },
   { hero: 'Dark Knight', rival: 7 },
-  { hero: 'Knight', level: 16 },
+  { hero: 'Sorceress', level: 16 },
   { hero: 'Nymph', level: 17 },
   { hero: 'Dark Mage', rival: 8 },
   { hero: 'Vampire', level: 18 },
@@ -83,10 +83,10 @@ export function rivalsBeatenIn(progress) {
 }
 
 // Maps unlock on the same events as the first heroes. Everyone starts with
-// Grand Battlefield.
-export const STARTER_MAPS = ['grand'];
+// Skirmish. Duels with a friend can also use Grand Battlefield from the start.
+export const STARTER_MAPS = ['skirmish'];
 export const MAP_UNLOCKS = [
-  { map: 'skirmish', level: 2 },
+  { map: 'grand', level: 2 },
   { map: 'queen', level: 3 },
   { map: 'omens', rival: 1 },
   { map: 'market', level: 4 },
