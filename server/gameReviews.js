@@ -4,6 +4,11 @@
 // Only the 30 most recent games are kept, each as a gzipped JSON file in
 // DATA_DIR/game-reviews. Players can only add records; reading them needs
 // the ADMIN_TOKEN secret (scripts/reviews.mjs).
+//
+// Finished games against the top rivals are also kept for training them, in
+// DATA_DIR/training-games: the draft, the boards and the moves, without who
+// played or on what device. Games people won and games they lost each have
+// their own limit, so losses never push a win out.
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -13,6 +18,10 @@ import { limit, adminGuard } from './moderation.js';
 
 const MAX_BODY = '1500kb';
 const KEEP = 30;
+const TOP_RIVAL = 10; // cpu10 and up
+const KEEP_WINS = 2000;
+const KEEP_LOSSES = 1000;
+const KEEP_BYTES = 200 * 1024 * 1024; // of the 1 GB disk, for both together
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 
@@ -56,6 +65,55 @@ export function createGameReviews({ app, dataDir, log = console }) {
   prune();
   log.log(`[Reviews] ${index.size} game(s) on disk`);
 
+  // ---------- games for training the top rivals ----------
+  const trainDir = path.join(dataDir, 'training-games');
+  fs.mkdirSync(trainDir, { recursive: true });
+  const training = new Map(); // id -> { id, at, level, map, won, bytes }
+  const trainFile = (id) => path.join(trainDir, `${id}.json.gz`);
+  const readTraining = (id) => JSON.parse(zlib.gunzipSync(fs.readFileSync(trainFile(id))).toString('utf8'));
+  const trainSummary = (g, bytes) => ({ id: g.id, at: g.receivedAt, level: g.level, map: g.map, won: g.result.winner === 'player1', rounds: g.rounds.length, bytes });
+  for (const f of fs.readdirSync(trainDir)) {
+    if (!f.endsWith('.json.gz')) continue;
+    const id = f.slice(0, -8);
+    try { training.set(id, trainSummary(readTraining(id), fs.statSync(trainFile(id)).size)); } catch (e) { log.warn('[Reviews] Unreadable training game', f); }
+  }
+  const dropTraining = (g) => {
+    training.delete(g.id);
+    try { fs.unlinkSync(trainFile(g.id)); } catch (e) { /* already gone */ }
+  };
+  const pruneTraining = () => {
+    const oldest = (won) => [...training.values()].filter((g) => g.won === won).sort((a, b) => a.at - b.at);
+    const wins = oldest(true);
+    const losses = oldest(false);
+    while (wins.length > KEEP_WINS) dropTraining(wins.shift());
+    while (losses.length > KEEP_LOSSES) dropTraining(losses.shift());
+    let total = [...training.values()].reduce((sum, g) => sum + g.bytes, 0);
+    while (total > KEEP_BYTES && (losses.length || wins.length)) {
+      const g = losses.length ? losses.shift() : wins.shift();
+      total -= g.bytes;
+      dropTraining(g);
+    }
+  };
+  // Only whole games played to the end: not left early, not picked up from a save.
+  const forTraining = (g) => {
+    const level = /^cpu(\d+)$/.exec(g.level || '');
+    const winner = g.result && g.result.winner;
+    return !!level && Number(level[1]) >= TOP_RIVAL && !g.resumed && !g.result?.left
+      && (winner === 'player1' || winner === 'player2') && g.draft.length > 0 && g.rounds.length > 0 && g.rounds.every((r) => r && typeof r === 'object');
+  };
+  const keepForTraining = (g) => {
+    const { player, device, problems, ...rest } = g;
+    const kept = { ...rest, rounds: g.rounds.map(({ events, ai, ...round }) => round) };
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify(kept)));
+    const tmp = `${trainFile(g.id)}.tmp`;
+    fs.writeFileSync(tmp, gz);
+    fs.renameSync(tmp, trainFile(g.id));
+    training.set(g.id, trainSummary(kept, gz.length));
+    pruneTraining();
+  };
+  pruneTraining();
+  log.log(`[Reviews] ${training.size} training game(s) on disk`);
+
   const router = express.Router();
   router.use(limit(60, 60 * 1000));
   router.use(express.json({ limit: MAX_BODY }));
@@ -83,6 +141,8 @@ export function createGameReviews({ app, dataDir, log = console }) {
       fs.renameSync(tmp, fileFor(id));
       index.set(id, summary(g, gz.length));
       prune();
+      // The review copy is saved by now; a problem here must not lose it.
+      try { if (forTraining(g)) keepForTraining(g); } catch (e) { log.error('[Reviews] Training copy failed:', e); }
       res.json({ ok: true, id });
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
@@ -99,6 +159,13 @@ export function createGameReviews({ app, dataDir, log = console }) {
     }
   };
   router.get('/admin', adminRoute(() => ({ ok: true, games: [...index.values()].sort((a, b) => b.at - a.at) })));
+  // Before '/admin/:id', which would take "training" for a game's id.
+  router.get('/admin/training', adminRoute(() => ({ ok: true, games: [...training.values()].sort((a, b) => b.at - a.at) })));
+  router.get('/admin/training/:id', adminRoute((req) => {
+    const id = String(req.params.id);
+    if (!training.has(id)) throw new HttpError(404, 'No game with that id');
+    return { ok: true, game: readTraining(id) };
+  }));
   router.get('/admin/:id', adminRoute((req) => {
     const id = String(req.params.id);
     if (!index.has(id)) throw new HttpError(404, 'No game with that id');

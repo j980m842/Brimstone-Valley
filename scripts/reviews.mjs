@@ -6,6 +6,8 @@
 //   node scripts/reviews.mjs get [n|id]      save one (default: the newest; n=2 is
 //                                            the one before) to game-reviews/<id>.json
 //                                            and print a turn-by-turn summary
+//   node scripts/reviews.mjs training        fetch the games kept for training the top
+//                                            rivals (new ones only) to game-reviews/training/
 //
 // The admin token is read from $BV_ADMIN_TOKEN or ~/.brimstone-admin-token
 // (never printed). The server is $BV_SERVER or the live one.
@@ -86,6 +88,28 @@ function report(g) {
 }
 
 const [cmd = 'list', which] = process.argv.slice(2);
+if (cmd === 'training') {
+  try {
+    const { games } = await call('/admin/training');
+    const dir = path.join(OUT, 'training');
+    fs.mkdirSync(dir, { recursive: true });
+    let fetched = 0;
+    for (const g of games) {
+      const file = path.join(dir, `${g.id}.json`);
+      if (fs.existsSync(file)) continue;
+      if (fetched) await new Promise((r) => setTimeout(r, 1200)); // the server allows 60 a minute
+      const { game } = await call(`/admin/training/${encodeURIComponent(g.id)}`);
+      fs.writeFileSync(file, JSON.stringify(game));
+      fetched += 1;
+    }
+    const wins = games.filter((g) => g.won).length;
+    console.log(`${games.length} game(s) kept: people won ${wins}, lost ${games.length - wins}. Fetched ${fetched} new to ${dir}`);
+    process.exit(0);
+  } catch (e) {
+    console.error(`Failed: ${e.message}`);
+    process.exit(1);
+  }
+}
 try {
   const { games } = await call('/admin');
   if (cmd === 'list') {
@@ -101,7 +125,7 @@ try {
     console.log(report(game));
     console.log(`\nFull record saved to ${file}`);
   } else {
-    console.log('Usage: node scripts/reviews.mjs [list] | get [n|id]');
+    console.log('Usage: node scripts/reviews.mjs [list] | get [n|id] | training');
   }
 } catch (e) {
   console.error(`Failed: ${e.message}`);
