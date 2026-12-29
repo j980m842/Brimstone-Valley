@@ -19,7 +19,7 @@ function LocalRow({ save, onOpen }) {
     <div className="duel-row duel-row--turn">
       <button className="duel-row-main" onClick={() => onOpen(save.meta.saveId)}>
         <span className="duel-row-name">vs {DIFFICULTY_NAMES[save.meta.aiDifficulty] || 'a rival'}</span>
-        <span className="duel-row-line">{line}</span>
+        <span className="duel-row-line">{s.challenge && s.challenge.on ? 'Challenge · ' : ''}{line}</span>
         <span className="duel-row-time">{timeAgo(save.savedAt)}</span>
       </button>
     </div>

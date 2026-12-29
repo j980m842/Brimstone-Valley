@@ -45,7 +45,7 @@ export function unlockedMaps({ earnedOnly = false } = {}) {
 export function mapUnlockNote(id) {
   const u = MAP_UNLOCK_BY_ID[id];
   if (!u) return '';
-  return u.rival != null ? `Beat ${COMPUTER_NAMES[u.rival]} to unlock` : `Reach level ${u.level} to unlock`;
+  return u.rival != null ? `Conquer ${COMPUTER_NAMES[u.rival]} to unlock` : `Reach level ${u.level} to unlock`;
 }
 export function mapUnlockReason(id) {
   const u = MAP_UNLOCK_BY_ID[id];

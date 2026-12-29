@@ -96,6 +96,12 @@ export default function GameResults({ game, onAccount }) {
         </div>
       ) : null}
 
+      {game.rivalName && !(shown && shown.notCounted) ? (
+        game.conquered
+          ? <div className="ach-conquer">{game.rivalName} conquered!</div>
+          : <div className="ach-conquer ach-conquer--not">Win in Challenge Rival mode to conquer {game.rivalName}</div>
+      ) : null}
+
       <div className="ach-game-stats">
         <div><b>{fmt(game.damage)}</b><span>damage dealt</span></div>
         <div><b>{fmt(game.slain)}</b><span>heroes slain</span></div>

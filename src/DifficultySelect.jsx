@@ -62,9 +62,9 @@ export default function DifficultySelect({ onSelectDifficulty, onBack, trial = f
             >
               <span className="foe-level">{locked ? '🔒' : c.level}</span>
               <span className="bv-menu-btn-stack foe-text">
-                <span className="foe-name">{c.name}{beaten(c.level) ? <span className="foe-beaten" title="You've beaten this rival"> ✓</span> : null}</span>
+                <span className="foe-name">{c.name}{beaten(c.level) ? <span className="foe-beaten" title="You've conquered this rival"> ✓</span> : null}</span>
                 <span className="foe-title">{c.title}</span>
-                <span className="bv-menu-btn-note">{locked ? `Beat ${nameOf(c.level - 1)} to unlock` : c.blurb}</span>
+                <span className="bv-menu-btn-note">{locked ? `Conquer ${nameOf(c.level - 1)} to unlock` : c.blurb}</span>
               </span>
             </button>
           );

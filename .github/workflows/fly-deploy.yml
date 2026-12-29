@@ -23,6 +23,10 @@ on:
       - server/monthlyBudget.js
       - server/accounts.js
       - server/ratings.js
+      - server/friends.js
+      - server/gameReviews.js
+      - shared/heroUnlocks.js
+      - shared/heroQuests.js
       - shared/gameLogic.js
       - shared/statePatch.js
       - shared/protocol.js

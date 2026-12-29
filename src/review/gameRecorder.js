@@ -119,8 +119,28 @@ export class GameRecorder {
   noteSetup(state) {
     this.rec.map = (state && state.mapId) || 'grand';
     this.rec.pool = ((state && state.availableHeroes) || []).map((h) => h && h.name).filter(Boolean);
+    if (state && state.challenge) {
+      this.rec.challenge = { on: !!state.challenge.on, burns: [] };
+      // Stays true if the game is later changed to a normal duel.
+      if (state.challenge.on || state.challenge.burns > 0) this.rec.timed = true;
+    }
     if (state && state.starter) this.rec.starter = true;
     if (state && state.marketTeams) this.rec.market = { p1: (state.marketTeams.player1 || []).map((h) => h.name), p2: (state.marketTeams.player2 || []).map((h) => h.name) };
+  }
+
+  // Challenge Rival: a burn taken for running out of time (no spell caused
+  // it), or the switch to a normal duel.
+  noteChallenge(what, hero = null) {
+    const c = this.rec.challenge;
+    if (!c) return;
+    const round = this.round ? this.round.n : 0;
+    if (what === 'burn') {
+      const burn = { round, side: 'p1', hero }; // round 0: during the draft
+      c.burns.push(burn);
+      // With the round whose moves it came in; it first hurts in the next round.
+      if (this.round) (this.round.timeoutBurns = this.round.timeoutBurns || []).push(burn);
+    }
+    else { c.on = false; c.changedToNormal = round; }
   }
 
   // step: the draft step this action was for (who bans comes from the map's draft order).

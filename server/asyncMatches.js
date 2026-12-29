@@ -716,6 +716,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       marketCost: game.marketCost,
       scoreParts: game.scoreParts && typeof game.scoreParts === 'object' ? { heroes: Number(game.scoreParts.heroes) || 0 } : null,
       mode: COUNTING_MODES.includes(game.mode) ? game.mode : null,
+      ...(typeof game.challenge === 'boolean' ? { challenge: game.challenge } : {}),
       cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(RIVAL_COUNT, Math.floor(Number(game.cpuLevel) || 0))) : null,
       heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
     };

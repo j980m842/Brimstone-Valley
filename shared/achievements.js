@@ -39,7 +39,7 @@ export const ACHIEVEMENTS = [
   { id: 'dailyTotal', group: 'daily', name: 'Daily Challenges', unit: 'daily challenges finished', one: 'daily challenge finished', icon: '📅', tiers: [1, 7, 30, 100, 200, 365], value: (p) => (p.daily && p.daily.total) || 0 },
   { id: 'dailyStreak', group: 'daily', name: 'Daily Streak', unit: 'days in a row', one: 'day in a row', icon: '🗓️', tiers: [3, 7, 14, 30, 60, 100, 200, 365], value: (p) => (p.daily && p.daily.best) || 0, record: true },
   ...Array.from({ length: RIVAL_COUNT }, (_, i) => i + 1).map((level) => ({
-    id: `cpu${level}`, group: 'computers', name: `Beat ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤺',
+    id: `cpu${level}`, group: 'computers', name: `Conquer ${COMPUTER_NAMES[level]}`, unit: `win against ${COMPUTER_NAMES[level]} (level ${level})`, icon: '🤺',
     tiers: [1], xp: [CPU_XP[Math.min(level, CPU_XP.length) - 1]], value: (p) => (p.cpu && p.cpu[level] && p.cpu[level].wins) || 0,
   })),
   { id: 'tower', group: 'tower', name: 'Tower Climber', unit: 'Tower levels cleared', icon: '🗼', tiers: [5, 10, 20, 30, 40], value: (p) => p.towerLevel || 0 },
@@ -191,7 +191,11 @@ export function addGame(progress, game) {
   if (g.mode === 'cpu' && cpuLevel >= 1) {
     p.cpu = p.cpu || {};
     const rec = p.cpu[cpuLevel] || { games: 0, wins: 0 };
-    p.cpu[cpuLevel] = { games: rec.games + 1, wins: rec.wins + (g.won ? 1 : 0) };
+    // A rival is conquered by a win in Challenge Rival mode. Until then, wins in
+    // normal duels are kept apart (challenge: false), so `wins` above 0 always
+    // means conquered. Games without the field are from before the mode existed.
+    const apart = g.won && g.challenge === false && !(rec.wins > 0);
+    p.cpu[cpuLevel] = { ...rec, games: rec.games + 1, wins: rec.wins + (g.won && !apart ? 1 : 0), ...(apart ? { normalWins: (rec.normalWins || 0) + 1 } : {}) };
   }
   if (g.won) {
     p.streak = (p.streak || 0) + 1;
@@ -287,7 +291,8 @@ export function detailFor(track, p) {
   const cpu = /^cpu(\d+)$/.exec(track.id);
   if (cpu) {
     const rec = (p.cpu && p.cpu[cpu[1]]) || { games: 0, wins: 0 };
-    return rec.games ? `${rec.wins} ${rec.wins === 1 ? 'win' : 'wins'} in ${rec.games} ${rec.games === 1 ? 'game' : 'games'}` : 'Not played yet';
+    const wins = rec.wins + (rec.normalWins || 0);
+    return rec.games ? `${wins} ${wins === 1 ? 'win' : 'wins'} in ${rec.games} ${rec.games === 1 ? 'game' : 'games'}` : 'Not played yet';
   }
   if (track.id === 'dailyStreak') return `Longest: ${(p.daily && p.daily.best) || 0} days · current streak ${(p.daily && p.daily.streak) || 0}`;
   if (track.id === 'bestCast' && p.bestCast) return null;

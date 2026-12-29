@@ -17,7 +17,7 @@ import { QuestOffer, QuestPlay } from './unlocks/HeroQuest.jsx';
 const lockNote = (name) => {
   const u = UNLOCK_BY_HERO[name];
   if (!u) return '';
-  return u.rival != null ? `Beat ${COMPUTER_NAMES[u.rival]}` : `Level ${u.level}`;
+  return u.rival != null ? `Conquer ${COMPUTER_NAMES[u.rival]}` : `Level ${u.level}`;
 };
 
 const asTile = (hero) => ({

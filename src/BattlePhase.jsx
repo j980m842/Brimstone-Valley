@@ -786,7 +786,10 @@ import { isTieLessonDue, markTieLessonSeen, tieLessonSteps } from './trial/tieLe
 import { decideMove as simDecideMove } from './ai/playAnySide.js';
 import { markTrialDone, noteGameFinished } from './experience.js';
 import { useGameRelay, relayStep, describeGame } from './online/gameRelay.js';
-import { noteRivalBeaten } from './ai/rivalLadder.js';
+import { noteRivalBeaten, beatenLevels } from './ai/rivalLadder.js';
+import ChallengeTimer from './challenge/ChallengeTimer.jsx';
+import { challengeSeconds } from '../shared/challenge.js';
+import { computerById } from './ai/computers.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
 
 // Current battle play speed, read by sprite animations rendered outside BattlePhase.
@@ -862,7 +865,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
+export default function BattlePhase({ gameId = null, gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
   // Friends can watch this battle (see online/gameRelay.js); not simulations
   // or someone else's game being watched.
   const relayOn = !spectating && !simulation;
@@ -1680,10 +1683,14 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
         mode: resultMode,
         cpuLevel: resultMode === 'cpu' ? (COMPUTER_LEVEL_BY_ID[aiDifficulty] || null) : null,
         day: dayKey(),
+        // Challenge Rival or a normal duel (missing: the rival was already conquered).
+        ...(resultMode === 'cpu' && gameState.challenge ? { challenge: !!gameState.challenge.on } : {}),
       } : {};
-      setGameResult({ ...r[mySideKey], ...kind });
-      // Beating a rival (Trial by Fire too) opens the next one on the ladder.
-      if (r[mySideKey].won && (resultMode === 'cpu' || trial) && COMPUTER_LEVEL_BY_ID[aiDifficulty]) {
+      const rival = kind.cpuLevel ? computerById(aiDifficulty) : null;
+      const newRival = !!(rival && r[mySideKey].won && gameState.challenge && !beatenLevels().has(kind.cpuLevel));
+      setGameResult({ ...r[mySideKey], ...kind, ...(newRival ? { rivalName: rival.name, conquered: kind.challenge } : {}) });
+      // Conquering a rival opens the next one on the ladder.
+      if (r[mySideKey].won && resultMode === 'cpu' && kind.challenge !== false && COMPUTER_LEVEL_BY_ID[aiDifficulty]) {
         noteRivalBeaten(COMPUTER_LEVEL_BY_ID[aiDifficulty]);
       }
     }
@@ -3944,6 +3951,23 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
     return () => ro.disconnect();
   }, [usePortrait]);
 
+  // Challenge Rival: the clock for each of your moves. It keeps running while
+  // the round is replayed.
+  const challenge = (!simulation && !spectating && resultMode === 'cpu' && gameState && gameState.challenge) || null;
+  const challengeFoe = challenge && challenge.on ? computerById(aiDifficulty) : null;
+  const moverNow = movement?.movementPhase ? movement.movementPhase.sequence[movement.movementPhase.index] : null;
+  const challengeTimer = challengeFoe && phase === 'movement' && !gameOver && (moverNow === 'p1' || moverNow === 'player1') ? (
+    <ChallengeTimer
+      gameId={gameId}
+      turn={`move-${gameState.roundNumber || 0}-${movement.movementPhase.index}-${challenge.burns}`}
+      seconds={challengeSeconds(challengeFoe.level)}
+      rivalName={challengeFoe.name}
+      onTimeUp={stopReplay}
+      onBurn={() => socket && socket.emit('challenge', 'burn')}
+      onNormal={() => socket && socket.emit('challenge', 'normal')}
+    />
+  ) : null;
+
   const canOfferReplay = !simulation && !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
   // While stepping through by hand, the newest event is shown in full.
   // During a replay the log follows along: the line for the step replaying lights up.
@@ -4204,6 +4228,8 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           </div>
         </div>
       ) : null}
+      <div className={challengeTimer ? 'ct-row' : undefined}>
+      {challengeTimer}
       {gameOver && !replaying ? (
         <div className="bv-instruction-area mv-phone-bar">
           <button
@@ -4240,6 +4266,7 @@ export default function BattlePhase({ gameState, socket, onGameEnd, onBattleVisu
           </button>
         </div>
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
+      </div>
 
       <div className="bp-menu-anchor">
         {/* Holding the 10x button fills the same line as holding to skip a move. */}

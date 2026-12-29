@@ -270,7 +270,7 @@ export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, o
               <span className="bv-menu-btn-stack">
                 <span>🔒 Multiplayer Online</span>
                 <span className="bv-menu-btn-note">
-                  {[online.beatRival ? null : `Beat ${ONLINE_RIVAL_NAME}`, online.level >= ONLINE_LEVEL ? null : `Reach level ${ONLINE_LEVEL} (you're ${online.level})`].filter(Boolean).join(' · ')}
+                  {[online.beatRival ? null : `Conquer ${ONLINE_RIVAL_NAME}`, online.level >= ONLINE_LEVEL ? null : `Reach level ${ONLINE_LEVEL} (you're ${online.level})`].filter(Boolean).join(' · ')}
                 </span>
               </span>
             )}

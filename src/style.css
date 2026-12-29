@@ -3793,3 +3793,28 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
 .db-borrowed-note { flex: 0 0 100%; grid-column: 1 / -1; text-align: center; font-size: 13px; color: #cfe6f2; padding: 1px 0 3px; }
 .db-borrowed svg { width: 66%; height: 66%; }
 .db-borrowed-note svg { vertical-align: -2px; margin-right: 3px; }
+
+/* Challenge Rival: the burning turn clock (src/challenge/ChallengeTimer.jsx) */
+.ct-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+.ct-clock { position: relative; flex: none; width: 74px; text-align: center; pointer-events: none; z-index: 5; }
+.ct-fire { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); }
+.ct-num {
+  position: relative;
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
+  font-size: 27px;
+  font-weight: 800;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: color-mix(in srgb, #ffe9c4, #ffffff calc(var(--heat) * 100%));
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(60, 8, 0, 0.9), 0 0 calc(var(--heat) * 26px) rgba(255, 90, 20, 0.95);
+}
+.ct-clock--last .ct-num { display: inline-block; animation: ct-shake 0.32s linear infinite; }
+@keyframes ct-shake { 0%, 100% { transform: translate(0, 0) scale(1.12); } 25% { transform: translate(-1px, 1px) scale(1.14); } 75% { transform: translate(1px, -1px) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .ct-clock--last .ct-num { animation: none; } }
+/* Phone: in the free space left of the instruction. */
+.draft-portrait .ct-row, .battle-portrait .ct-row { display: block; }
+.draft-portrait .ct-clock, .battle-portrait .ct-clock { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
+.ct-box .ct-choice { width: 100%; margin-top: 14px; font-size: 1rem; letter-spacing: 0.04em; }
+.db-tile-burns { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: 2px; }
+.db-tile-burns img { width: calc(var(--tile-size, 90px) * 0.24); height: auto; border-radius: 4px; }
+.ach-conquer { margin: 8px 0; text-align: center; font-size: 1.05rem; color: #ffb27a; text-shadow: 0 0 12px rgba(255, 110, 40, 0.5); }
+.ach-conquer--not { color: rgba(243, 230, 200, 0.85); font-size: 0.92rem; text-shadow: none; }

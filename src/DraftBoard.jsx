@@ -1,4 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+import ChallengeTimer from './challenge/ChallengeTimer.jsx';
+import { challengeSeconds } from '../shared/challenge.js';
+import { computerById } from './ai/computers.js';
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { HEROES } from './heroes.js';
@@ -407,6 +410,12 @@ function Tile({ tile, onHeroDrop, disabled, highlightFor, onHover, onUnhover, on
             <div className="db-tile-name" style={{ zIndex: 2 }}>
               {tile.hero.name}
             </div>
+            {/* Burns taken in a Challenge for running out of time */}
+            {tile.effects && tile.effects.length ? (
+              <div className="db-tile-burns">
+                {tile.effects.filter((e) => e && e.image && !e._hidden).map((e, i) => <img key={i} src={getAssetPath(e.image)} alt={e.name} title={e.name} />)}
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>
@@ -540,7 +549,7 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
+export default function DraftBoard({ gameId = null, aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
   // Friends can watch this game (see online/gameRelay.js).
   useGameRelay(!spectating && !!relayInfo, relayInfo, gameState);
   // "Report a bug" during the draft sends the draft as it stands.
@@ -590,6 +599,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [priorityKey]);
+  const isPhone = usePhonePortrait();
   // Phone: the sign sits between the two reserve columns, as in the battle.
   const portraitMiddleRef = useRef(null);
   const [signPos, setSignPos] = useState(null);
@@ -613,7 +623,7 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
     const ro = new ResizeObserver(measure);
     ro.observe(boards);
     return () => ro.disconnect();
-  }, [priorityKey]);
+  }, [priorityKey, isPhone]);
   const inBattle = gameState?.inBattle || false;
   const localPlayerId = localSide === 'p1' ? 'player1' : (localSide === 'p2' ? 'player2' : (localSide === 'p3' ? 'player3' : (aiDifficulty ? 'player1' : null)));
   // Watching a friend's game: the board faces the friend's side, but it is
@@ -655,7 +665,6 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
   // Tap-to-select: tap a hero in the pool, then tap a glowing slot (pick)
   // or the Ban button (ban). Drag-and-drop still works on desktop.
-  const isPhone = usePhonePortrait();
   const [selectedHero, setSelectedHero] = useState(null);
   const [focusHero, setFocusHero] = useState(null); // last hero tapped anywhere, for details
   const [showDetails, setShowDetails] = useState(false);
@@ -1110,7 +1119,21 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   // big plain text, no box. On your ban turn a tapped hero turns into
   // "Ban <hero>?", and tapping that confirms.
   const playerLabelOf = (playerId) => ({ player1: matchPlayers?.p1 || 'Player 1', player2: matchPlayers?.p2 || 'Player 2', player3: matchPlayers?.p3 || 'Player 3' }[playerId] || 'Opponent');
-  const renderInstructions = () => {
+  // Challenge Rival: the clock for each of your picks and bans.
+  const challenge = (!spectating && gameState && gameState.challenge) || null;
+  const foe = aiDifficulty ? computerById(aiDifficulty) : null;
+  const challengeTimer = challenge && challenge.on && foe && currentAction && !finished && currentAction.player === 'player1' ? (
+    <ChallengeTimer
+      gameId={gameId}
+      turn={`draft-${step}-${challenge.burns}`}
+      seconds={challengeSeconds(foe.level)}
+      rivalName={foe.name}
+      onBurn={() => socket && socket.emit('challenge', 'burn')}
+      onNormal={() => socket && socket.emit('challenge', 'normal')}
+    />
+  ) : null;
+  const renderInstructions = () => (challengeTimer ? <div className="ct-row">{challengeTimer}{renderInstructionText()}</div> : renderInstructionText());
+  const renderInstructionText = () => {
     let hint = null;
     if (canActNow('pick')) hint = selectedHero ? `Tap a glowing slot for ${selectedHero.name}` : (marketTeams ? 'Tap one of your heroes to place' : 'Tap a hero to pick');
     else if (canActNow('ban')) hint = selectedHero ? null : 'Tap a hero to ban';

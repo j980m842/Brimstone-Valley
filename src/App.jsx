@@ -3,6 +3,8 @@ import { setBugScreen } from './bugReport/bugReport.js';
 import io from 'socket.io-client';
 import StartScreen from "./StartScreen";
 import DifficultySelect from "./DifficultySelect";
+import ChallengePick from "./challenge/ChallengePick.jsx";
+import { beatenLevels } from "./ai/rivalLadder.js";
 import DraftBoard from "./DraftBoard";
 import BattlePhase from "./BattlePhase";
 // Developer tools (?testBattle, ?spellLab): only in local development, never
@@ -120,6 +122,8 @@ function App() {
   const [dailySetup, setDailySetup] = useState(null);
   // The computer chosen on the foe screen, while the player picks a map.
   const [pendingFoe, setPendingFoe] = useState(null);
+  // Challenge Rival (true) or a normal duel (false); null when the rival is already conquered.
+  const [pendingChallenge, setPendingChallenge] = useState(null);
   const [mapsBackTo, setMapsBackTo] = useState('start');
   // Trial by Fire: the guided first game against the computer.
   const [trialMode, setTrialMode] = useState(false);
@@ -185,7 +189,7 @@ function App() {
     const phase = gameState?.phase || null;
     const battleActive = !forceDraft && phase && phase !== 'draft';
     
-    if (currentScreen === 'start' || currentScreen === 'difficulty' || currentScreen === 'mapPick') {
+    if (currentScreen === 'start' || currentScreen === 'difficulty' || currentScreen === 'challengePick' || currentScreen === 'mapPick') {
       musicPhase = 'menu';
     } else if (currentScreen === 'draft' && !battleActive) {
       musicPhase = 'draft';
@@ -906,13 +910,21 @@ function App() {
   };
 
   // After choosing a computer: pick the map, unless the daily challenge or quest sets it.
+  // A rival not conquered yet: first, a timed challenge or a normal duel.
   const handleChooseFoe = (difficulty) => {
-    if (dailySetup && dailySetup.mapId) { handleSelectDifficulty(difficulty); return; }
+    const foe = computerById(difficulty);
+    setPendingChallenge(null);
     setPendingFoe(difficulty);
+    if (foe && foe.level && !beatenLevels().has(foe.level)) { setCurrentScreen('challengePick'); return; }
+    foeChosen(difficulty, null);
+  };
+  const foeChosen = (difficulty, challenge) => {
+    setPendingChallenge(challenge);
+    if (dailySetup && dailySetup.mapId) { setPendingFoe(null); handleSelectDifficulty(difficulty, null, challenge); return; }
     setCurrentScreen('mapPick');
   };
 
-  const handleSelectDifficulty = (difficulty, chosenMapId = null) => {
+  const handleSelectDifficulty = (difficulty, chosenMapId = null, challenge = null) => {
     setTrialMode(false);
     setForceDraft(true);
     setAiDifficulty(difficulty);
@@ -952,7 +964,7 @@ function App() {
       setDailySetup(null);
     }
     // Players draft from the heroes they've unlocked (src/unlocks/heroUnlocksClient.js).
-    setup = { ...setup, heroPool: unlockedHeroList().map((h) => h.name) };
+    setup = { ...setup, heroPool: unlockedHeroList().map((h) => h.name), ...(typeof challenge === 'boolean' ? { challenge } : {}) };
     newLocalSocket.emit('resetGame', setup);
     
     setCurrentScreen('draft');
@@ -1113,12 +1125,19 @@ function App() {
         {currentScreen === 'maps' && (
           <MapsScreen backLabel={mapsBackTo === 'mapPick' ? '← Back to Choose the Battlefield' : undefined} onBack={() => { setCurrentScreen(mapsBackTo); setMapsBackTo('start'); }} />
         )}
+        {currentScreen === 'challengePick' && pendingFoe && (
+          <ChallengePick
+            foe={computerById(pendingFoe)}
+            onPick={(challenge) => foeChosen(pendingFoe, challenge)}
+            onBack={() => { setPendingFoe(null); setCurrentScreen('difficulty'); }}
+          />
+        )}
         {currentScreen === 'mapPick' && pendingFoe && (
           <MapPick
             foeName={computerById(pendingFoe)?.name || null}
-            onPick={(mapId) => { const foe = pendingFoe; setPendingFoe(null); handleSelectDifficulty(foe, mapId); }}
+            onPick={(mapId) => { const foe = pendingFoe; setPendingFoe(null); handleSelectDifficulty(foe, mapId, pendingChallenge); }}
             onOpenMaps={() => { setMapsBackTo('mapPick'); setCurrentScreen('maps'); }}
-            onBack={() => { setPendingFoe(null); setCurrentScreen('difficulty'); }}
+            onBack={() => { if (pendingChallenge != null) { setCurrentScreen('challengePick'); return; } setPendingFoe(null); setCurrentScreen('difficulty'); }}
           />
         )}
         {currentScreen === 'daily' && (
@@ -1207,12 +1226,13 @@ function App() {
             <div className="duel-note">{watching.ended ? 'The game has ended' : `Opening ${watching.friend}’s game…`}</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard gameId={watching || asyncMatchId ? null : currentSaveId} relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             gameState={gameState}
             socket={socket}
             key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'battle')}
+            gameId={watching || asyncMatchId ? null : currentSaveId}
             spectating={!!watching}
             asyncDuel={!!asyncMatchId}
             logKey={asyncMatchId ? `duel:${asyncMatchId}` : (currentSaveId ? `sp:${currentSaveId}` : null)}

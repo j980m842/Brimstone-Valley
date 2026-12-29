@@ -41,6 +41,9 @@ import { markDirty, markDeleted } from '../online/cloudSync.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../trial/trialHeroes.js';
 import { summonAfterRound } from '../tower/bossMinions.js';
 import { GameRecorder } from '../review/gameRecorder.js';
+import { clearClock } from '../challenge/challengeClock.js';
+import { EFFECTS } from '../effects.js';
+import { applyEffectsToTile } from '../spell.js';
 
 // The round being watched is kept beside the save (its steps stored as
 // patches to stay small), so leaving mid-round resumes at the same step.
@@ -113,6 +116,7 @@ export const loadSinglePlayerSave = (saveId) => {
 
 export const clearSinglePlayerSave = (saveId) => {
   if (!saveId) return;
+  clearClock(saveId);
   clearRoundSteps(saveId);
   try {
     const all = readSaves();
@@ -345,6 +349,10 @@ class LocalGameEngine {
         this._handleSyncBattleState(data);
         break;
 
+      case 'challenge':
+        this._handleChallenge(data);
+        break;
+
       case 'leaveMatch':
         // No-op for local games
         break;
@@ -431,6 +439,8 @@ class LocalGameEngine {
       // Trial by Ice's Skirmish: which stage's lessons the draft shows.
       ...(payload && payload.ice ? { ice: payload.ice } : {}),
       ...(unlockedNoBans ? { noBans: true } : {}),
+      // Challenge Rival or a normal duel (shared/challenge.js).
+      ...(payload && typeof payload.challenge === 'boolean' ? { challenge: payload.challenge ? { on: true, burns: 0, owed: 0 } : { on: false } } : {}),
       // The rival leaves these for the player (DraftBoard.jsx).
       ...(quest && quest.heroes && quest.heroes.length ? { questHeroes: quest.heroes } : {})
     };
@@ -453,6 +463,44 @@ class LocalGameEngine {
     // Emit the new game state
     this._emit('gameState', { ...this.gameState });
     
+  }
+
+  // Challenge Rival, when a turn's time runs out: take a burn and play on
+  // ('burn'), or finish the game as a normal duel ('normal').
+  _handleChallenge(choice) {
+    const gs = this.gameState;
+    if (!gs || !gs.challenge || !gs.challenge.on) return;
+    if (choice === 'normal') {
+      gs.challenge = { ...gs.challenge, on: false, owed: 0 };
+      if (this.recorder) this.recorder.noteChallenge('normal');
+    } else if (choice === 'burn') {
+      const hero = this._burnOne();
+      gs.challenge = { ...gs.challenge, burns: gs.challenge.burns + 1, owed: gs.challenge.owed + (hero ? 0 : 1) };
+      if (this.recorder && hero) this.recorder.noteChallenge('burn', hero);
+    } else return;
+    this._emit('gameState', { ...gs });
+  }
+
+  // Burns one of the player's living heroes at random, from the main board if
+  // there is one there. A hero holds four effects, so heroes with room come
+  // first: a burn never just replaces another. Returns the hero's name, or null
+  // when none can take it (in the draft it then waits for the next pick).
+  _burnOne() {
+    const gs = this.gameState;
+    const living = (key) => (gs[key] || []).map((t, i) => ({ key, i, t }))
+      .filter(({ t }) => t && t.hero && !t._dead && !t.hero.isMinion && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0));
+    const main = living('p1Main');
+    const all = main.length ? main : living('p1Reserve');
+    const room = all.filter(({ t }) => (t.effects || []).filter((e) => e && !e._hidden).length < 4);
+    const from = room.length || gs.phase === 'draft' ? room : all;
+    if (!from.length) return null;
+    const { key, i, t } = from[Math.floor(Math.random() * from.length)];
+    const tile = { ...t, effects: [...(t.effects || [])] };
+    // Before the battle a hero has no live stats yet, so only the effect is added.
+    if (gs.phase === 'draft') tile.effects.push({ ...EFFECTS.Burn, duration: null });
+    else applyEffectsToTile(tile, [EFFECTS.Burn]);
+    gs[key] = gs[key].map((x, n) => (n === i ? tile : x));
+    return tile.hero.name;
   }
 
   // Start the movement phase after a battle round
@@ -784,6 +832,18 @@ class LocalGameEngine {
       }
 
       if (action && action.type === 'startRound') this._bossSummons(result.steps);
+
+      // Burns taken before the player had a hero land on their first one.
+      if (action && action.type === 'draftHero' && this.gameState.challenge && this.gameState.challenge.owed > 0) {
+        let { owed } = this.gameState.challenge;
+        while (owed > 0) {
+          const hero = this._burnOne();
+          if (!hero) break;
+          owed -= 1;
+          if (this.recorder) this.recorder.noteChallenge('burn', hero);
+        }
+        this.gameState.challenge = { ...this.gameState.challenge, owed };
+      }
 
       if (this.recorder && action) {
         if (action.type === 'draftHero' || action.type === 'banHero' || action.type === 'advanceDraft') this.recorder.noteDraft(action, draftStep);

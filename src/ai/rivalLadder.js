@@ -1,6 +1,7 @@
 import { RIVAL_LADDER_FROM } from '../../shared/dailyChallenges.js';
 // The rival ladder: new players unlock the rivals one at a time, by beating
-// the one below. Level 1 (Dimwick) is always open.
+// the one below in Challenge Rival mode (shared/challenge.js). Level 1 (Dimwick)
+// is always open.
 //
 // Who climbs the ladder:
 //   - accounts created from LADDER_FROM on (the server says when an account
@@ -8,8 +9,8 @@ import { RIVAL_LADDER_FROM } from '../../shared/dailyChallenges.js';
 //   - guests on a device that had never played before LADDER_FROM.
 // Everyone else keeps every rival open, as before.
 //
-// Wins that count: games against a rival, and Trial by Fire games against
-// one. Accounts' wins are on the server (achievements); this device also
+// Wins that count: Challenge Rival games (normal duels and Trial by Fire don't
+// conquer a rival). Accounts' wins are on the server (achievements); this device also
 // remembers them, per account and for its guest, so unlocks show at once
 // and offline.
 import { COMPUTERS } from './computers.js';
@@ -86,7 +87,7 @@ export function earnedOpenLevel() {
 // The highest level open to play: all of them while the skeleton key is unlocked.
 export const highestOpenLevel = () => (who() && (cachedAchievements() || {}).unlockAll ? COMPUTERS.length : earnedOpenLevel());
 
-// A win against a rival (any game against one, Trial by Fire included). Rivals
+// A win that conquers a rival. Rivals
 // not reached yet (played with the skeleton key) don't count.
 export function noteRivalBeaten(level) {
   const lv = Number(level);
