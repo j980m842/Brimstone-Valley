@@ -55,6 +55,13 @@ export function teamSize(mapId) {
 }
 export const hasReserves = (mapId) => teamSize(mapId).reserve > 0;
 
+// With this many heroes to draft from, there aren't enough for bans as well as picks.
+export function tooFewForBans(heroCount, mapId) {
+  const size = teamSize(mapId);
+  const picks = 2 * (size.total - (size.preplaced || 0));
+  return heroCount < 2 * picks + 2;
+}
+
 // The draft as a list of { type: 'ban'|'pick', player }.
 export function draftActions(mapId, { noBans = false } = {}) {
   const size = teamSize(mapId);

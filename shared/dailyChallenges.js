@@ -174,14 +174,14 @@ export function challengeForDay(key, heroNames = [], { maxRival = RIVAL_COUNT, m
   }
   if (kind === 'heroWin' && !heroNames.length) kind = 'score';
   // maps: the map ids the player has unlocked (null: all). The Market
-  // challenge needs the Market; other map challenges fall back to Grand.
+  // challenge needs the Market; other map challenges fall back to Grand, or Skirmish before that.
   const mapOk = (id) => !maps || maps.includes(id);
   if (kind === 'budget' && !mapOk('market')) kind = 'score';
   const starters = STARTER_HEROES.filter((n) => !heroNames.length || heroNames.includes(n)).sort();
   const params = paramsFor(kind, rand, starters.length ? starters : [...heroNames].sort());
   const cap = Math.max(1, Math.min(RIVAL_COUNT, Math.floor(Number(maxRival) || RIVAL_COUNT)));
   if (typeof params.level === 'number' && params.level > cap) params.level = cap;
-  if (params.map && !mapOk(params.map)) params.map = 'grand';
+  if (params.map && !mapOk(params.map)) params.map = mapOk('grand') ? 'grand' : 'skirmish';
   return { day: key, kind, params, text: KINDS[kind].text(params) };
 }
 

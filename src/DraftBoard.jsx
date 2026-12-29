@@ -20,6 +20,7 @@ import { useGameRelay } from './online/gameRelay.js';
 import { PriorityArrow } from './BattlePhase.jsx';
 import { DRAFT_INTRO, DRAFT_PICK_PROMPT, DRAFT_WAIT_PROMPT, CARD_STEPS, PLACE_STEPS, PLACE_PROMPT, PLACE_PROMPT_NO_HERO, DRAFT_AFTER, fill } from './trial/trialScript.js';
 import { iceDraftScript } from './trial/iceScript.js';
+import { unlockedHeroes, watchUnlocks } from './unlocks/heroUnlocksClient.js';
 
 /* --- SVG Icons --- */
 function HeartIcon() {
@@ -51,6 +52,17 @@ function LightningIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 14 14" style={{ display: 'inline', marginRight: 1 }}>
       <path d="M7 1L10 7H8L12 13L5 8H7L7 1Z" fill="#ffd54f" />
+    </svg>
+  );
+}
+
+/* A lock swung wide open: a hero to use this game without having unlocked it. */
+function OpenLockIcon({ size = 13 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M9 8V4.6a2.9 2.9 0 0 1 5.8 0V6" fill="none" stroke="#fff1c4" strokeWidth="1.9" strokeLinecap="round" />
+      <rect x="1" y="7.6" width="10" height="7.4" rx="1.6" fill="#ffd36b" />
+      <circle cx="6" cy="11.2" r="1.3" fill="#4a3208" />
     </svg>
   );
 }
@@ -227,7 +239,7 @@ export function MiniTile({ tile }) {
 }
 
 /* --- Draggable Hero --- */
-function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShowCard = null, noDrag = false }) {
+function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShowCard = null, noDrag = false, borrowed = false }) {
   const longPress = useLongPress(() => { if (onShowCard) onShowCard(hero); });
   const [{ isDragging }, drag] = useDrag({
     type: 'HERO',
@@ -254,7 +266,7 @@ function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShow
   return (
     <div
       ref={noDrag ? undefined : drag}
-      className={selected ? 'db-hero-selected' : ''}
+      className={`db-pool-hero${selected ? ' db-hero-selected' : ''}`}
       style={{ opacity: isDragging ? 0.6 : 1, cursor: 'pointer' }}
       onMouseEnter={() => onHover && onHover(hero)}
       onMouseLeave={() => onUnhover && onUnhover()}
@@ -262,6 +274,7 @@ function HeroCard({ hero, onHover, onUnhover, onSelect, selected = false, onShow
       {...(onShowCard ? longPress : {})}
     >
       <MiniTile tile={mockTile} />
+      {borrowed ? <span className="db-borrowed" role="img" aria-label="Not unlocked yet, usable this game" title="Not unlocked yet, but you can use it this game"><OpenLockIcon /></span> : null}
     </div>
   );
 }
@@ -608,6 +621,12 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
   const actingId = spectating ? 'watch' : localPlayerId;
   // The pool you see: the shared draft pool, or your own market team.
   const availableHeroes = marketTeams ? (marketTeams[localPlayerId || 'player1'] || []) : draftPool;
+  // Heroes in this draft the player hasn't unlocked: marked, so it's clear they
+  // can be used this game all the same.
+  const [myUnlocked, setMyUnlocked] = useState(() => unlockedHeroes());
+  useEffect(() => watchUnlocks(() => setMyUnlocked(unlockedHeroes())), []);
+  const isBorrowed = (hero) => !spectating && !(gameState && (gameState.trial || gameState.ice)) && !myUnlocked.has(hero.name);
+  const borrowedNote = availableHeroes.some(isBorrowed) ? <div className="db-borrowed-note"><OpenLockIcon size={15} /> Not unlocked yet, but you can use them this game</div> : null;
   // The computer's choices.
   // Heroes the player's quest needs are left for the player, by bans and picks.
   const questHeroes = (gameState && gameState.questHeroes) || [];
@@ -1186,7 +1205,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
 
           {menuButton}
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
-            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} noDrag />)}
+            {borrowedNote}
+            {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} borrowed={isBorrowed(hero)} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} noDrag />)}
             {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 6 }}>No heroes left</div>}
           </div>
 
@@ -1272,7 +1292,8 @@ export default function DraftBoard({ aiDifficulty = null, socket, gameState, loc
                   boxSizing: 'border-box'
                 }}
               >
-                {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} onHover={handleHeroHover} onUnhover={handleTileUnhover} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}
+                {borrowedNote}
+                {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} borrowed={isBorrowed(hero)} onHover={handleHeroHover} onUnhover={handleTileUnhover} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}
                 {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 'var(--padding-small, 6px)' }}>No heroes left</div>}
               </div>
             </div>

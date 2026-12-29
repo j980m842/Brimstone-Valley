@@ -22,12 +22,12 @@ import { HEROES } from '../src/heroes.js';
 import { trialHeroes, TRIAL_POOL_SIZE } from '../src/trial/trialHeroes.js';
 import { createAccounts } from './accounts.js';
 import { createFriends } from './friends.js';
-import { draftActions, teamSize, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
+import { draftActions, teamSize, tooFewForBans, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { towerBestOf, betterTowerRun, towerLevelReached, addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
 import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
-import { rivalsBeatenIn, unlockedMapIds } from '../shared/heroUnlocks.js';
-import { completeQuests } from '../shared/heroQuests.js';
+import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked } from '../shared/heroUnlocks.js';
+import { completeQuests, questState } from '../shared/heroQuests.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
@@ -54,12 +54,15 @@ export const DRAFT_ACTIONS = PICK_ORDER.flatMap((p) => [
 ]);
 // Trial by Fire (the guided first game) has no bans.
 const TRIAL_ACTIONS = PICK_ORDER.map((p) => ({ type: 'pick', player: p }));
-const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : (state && state.mapId && state.mapId !== 'grand' ? draftActions(state.mapId) : DRAFT_ACTIONS));
+const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : (state && state.mapId && (state.mapId !== 'grand' || state.noBans) ? draftActions(state.mapId, { noBans: !!state.noBans }) : DRAFT_ACTIONS));
 // Map choices sent with a challenge: the maps the player has turned on, and
 // their Mercenary Market team (hero names) if they have a valid one.
 const HERO_NAME_SET = new Set(HEROES.map((h) => h && h.name).filter(Boolean));
 const cleanMapList = (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => MAP_IDS.includes(id)))] : null);
 const cleanMarketTeam = (v) => (Array.isArray(v) && v.length <= 10 && v.every((n) => typeof n === 'string') && checkMarketTeam(v, HERO_NAME_SET).ok ? v.slice() : null);
+// The heroes a player says they have unlocked (guests' progress is only on
+// their device).
+const cleanHeroList = (v) => (Array.isArray(v) ? [...new Set(v.filter((n) => HERO_NAME_SET.has(n)))] : []);
 // Finished duels kept in each player's list (the newest ones).
 const HISTORY_LIMIT = 20;
 
@@ -644,6 +647,14 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     // createdAt: accounts made from the rival ladder's start climb it (src/ai/rivalLadder.js).
     return { progress, level, titles: titlesUnlocked(level.level), title: p.title || null, createdAt: p.createdAt || null, unlockAll: keyOpen(p), hasKey: !!p.unlockAll };
   };
+  // The heroes a player can bring to a duel: the ones their account has
+  // unlocked and the ones their device says they have.
+  const duelHeroes = (p, sent) => {
+    const progress = (p && p.achievements) || {};
+    const have = unlockedHeroNames({ level: levelFor(totalPoints(progress)).level, rivals: rivalsBeatenIn(progress), all: !!(p && keyOpen(p)), quests: questState(progress) });
+    const said = new Set(sent || []);
+    return HEROES.filter((h) => isDraftableHero(h) && h.name && (isHeroUnlocked(h.name, have) || said.has(h.name)));
+  };
   const achievementLimit = limit(120, 60 * 60 * 1000, 'Too many updates. Try again later', byPlayer);
 
   // Entering the key gives an account the skeleton key and unlocks it. Only the
@@ -909,7 +920,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       seen: { player1: 0, player2: 0 },
       winner: null,
       trial: !!(req.body && req.body.trial),
-      mapPrefs: { maps: cleanMapList(req.body && req.body.maps), marketTeam: cleanMarketTeam(req.body && req.body.marketTeam) }
+      mapPrefs: { maps: cleanMapList(req.body && req.body.maps), marketTeam: cleanMarketTeam(req.body && req.body.marketTeam), heroes: cleanHeroList(req.body && req.body.heroes) }
     };
     matches.set(id, m);
     codes.set(code, id);
@@ -947,6 +958,9 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       m.players.player2 = { id: p.id, name: p.name };
       m.status = 'active';
       m.acceptedAt = Date.now();
+      // Both draft from the heroes of whoever has fewer.
+      const casts = [duelHeroes(players.get(m.players.player1.id), (m.mapPrefs || {}).heroes), duelHeroes(p, cleanHeroList(req.body && req.body.heroes))];
+      const cast = casts[1].length < casts[0].length ? casts[1] : casts[0];
       m.state = {
         phase: 'draft',
         step: 0,
@@ -955,20 +969,22 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         p1Reserve: makeReserve('player1'),
         p2Main: makeEmptyMain('player2'),
         p2Reserve: makeReserve('player2'),
-        availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE)),
+        availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE, cast)),
         bans: [],
         ...firstPriority('classic'),
         gameMode: 'classic',
         ...(m.trial ? { trial: true } : {})
       };
       // The map: picked at random from the challenger's maps. Mercenary
-      // Market only when both players have a team hired.
+      // Market only when both players have a team hired from the shared heroes.
       if (!m.trial) {
         const prefs = m.mapPrefs || {};
         const t1 = prefs.marketTeam || null;
         const t2 = cleanMarketTeam(req.body && req.body.marketTeam);
-        const mapId = pickMap(prefs.maps || ['grand'], { marketReady: !!(t1 && t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
+        const inCast = (team) => !!team && team.every((n) => cast.some((h) => h.name === n));
+        const mapId = pickMap(prefs.maps || ['grand'], { marketReady: inCast(t1) && inCast(t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
         applyMapToNewGame(m.state, mapId, mapId === 'market' ? { marketTeams: { player1: t1, player2: t2, cost: { player1: teamCost(t1), player2: teamCost(t2) } } } : {});
+        if (mapId !== 'market' && tooFewForBans(cast.length, mapId)) m.state.noBans = true;
       }
       saveMatch(m);
       // The challenger hears that the duel is on; the first ban is player 2's.

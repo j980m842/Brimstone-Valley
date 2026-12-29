@@ -3786,3 +3786,10 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
   box-shadow: 0 0 12px 3px rgba(255, 180, 60, 0.75), 0 2px 5px rgba(0, 0, 0, 0.7);
   animation: hu-pulse 1.6s ease-in-out infinite; pointer-events: none;
 }
+
+/* Draft: heroes the player can use this game without having unlocked them. */
+.db-pool-hero { position: relative; }
+.db-borrowed { position: absolute; top: 27%; right: 3px; z-index: 3; width: max(13px, calc(22px * var(--ui-scale, 1))); height: max(13px, calc(22px * var(--ui-scale, 1))); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #2f6f8f, #17394d); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.db-borrowed-note { flex: 0 0 100%; grid-column: 1 / -1; text-align: center; font-size: 13px; color: #cfe6f2; padding: 1px 0 3px; }
+.db-borrowed svg { width: 66%; height: 66%; }
+.db-borrowed-note svg { vertical-align: -2px; margin-right: 3px; }

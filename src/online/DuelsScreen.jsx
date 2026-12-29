@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getMarketTeam, playableMapIds } from '../maps/mapSettings.js';
+import { unlockedHeroList } from '../unlocks/heroUnlocksClient.js';
 // Games against other players use every map (the Maps menu only shapes
 // Random against the computer).
 import * as api from './asyncApi.js';
 import { alertSupport, enableTurnAlerts, syncSubscription } from './pushAlerts.js';
 import { TRIAL_NAME } from '../trial/trialScript.js';
 import ExitButton from '../components/ExitButton.jsx';
+
+// Both players draft from the heroes of whoever has fewer unlocked.
+const myHeroes = () => unlockedHeroList().map((h) => h.name);
 
 // "Duels": async matches against friends. Challenge someone with a link,
 // see whose turn it is in each duel, and turn on alerts.
@@ -150,7 +154,7 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
     setError('');
     try {
       if (!me) await onCreatePlayer(nameIfNew);
-      const match = await api.acceptChallenge(code, localOpenCount, { marketTeam: getMarketTeam() });
+      const match = await api.acceptChallenge(code, localOpenCount, { marketTeam: getMarketTeam(), heroes: myHeroes() });
       onAccepted(match.id);
     } catch (e) {
       setError(e.message);
@@ -294,7 +298,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     setBusy(true);
     setError('');
     try {
-      const m = await api.createChallenge(localOpenCount, { trial, maps: playableMapIds(), marketTeam: getMarketTeam() });
+      const m = await api.createChallenge(localOpenCount, { trial, maps: playableMapIds(), marketTeam: getMarketTeam(), heroes: myHeroes() });
       const result = await shareChallenge(m.code, me && me.name);
       setShareState({ code: m.code, result });
       load();

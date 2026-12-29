@@ -19,8 +19,11 @@ export function getEnabledMaps() {
   } catch (e) { /* ignore */ }
   return MAP_IDS.filter((id) => have.has(id));
 }
-// Maps for games against other players: the unlocked ones.
-export const playableMapIds = () => MAP_IDS.filter((id) => unlockedMaps().has(id));
+// Maps for duels with a friend: the unlocked ones, and Grand Battlefield
+// from the very start.
+export const playableMapIds = () => { const have = unlockedMaps(); return MAP_IDS.filter((id) => id === 'grand' || have.has(id)); };
+// The map Random uses when every map is turned off.
+export const fallbackMapId = () => (unlockedMaps().has('grand') ? 'grand' : 'skirmish');
 export function setMapEnabled(id, on) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(ENABLED_KEY) || 'null'); } catch (e) { /* ignore */ }
@@ -64,7 +67,10 @@ export function setMarketTeam(names) {
 // The map for a new normal game, and what it needs.
 export function chooseMapForNewGame() {
   const team = getMarketTeam();
-  const mapId = pickMap(getEnabledMaps(), { marketReady: !!team });
+  const enabled = getEnabledMaps();
+  // Only the Market turned on and no team hired leaves nothing to pick from.
+  const usable = enabled.filter((id) => id !== 'market' || team);
+  const mapId = pickMap(usable.length ? usable : [fallbackMapId()], { marketReady: !!team });
   return gameSetupForMap(mapId);
 }
 

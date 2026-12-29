@@ -35,21 +35,21 @@ export const QUEST_GROUPS = {
 //   team: [group, count] of QUEST_GROUPS
 // The comment on each says what ties it to the hero.
 export const HERO_QUESTS = {
-  'Fire Mage': { cast: 8 }, // Meteor: big spells
-  Apothecary: { lostMax: 3 }, // keeps a team alive
-  Alchemist: { map: 'skirmish', score: 115 }, // Elixir makes one hero of a small team count
-  'Poison Mage': { with: ['Apothecary'], score: 115 }, // Poison Dagger feeds Poison Explosion
+  Axeman: { cast: 8 }, // Sharpen Axe, then one big swing
   Berserker: { with: ['Inn Keeper'], score: 115 }, // Offer a Room heals what Rage costs him
   Dragonling: { minRounds: 4 }, // grows with every cast, so long battles suit it
   Elementalist: { with: ['Ice Mage'], cast: 10 }, // two whole-board spells
+  Elder: { with: ['Ice Mage'], score: 115 }, // Truth hits every slowed enemy
   'Time Mage': { map: 'omens', with: ['Elder'] }, // Haste goes to the slowest ally: Elder
   Behemoth: { team: ['armored', 3], score: 115 }, // an armored bruiser
   Assassin: { map: 'queen', rounds: 5 }, // one target, quickly
   'Bounty Hunter': { map: 'market', gold: 28 }, // works for gold
+  Prisoner: { with: ['Paladin'], cast: 10 }, // Usurp ignores Armor: Paladin is who it hunts
   Dragon: { with: ['Warrior'], score: 115 }, // Warrior's Monster Slayer is its counter
   'Lightning Mage': { with: ['Drunkard'], cast: 12 }, // Special Brew pays for Zeus' Wrath
   'Fallen Angel': { map: 'omens', with: ['Angel'] }, // the one it fell from
   Knight: { map: 'queen', lostMax: 2 }, // guards a Queen
+  Sorceress: { with: ['Drunkard'], score: 115 }, // Special Brew pays for Energy Wave
   Nymph: { lostMax: 3 }, // heals whoever is worst off
   Vampire: { with: ['Lancer'], score: 120 }, // Javelin's Bleed feeds every Vampire spell
   'Shield Maiden': { map: 'queen', team: ['armored', 3] }, // a wall in front of the Queen
