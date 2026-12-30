@@ -157,8 +157,14 @@ export const getLeaderboard = (day) => call('GET', `/leaderboard${day ? `?day=${
 export const challengeLink = (code) => `${appUrl()}?c=${encodeURIComponent(code)}`;
 
 export const MAX_OPEN_MATCHES = 5;
-export const createChallenge = async (localOpen = 0, { trial = false, maps = null, marketTeam = null, heroes = null } = {}) => (await call('POST', '/challenges', { localOpen, ...(trial ? { trial: true } : { maps, marketTeam, heroes }) })).match;
-export const lookupChallenge = (code) => call('GET', `/challenges/${encodeURIComponent(code)}`, undefined, { auth: false });
+export const createChallenge = async (localOpen = 0, { trial = false, maps = null, marketTeam = null, heroes = null, timer = 0 } = {}) => (await call('POST', '/challenges', { localOpen, ...(trial ? { trial: true } : { maps, marketTeam, heroes, timer }) })).match;
+export const lookupChallenge = (code) => call('GET', `/challenges/${encodeURIComponent(code)}`, undefined, { auth: !!getIdentity() });
+export const declineChallenge = (code) => call('POST', `/challenges/${encodeURIComponent(code)}/decline`, {}, { auth: !!getIdentity() });
+// Asks a timed duel's sender to play with no timer; answerNoTimer is their reply.
+export const askNoTimer = async (code, { marketTeam = null, heroes = null } = {}) => (await call('POST', `/challenges/${encodeURIComponent(code)}/no-timer`, { marketTeam, heroes })).noTimerAsk;
+export const answerNoTimer = async (id, agree) => (await call('POST', `/matches/${encodeURIComponent(id)}/no-timer`, { agree })).match;
+// This player has a timed duel open.
+export const readyMatch = async (id) => (await call('POST', `/matches/${encodeURIComponent(id)}/ready`, {})).match;
 export const acceptChallenge = async (code, localOpen = 0, { marketTeam = null, heroes = null } = {}) => (await call('POST', `/challenges/${encodeURIComponent(code)}/accept`, { localOpen, marketTeam, heroes })).match;
 export const listMatches = async () => (await call('GET', '/matches')).matches;
 // With since ("version:seenRound" of the view you have), returns null when

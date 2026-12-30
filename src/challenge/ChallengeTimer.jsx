@@ -90,6 +90,22 @@ function TimesUp({ rivalName, onBurn, onNormal }) {
   );
 }
 
+// The clock itself, catching fire as the time runs down.
+export function ClockFace({ left, total, note = null }) {
+  const heatRef = useRef(0);
+  const used = 1 - left / total;
+  const heat = Math.pow(Math.max(0, (used - 0.1) / 0.9), 1.15); // catches once a tenth of the time is gone
+  heatRef.current = heat;
+  const last10 = left <= Math.min(10000, total * 0.4);
+  return (
+    <div className={`ct-clock${last10 ? ' ct-clock--last' : ''}`} style={{ '--heat': heat.toFixed(3) }} role="timer" aria-label={`${clockText(left / 1000)} left`}>
+      <Fire heatRef={heatRef} />
+      <span className="ct-num">{clockText(left / 1000)}</span>
+      {note ? <span className="ct-note">{note}</span> : null}
+    </div>
+  );
+}
+
 // The countdown for one turn. `turn` names the pick, ban or move being made: a
 // new one starts again from the full time. It runs while the game is on
 // screen, menus and hero cards included, and waits while the page is hidden.
@@ -97,7 +113,6 @@ export default function ChallengeTimer({ gameId, turn, seconds, rivalName, onBur
   const total = seconds * 1000;
   const start = () => { const kept = loadClock(gameId, turn); return kept == null ? total : Math.min(total, kept); };
   const [left, setLeft] = useState(start);
-  const heatRef = useRef(0);
   const onTimeUpRef = useRef(onTimeUp);
   onTimeUpRef.current = onTimeUp;
 
@@ -141,16 +156,9 @@ export default function ChallengeTimer({ gameId, turn, seconds, rivalName, onBur
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, turn, total]);
 
-  const used = 1 - left / total;
-  const heat = Math.pow(Math.max(0, (used - 0.1) / 0.9), 1.15); // catches once a tenth of the time is gone
-  heatRef.current = heat;
-  const last10 = left <= Math.min(10000, total * 0.4);
   return (
     <>
-      <div className={`ct-clock${last10 ? ' ct-clock--last' : ''}`} style={{ '--heat': heat.toFixed(3) }} role="timer" aria-label={`${clockText(left / 1000)} left`}>
-        <Fire heatRef={heatRef} />
-        <span className="ct-num">{clockText(left / 1000)}</span>
-      </div>
+      <ClockFace left={left} total={total} />
       {left <= 0 ? <TimesUp rivalName={rivalName} onBurn={onBurn} onNormal={onNormal} /> : null}
     </>
   );

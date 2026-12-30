@@ -43,7 +43,9 @@ import { HEROES } from '../src/heroes.js';
 import { executeRound } from '../src/battleEngine.js';
 import { getRandomAugments, applyAugmentsToHero } from '../src/tower/augments.js';
 import { createBettingModeManager } from './bettingMode.js';
-import { createAsyncMatches } from './asyncMatches.js';
+import { createAsyncMatches, actionsFor } from './asyncMatches.js';
+import { newTimer, timeoutBurn, settleBurns, LATE_MS } from './duelClock.js';
+import { ONLINE_DUEL_SECONDS, turnId } from '../shared/challenge.js';
 import { createBugReports } from './bugReports.js';
 import { createGameReviews } from './gameReviews.js';
 import { PROTOCOL_VERSION } from '../shared/protocol.js';
@@ -2401,7 +2403,8 @@ const initializeMatchState = (matchId, gameMode, mapChoice = null) => {
         roundNumber: 0,
         phase: 'draft',
         ...firstPriority(gameMode),
-        gameMode
+        gameMode,
+        ...(gameMode === 'classic' ? { timer: newTimer(ONLINE_DUEL_SECONDS) } : {})
       };
 
   if (gameMode === 'classic' && mapChoice && mapChoice.mapId) {
@@ -2414,6 +2417,48 @@ const initializeMatchState = (matchId, gameMode, mapChoice = null) => {
     io.to(matchId).emit('gameState', cloneForWire(matchStates.get(matchId)));
   }
 };
+
+// Move timers for live 1v1 games (server/duelClock.js). Checked twice a second:
+// a new turn starts a new clock, and a clock that runs out burns a hero.
+const liveClocks = new Map();
+const liveTurnPlayer = (state) => {
+  if (state.phase === 'draft') return actionsFor(state)[state.step || 0]?.player || null;
+  if (state.phase === 'movement' && state.movementPhase) return state.movementPhase.sequence[state.movementPhase.index] === 'p1' ? 'player1' : 'player2';
+  return null;
+};
+const liveClockView = (matchId) => {
+  const c = liveClocks.get(matchId);
+  return c ? { turn: c.turn, player: c.player, seconds: c.seconds, left: Math.max(0, c.endsAt - Date.now()), waitingFor: null } : null;
+};
+setInterval(() => {
+  for (const id of liveClocks.keys()) if (!activeMatches.has(id)) liveClocks.delete(id);
+  for (const [matchId, match] of activeMatches) {
+    try {
+      const state = matchStates.get(matchId);
+      if (match.gameMode !== 'classic' || !state || !state.timer) continue;
+      const player = liveTurnPlayer(state);
+      if (!player) { liveClocks.delete(matchId); continue; }
+      const { seconds } = state.timer;
+      const clock = liveClocks.get(matchId);
+      const turn = turnId(state);
+      if (clock && clock.turn === turn) {
+        if (Date.now() < clock.endsAt + LATE_MS) continue;
+        if (timeoutBurn(state, player)) {
+          // Out of time for good: they leave, and the other player wins.
+          const idle = io.sockets.sockets.get(match[player === 'player1' ? 'p1' : 'p2'].id);
+          liveClocks.delete(matchId);
+          if (idle) idle.disconnect(true);
+          continue;
+        }
+        io.to(matchId).emit('gameState', cloneForWire(state));
+      }
+      liveClocks.set(matchId, { turn, player, seconds, endsAt: Date.now() + seconds * 1000 });
+      io.to(matchId).emit('turnClock', liveClockView(matchId));
+    } catch (e) {
+      console.error('[Timer] Live clock failed:', e);
+    }
+  }
+}, 500).unref();
 
 const startQueuedMatchIfReady = (gameMode) => {
   const queue = getMatchQueue(gameMode);
@@ -2761,6 +2806,7 @@ io.on('connection', (socket) => {
         } else {
           const nextState = await processMove(state, action, io);
           if (matchId) {
+            settleBurns(nextState);
             matchStates.set(matchId, nextState);
             io.to(matchId).emit('gameState', cloneForWire(nextState));
           } else {
@@ -3568,6 +3614,7 @@ io.on('connection', (socket) => {
         side,
         players: { p1: (match.p1 && match.p1.username) || 'Player 1', p2: (match.p2 && match.p2.username) || 'Player 2' },
         state: cloneForWire(state),
+        clock: liveClockView(matchId),
         snapshot: exec && exec.stepEncoder ? exec.stepEncoder.latest() : null,
       });
     } catch (e) {

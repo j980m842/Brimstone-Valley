@@ -20,3 +20,19 @@ export const clockText = (seconds) => {
   const s = Math.max(0, Math.ceil(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+// ---------- duels between players ----------
+// The move timers a friend duel can use: every rival's, longest first.
+export const TIMER_CHOICES = [...SECONDS, 30, 25, 20, 15, MIN_SECONDS];
+// Multiplayer Online 1v1 games always use this one.
+export const ONLINE_DUEL_SECONDS = 180;
+
+// Names the pick, ban or move a game is waiting on, or null. The server's
+// clock carries the same name, so a screen only shows the clock of the turn
+// it is showing.
+export function turnId(state) {
+  if (!state) return null;
+  if (state.phase === 'draft') return `draft-${state.step || 0}`;
+  if (state.phase === 'movement' && state.movementPhase) return `move-${state.roundNumber || 0}-${state.movementPhase.index}`;
+  return null;
+}

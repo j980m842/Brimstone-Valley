@@ -25,6 +25,7 @@ on:
       - server/ratings.js
       - server/friends.js
       - server/gameReviews.js
+      - server/duelClock.js
       - shared/heroUnlocks.js
       - shared/heroQuests.js
       - shared/gameLogic.js
@@ -35,6 +36,8 @@ on:
       - shared/maps.js
       - shared/mapSetup.js
       - shared/dailyChallenges.js
+      - shared/challenge.js
+      - src/challenge/burnHero.js
       - src/trial/trialHeroes.js
       - src/battleEngine.js
       - src/targeting.js

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import ChallengeTimer from './challenge/ChallengeTimer.jsx';
+import { duelTimerFor } from './challenge/DuelTimer.jsx';
 import { challengeSeconds } from '../shared/challenge.js';
 import { computerById } from './ai/computers.js';
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
@@ -549,7 +550,7 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ gameId = null, aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
+export default function DraftBoard({ clock = null, gameId = null, aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
   // Friends can watch this game (see online/gameRelay.js).
   useGameRelay(!spectating && !!relayInfo, relayInfo, gameState);
   // "Report a bug" during the draft sends the draft as it stands.
@@ -1131,7 +1132,7 @@ export default function DraftBoard({ gameId = null, aiDifficulty = null, socket,
       onBurn={() => socket && socket.emit('challenge', 'burn')}
       onNormal={() => socket && socket.emit('challenge', 'normal')}
     />
-  ) : null;
+  ) : (finished ? null : duelTimerFor({ clock, state: gameState, names: matchPlayers }));
   const renderInstructions = () => (challengeTimer ? <div className="ct-row">{challengeTimer}{renderInstructionText()}</div> : renderInstructionText());
   const renderInstructionText = () => {
     let hint = null;

@@ -42,8 +42,7 @@ import { trialHeroes, TRIAL_POOL_SIZE } from '../trial/trialHeroes.js';
 import { summonAfterRound } from '../tower/bossMinions.js';
 import { GameRecorder } from '../review/gameRecorder.js';
 import { clearClock } from '../challenge/challengeClock.js';
-import { EFFECTS } from '../effects.js';
-import { applyEffectsToTile } from '../spell.js';
+import { burnRandomHero } from '../challenge/burnHero.js';
 
 // The round being watched is kept beside the save (its steps stored as
 // patches to stay small), so leaving mid-round resumes at the same step.
@@ -481,26 +480,10 @@ class LocalGameEngine {
     this._emit('gameState', { ...gs });
   }
 
-  // Burns one of the player's living heroes at random, from the main board if
-  // there is one there. A hero holds four effects, so heroes with room come
-  // first: a burn never just replaces another. Returns the hero's name, or null
-  // when none can take it (in the draft it then waits for the next pick).
+  // Burns one of the player's heroes. Null when none can take it (in the draft
+  // it then waits for the next pick).
   _burnOne() {
-    const gs = this.gameState;
-    const living = (key) => (gs[key] || []).map((t, i) => ({ key, i, t }))
-      .filter(({ t }) => t && t.hero && !t._dead && !t.hero.isMinion && !(typeof t.currentHealth === 'number' && t.currentHealth <= 0));
-    const main = living('p1Main');
-    const all = main.length ? main : living('p1Reserve');
-    const room = all.filter(({ t }) => (t.effects || []).filter((e) => e && !e._hidden).length < 4);
-    const from = room.length || gs.phase === 'draft' ? room : all;
-    if (!from.length) return null;
-    const { key, i, t } = from[Math.floor(Math.random() * from.length)];
-    const tile = { ...t, effects: [...(t.effects || [])] };
-    // Before the battle a hero has no live stats yet, so only the effect is added.
-    if (gs.phase === 'draft') tile.effects.push({ ...EFFECTS.Burn, duration: null });
-    else applyEffectsToTile(tile, [EFFECTS.Burn]);
-    gs[key] = gs[key].map((x, n) => (n === i ? tile : x));
-    return tile.hero.name;
+    return burnRandomHero(this.gameState, 'p1');
   }
 
   // Start the movement phase after a battle round

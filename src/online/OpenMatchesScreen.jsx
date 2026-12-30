@@ -67,6 +67,10 @@ export default function OpenMatchesScreen({
     if (!window.confirm('Call off this challenge? The link will stop working.')) return;
     act(() => api.resignMatch(m.id));
   };
+  const answer = (m, agree) => act(async () => {
+    const view = await api.answerNoTimer(m.id, agree);
+    if (view && view.status === 'active') onOpenDuel(m.id);
+  });
   const hide = (m) => act(() => api.hideMatch(m.id));
   const reshare = async (m) => {
     const result = await shareChallenge(m.code, me && me.name);
@@ -78,7 +82,7 @@ export default function OpenMatchesScreen({
   });
 
   const row = (m) => {
-    const r = <DuelRow key={m.id} m={m} onOpen={(x) => onOpenDuel(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={null} />;
+    const r = <DuelRow key={m.id} m={m} onOpen={(x) => onOpenDuel(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={null} onAnswer={answer} />;
     return m.status === 'active' ? <SwipeRow key={m.id} onForfeit={() => resign(m)}>{r}</SwipeRow> : r;
   };
 

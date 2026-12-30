@@ -6,6 +6,7 @@
 // back from its stored steps whenever this player hasn't watched it yet.
 import * as api from './asyncApi.js';
 import { createStepDecoder } from '../../shared/statePatch.js';
+import { stampClock } from '../challenge/DuelTimer.jsx';
 import { loadRoundProgress, saveRoundProgress, clearRoundProgress, stateAfterSteps } from '../roundProgress.js';
 
 const FIRST_ROUND_START_MS = 2600; // after the coin-flip sign settles
@@ -87,8 +88,15 @@ export default class AsyncMatchSocket {
     if (!view || this.closed) return;
     const prevView = this.view;
     if (prevView && view.version != null && prevView.version != null && view.version < prevView.version) return;
+    // Views from the server say how long is left; the ones kept here say when.
+    if (view.clock && view.clock.endsAt === undefined) view = { ...view, clock: stampClock(view.clock) };
     this.view = view;
-    if (this.onView) this.onView(view);
+    if (this.onView) this.onView(view, prevView);
+    // A timed duel's clock starts once both players have it open.
+    if (view.timer && view.status === 'active' && !this.saidReady) {
+      this.saidReady = true;
+      api.readyMatch(this.matchId).then((v) => this.applyView(v)).catch(() => { this.saidReady = false; });
+    }
 
     // Mid-playback: finish watching first; the new state is shown afterwards.
     if (this.playback || this.pendingRound) return;

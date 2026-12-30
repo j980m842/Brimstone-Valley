@@ -3,6 +3,7 @@ import { setBugScreen } from './bugReport/bugReport.js';
 import io from 'socket.io-client';
 import StartScreen from "./StartScreen";
 import DifficultySelect from "./DifficultySelect";
+import { stampClock, burnNotice } from "./challenge/DuelTimer.jsx";
 import ChallengePick from "./challenge/ChallengePick.jsx";
 import { beatenLevels } from "./ai/rivalLadder.js";
 import DraftBoard from "./DraftBoard";
@@ -150,6 +151,8 @@ function App() {
   const [isSinglePlayer, setIsSinglePlayer] = useState(false);
   const isSinglePlayerRef = useRef(false); // Ref for use in event handlers
 
+  // The move timer's clock in a duel with another player (server/duelClock.js).
+  const [turnClock, setTurnClock] = useState(null);
   // Async duels
   const [inviteCode, setInviteCode] = useState(launchParams.challenge || null);
   const [asyncMatchId, setAsyncMatchId] = useState(null);
@@ -249,7 +252,7 @@ function App() {
       // Tells the server this client can rebuild battle steps from board changes.
       query: { stepPatch: '1' }
     });
-    setSocket(newSocket);
+    if (!asyncActiveRef.current) setSocket(newSocket); // a duel already open keeps its own
     setOnlineSocket(newSocket); // Keep reference to online socket
     setRelaySocket(newSocket); // friends can watch this player's games
 
@@ -295,6 +298,10 @@ function App() {
           setForceDraft(false);
         }
       }
+    });
+
+    newSocket.on('turnClock', (clock) => {
+      if (!isSinglePlayerRef.current && !asyncActiveRef.current) setTurnClock(stampClock(clock));
     });
 
     newSocket.on('asyncUpdate', (payload) => {
@@ -396,10 +403,10 @@ function App() {
     setAsyncMatchId(null);
   };
 
-  const showDuelToast = (text, matchId = null) => {
+  const showDuelToast = (text, matchId = null, { top = false } = {}) => {
     clearTimeout(duelToastTimerRef.current);
-    setDuelToast({ text, matchId });
-    duelToastTimerRef.current = setTimeout(() => setDuelToast(null), 6000);
+    setDuelToast({ text, matchId, top });
+    duelToastTimerRef.current = setTimeout(() => setDuelToast(null), top ? 4000 : 6000);
   };
 
   const openAsyncMatch = (matchId) => {
@@ -412,7 +419,16 @@ function App() {
     }
     setCurrentSaveId(null);
     const adapter = new AsyncMatchSocket(matchId, {
-      onView: (view) => {
+      onView: (view, prevView) => {
+        setTurnClock(view.clock || null);
+        // Over without a last round to watch: say so and leave the board.
+        if (view.status === 'finished' && prevView && prevView.status === 'active' && (view.endReason === 'resign' || view.endReason === 'timeout')) {
+          const won = view.winner === view.mySide;
+          const opp = view.opponentName || 'Your opponent';
+          const text = view.endReason === 'resign' ? (won ? `${opp} gave up. You win!` : 'You gave up the duel.') : (won ? `${opp} ran out of time. You win!` : `You ran out of time. ${opp} wins.`);
+          setTimeout(() => { if (asyncSocketRef.current === adapter) { leaveToOpenMatchesRef.current(); setMatchesNotice(text); } }, 0);
+          return;
+        }
         setLocalSide(view.mySide === 'player2' ? 'p2' : 'p1');
         setMatchPlayers({ p1: view.players?.player1 || 'Player 1', p2: view.players?.player2 || 'Player 2' });
       },
@@ -599,6 +615,7 @@ function App() {
       return;
     }
     setDuelsRefreshKey((k) => k + 1);
+    if (payload && payload.notice) { showDuelToast(payload.notice); return; }
     if (payload && payload.matchId) {
       asyncApi.getMatch(payload.matchId).then((view) => {
         if (!view || !view.yourTurn) return;
@@ -637,6 +654,19 @@ function App() {
     };
   }, []);
 
+  // A timed duel: say so when someone's time runs out.
+  const burnSeenRef = useRef({ game: null, n: 0 });
+  useEffect(() => {
+    const timer = !isSinglePlayer && gameState && gameState.timer;
+    if (!timer) return;
+    const game = asyncMatchId || 'live';
+    const n = timer.last ? timer.last.n : 0;
+    const seen = burnSeenRef.current;
+    const isNew = seen.game === game && n > seen.n;
+    burnSeenRef.current = { game, n };
+    if (isNew) showDuelToast(burnNotice(timer.last, localSide, matchPlayers), null, { top: true });
+  }, [gameState]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Turn alerts: keep the service worker registered, and open the duel an
   // alert was tapped for.
   useEffect(() => {
@@ -669,7 +699,7 @@ function App() {
         if (!live) return;
         setDuelList(list);
         setDuelsError('');
-        setYourTurnCount(list.filter((m) => m.status === 'active' && m.yourTurn).length);
+        setYourTurnCount(list.filter((m) => (m.status === 'active' && m.yourTurn) || m.noTimerAsk).length);
       })
       .catch((e) => {
         if (live) setDuelsError(e && e.status === 0 ? 'Your duels are safe on the server, but it can\u2019t be reached right now. Try again in a bit.' : (e && e.message) || '');
@@ -1032,6 +1062,7 @@ function App() {
       setMatchPlayers(reply.players || null);
       setWatching({ friend: friend.username, friendId: friend.id, matchId: reply.matchId, relay: !!reply.relay, ended: false });
       setGameState(reply.state || null);
+      setTurnClock(stampClock(reply.clock));
       setForceDraft(reply.relay ? false : !reply.state);
       setCurrentScreen('draft');
     });
@@ -1226,9 +1257,10 @@ function App() {
             <div className="duel-note">{watching.ended ? 'The game has ended' : `Opening ${watching.friend}’s game…`}</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard gameId={watching || asyncMatchId ? null : currentSaveId} relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard clock={isSinglePlayer ? null : turnClock} gameId={watching || asyncMatchId ? null : currentSaveId} relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
+            clock={isSinglePlayer ? null : turnClock}
             gameState={gameState}
             socket={socket}
             key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'battle')}
@@ -1259,7 +1291,7 @@ function App() {
         )}
         {duelToast && !(asyncMatchId && duelToast.matchId === asyncMatchId) && (
           <div
-            className="duel-toast"
+            className={`duel-toast${duelToast.top ? ' duel-toast--top' : ''}`}
             role="status"
             onClick={() => { const id = duelToast.matchId; setDuelToast(null); if (id) openAsyncMatch(id); }}
           >

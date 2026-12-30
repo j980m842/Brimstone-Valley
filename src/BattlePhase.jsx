@@ -788,6 +788,7 @@ import { markTrialDone, noteGameFinished } from './experience.js';
 import { useGameRelay, relayStep, describeGame } from './online/gameRelay.js';
 import { noteRivalBeaten, beatenLevels } from './ai/rivalLadder.js';
 import ChallengeTimer from './challenge/ChallengeTimer.jsx';
+import { duelTimerFor } from './challenge/DuelTimer.jsx';
 import { challengeSeconds } from '../shared/challenge.js';
 import { computerById } from './ai/computers.js';
 import { BATTLE_INTRO, BATTLE_GO_SWIPE, BATTLE_GO_AUTO, MOVE_STEP_PHONE, MOVE_STEP_DESKTOP } from './trial/trialScript.js';
@@ -865,7 +866,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ gameId = null, gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
+export default function BattlePhase({ clock = null, gameId = null, gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
   // Friends can watch this battle (see online/gameRelay.js); not simulations
   // or someone else's game being watched.
   const relayOn = !spectating && !simulation;
@@ -3966,7 +3967,7 @@ export default function BattlePhase({ gameId = null, gameState, socket, onGameEn
       onBurn={() => socket && socket.emit('challenge', 'burn')}
       onNormal={() => socket && socket.emit('challenge', 'normal')}
     />
-  ) : null;
+  ) : (phase === 'movement' && !gameOver ? duelTimerFor({ clock, state: gameState, names: matchPlayers }) : null);
 
   const canOfferReplay = !simulation && !!(replayRound && phase === 'movement' && !replaying && !gameOver && lastRoundRef.current);
   // While stepping through by hand, the newest event is shown in full.

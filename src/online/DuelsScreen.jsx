@@ -6,6 +6,8 @@ import { unlockedHeroList } from '../unlocks/heroUnlocksClient.js';
 import * as api from './asyncApi.js';
 import { alertSupport, enableTurnAlerts, syncSubscription } from './pushAlerts.js';
 import { TRIAL_NAME } from '../trial/trialScript.js';
+import TimerPicker from '../challenge/TimerPicker.jsx';
+import { clockText } from '../../shared/challenge.js';
 import ExitButton from '../components/ExitButton.jsx';
 
 // Both players draft from the heroes of whoever has fewer unlocked.
@@ -162,6 +164,34 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
     }
   };
 
+  // Asked for no timer: wait here for the answer.
+  const waiting = !!info && info.noTimerAsk === 'waiting' && info.status === 'open';
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setInterval(() => { api.lookupChallenge(code).then(setInfo).catch((e) => { if (e.status === 404) setInfo((i) => ({ ...i, status: 'canceled' })); }); }, 4000);
+    return () => clearInterval(t);
+  }, [waiting, code]);
+  const joinedId = info && info.joined && info.status === 'active' ? info.matchId : null;
+  useEffect(() => { if (joinedId) onAccepted(joinedId); }, [joinedId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [askingName, setAskingName] = useState(false);
+  const askNoTimer = async (nameIfNew) => {
+    if (!me && !nameIfNew) { setAskingName(true); return; }
+    setBusy(true);
+    setError('');
+    try {
+      if (!me) await onCreatePlayer(nameIfNew);
+      const noTimerAsk = await api.askNoTimer(code, { marketTeam: getMarketTeam(), heroes: myHeroes() });
+      setAskingName(false);
+      setInfo((i) => ({ ...i, noTimerAsk }));
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  };
+  const decline = async () => {
+    setBusy(true);
+    try { await api.declineChallenge(code); onDismiss(); } catch (e) { setError(e.message); setBusy(false); }
+  };
+
   if (error && !info) {
     return (
       <div className="bv-menu-panel duel-panel duel-invite">
@@ -190,11 +220,30 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
         <div className="duel-invite-crest" aria-hidden="true">⚔</div>
         <div className="duel-invite-title">{challenger} challenges you to {info.trial ? TRIAL_NAME : 'a duel'}!</div>
         <div className="duel-note">
-          {info.trial ? 'A guided first game: it shows you how everything works as you play. ' : 'Draft your heroes and fight it out at your own pace. '}
-          You'll each take your turn whenever you open the game.
+          {info.timer ? (
+            <>
+              <strong className="duel-timer-line">{clockText(info.timer)} per move</strong>
+              Timed in real time: you both sit down and play until it’s over. Running out of time burns one of your heroes.
+            </>
+          ) : (
+            <>
+              {info.trial ? 'A guided first game: it shows you how everything works as you play. ' : 'Draft your heroes and fight it out at your own pace. '}
+              You'll each take your turn whenever you open the game.
+            </>
+          )}
         </div>
         {error ? <div className="duel-error">{error}</div> : null}
-        {me ? (
+        {waiting ? <div className="duel-note duel-status">You asked for no timer. Waiting for {challenger} to answer…</div> : null}
+        {info.timer && info.noTimerAsk === 'refused' ? <div className="duel-note duel-status">{challenger} wants to keep the timer.</div> : null}
+        {askingName ? (
+          <NameForm
+            bare
+            label="What should your opponents call you?"
+            buttonLabel="Ask for no timer"
+            busyLabel="Asking…"
+            onDone={(name) => askNoTimer(name)}
+          />
+        ) : me ? (
           <button className="bv-menu-btn bv-menu-btn--crimson duel-wide" disabled={busy} onClick={() => accept()}>
             {busy ? 'Accepting…' : `Accept as ${me.name}`}
           </button>
@@ -207,22 +256,27 @@ function InvitePanel({ code, me, onAccepted, onDismiss, onCreatePlayer, localOpe
             onDone={(name) => accept(name)}
           />
         )}
+        {info.timer && !info.noTimerAsk && !askingName ? (
+          <button className="bv-menu-btn duel-wide" disabled={busy} onClick={() => askNoTimer()}>Ask for no timer</button>
+        ) : null}
+        {info.timer ? <button className="bv-menu-btn bv-menu-btn--iron duel-wide" disabled={busy} onClick={decline}>Decline</button> : null}
         <button className="bv-menu-back duel-decline" onClick={onDismiss}>Not now</button>
       </div>
     </div>
   );
 }
 
-export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
+export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign, onAnswer = null }) {
   const opp = m.opponentName || 'your friend';
   let line;
   let tone = 'wait';
   if (m.status === 'open') {
-    line = 'Waiting for someone to accept';
+    line = m.noTimerAsk ? `${m.noTimerAsk} asks to play with no timer` : 'Waiting for someone to accept';
+    if (m.noTimerAsk) tone = 'turn';
   } else if (m.status === 'finished') {
     tone = 'done';
     const won = m.winner === m.mySide;
-    line = m.winner === 'draw' ? 'Draw' : won ? (m.endReason === 'resign' ? 'Won (they gave up)' : 'Victory') : (m.endReason === 'resign' ? 'You gave up' : 'Defeat');
+    line = m.winner === 'draw' ? 'Draw' : won ? (m.endReason === 'resign' ? 'Won (they gave up)' : m.endReason === 'timeout' ? 'Won (they ran out of time)' : 'Victory') : (m.endReason === 'resign' ? 'You gave up' : m.endReason === 'timeout' ? 'You ran out of time' : 'Defeat');
     if (typeof m.ratingChange === 'number') {
       line = <>{line} · <span className={`duel-row-rating duel-row-rating--${m.ratingChange >= 0 ? 'up' : 'down'}`}>{m.ratingChange >= 0 ? '+' : '−'}{Math.abs(m.ratingChange)} rating</span></>;
     }
@@ -237,10 +291,10 @@ export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
     line = m.phase === 'draft' ? `${opp} is drafting` : `${opp} is moving`;
     if (m.unseenRound) line += ` · round ${m.roundNumber} to watch`;
   }
-  return (
+  const row = (
     <div className={`duel-row duel-row--${tone}`}>
       <button className="duel-row-main" onClick={() => (m.status === 'open' ? onShare(m) : onOpen(m))}>
-        <span className="duel-row-name">{m.status === 'open' ? (m.trial ? `Open challenge · ${TRIAL_NAME}` : 'Open challenge') : `vs ${opp}${m.trial ? ` · ${TRIAL_NAME}` : ''}`}</span>
+        <span className="duel-row-name">{m.timer ? `${clockText(m.timer)} · ` : ''}{m.status === 'open' ? (m.trial ? `Open challenge · ${TRIAL_NAME}` : 'Open challenge') : `vs ${opp}${m.trial ? ` · ${TRIAL_NAME}` : ''}`}</span>
         <span className="duel-row-line">{line}</span>
         <span className="duel-row-time">{timeAgo(m.updatedAt)}</span>
       </button>
@@ -251,6 +305,16 @@ export function DuelRow({ m, onOpen, onShare, onCancel, onHide, onResign }) {
       ) : onResign ? (
         <button className="duel-row-x duel-row-flag" title="Give up this duel" onClick={() => onResign(m)}>⚑</button>
       ) : null}
+    </div>
+  );
+  if (!m.noTimerAsk || !onAnswer) return row;
+  return (
+    <div className="duel-ask">
+      {row}
+      <div className="duel-actions">
+        <button className="bv-menu-btn bv-menu-btn-small bv-menu-btn--crimson" onClick={() => onAnswer(m, true)}>Play with no timer</button>
+        <button className="bv-menu-btn bv-menu-btn-small" onClick={() => onAnswer(m, false)}>Keep the timer</button>
+      </div>
     </div>
   );
 }
@@ -270,7 +334,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
       const list = await api.listMatches();
       setMatches(list);
       setError('');
-      if (onYourTurnCount) onYourTurnCount(list.filter((m) => m.yourTurn).length);
+      if (onYourTurnCount) onYourTurnCount(list.filter((m) => m.yourTurn || m.noTimerAsk).length);
     } catch (e) {
       setError(e.status === 0 ? 'The duel server isn’t reachable right now. Your duels are safe; try again in a bit.' : e.message);
       if (e.status === 401) {
@@ -294,11 +358,13 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
     return who;
   };
 
-  const newChallenge = async () => {
+  const [picking, setPicking] = useState(false);
+  const newChallenge = async (timer = 0) => {
     setBusy(true);
     setError('');
     try {
-      const m = await api.createChallenge(localOpenCount, { trial, maps: playableMapIds(), marketTeam: getMarketTeam(), heroes: myHeroes() });
+      const m = await api.createChallenge(localOpenCount, { trial, maps: playableMapIds(), marketTeam: getMarketTeam(), heroes: myHeroes(), timer });
+      setPicking(false);
       const result = await shareChallenge(m.code, me && me.name);
       setShareState({ code: m.code, result });
       load();
@@ -322,6 +388,14 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
   const resign = async (m) => {
     if (!window.confirm(`Give up your duel against ${m.opponentName || 'your opponent'}? They win.`)) return;
     try { await api.resignMatch(m.id); } catch (e) { setError(e.message); }
+    load();
+  };
+
+  const answer = async (m, agree) => {
+    try {
+      const view = await api.answerNoTimer(m.id, agree);
+      if (view && view.status === 'active') { onOpenMatch(m.id); return; }
+    } catch (e) { setError(e.message); }
     load();
   };
 
@@ -364,12 +438,14 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
         <NameForm label="What should your opponents call you?" onDone={createPlayer} />
       ) : (
         <>
-          <button className="bv-menu-btn bv-menu-btn--crimson" disabled={busy || atCap} onClick={newChallenge}>
+          {picking && !atCap ? <TimerPicker busy={busy} onSend={newChallenge} onCancel={() => setPicking(false)} /> : (
+          <button className="bv-menu-btn bv-menu-btn--crimson" disabled={busy || atCap} onClick={() => { setShareState(null); if (trial) newChallenge(); else setPicking(true); }}>
             <span className="bv-menu-btn-stack">
               <span>{busy ? 'Preparing…' : 'Challenge a Friend'}</span>
-              <span className="bv-menu-btn-note">{atCap ? `You have ${api.MAX_OPEN_MATCHES} open matches. Finish one first.` : trial ? 'A guided first game for you both, sent by link' : 'Send a link by text; play at your own pace'}</span>
+              <span className="bv-menu-btn-note">{atCap ? `You have ${api.MAX_OPEN_MATCHES} open matches. Finish one first.` : trial ? 'A guided first game for you both, sent by link' : 'Send a link by text, with a move timer or without'}</span>
             </span>
           </button>
+          )}
 
           {shareState ? (
             <div className="bv-menu-panel duel-panel">
@@ -394,7 +470,7 @@ export default function DuelsScreen({ inviteCode = null, onInviteDone, onOpenMat
           {pending.length ? (
             <div className="duel-group">
               <div className="duel-group-title">Challenges sent</div>
-              {pending.map((m) => <DuelRow key={m.id} m={m} onOpen={(x) => onOpenMatch(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} />)}
+              {pending.map((m) => <DuelRow key={m.id} m={m} onOpen={(x) => onOpenMatch(x.id)} onShare={reshare} onCancel={cancel} onHide={hide} onResign={resign} onAnswer={answer} />)}
             </div>
           ) : null}
 

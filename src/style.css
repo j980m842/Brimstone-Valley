@@ -3813,8 +3813,20 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
 /* Phone: in the free space left of the instruction. */
 .draft-portrait .ct-row, .battle-portrait .ct-row { display: block; }
 .draft-portrait .ct-clock, .battle-portrait .ct-clock { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
+.ct-note { display: block; position: relative; margin-top: 2px; font-family: Georgia, serif; font-size: 11px; line-height: 1.2; color: rgba(243, 230, 200, 0.9); text-shadow: 0 1px 2px #000; }
+/* Choosing a duel's move timer */
+.tp-panel { gap: 12px; }
+.tp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.tp-choice { min-height: 40px; padding: 0; border: none; border-radius: 5px; cursor: pointer; font-family: 'Palatino Linotype', Palatino, Georgia, serif; font-size: 1.02rem; font-weight: 700; font-variant-numeric: lining-nums; color: rgba(243, 230, 200, 0.85); background: linear-gradient(180deg, #3a342d 0%, #1d1915 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 4px rgba(0, 0, 0, 0.6); }
+.tp-choice--none { grid-column: 1 / -1; }
+.tp-choice.is-on { color: #fff3de; background: linear-gradient(180deg, #b34a26 0%, #5c1a0c 100%); box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.35), 0 0 12px rgba(255, 100, 30, 0.45); }
 .ct-box .ct-choice { width: 100%; margin-top: 14px; font-size: 1rem; letter-spacing: 0.04em; }
 .db-tile-burns { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: 2px; }
 .db-tile-burns img { width: calc(var(--tile-size, 90px) * 0.24); height: auto; border-radius: 4px; }
 .ach-conquer { margin: 8px 0; text-align: center; font-size: 1.05rem; color: #ffb27a; text-shadow: 0 0 12px rgba(255, 110, 40, 0.5); }
 .ach-conquer--not { color: rgba(243, 230, 200, 0.85); font-size: 0.92rem; text-shadow: none; }
+
+.duel-ask { display: flex; flex-direction: column; gap: 8px; }
+.duel-timer-line { display: block; margin-bottom: 4px; font-size: 1.25rem; font-variant-numeric: lining-nums; color: #ffd9a0; }
+/* While a clock is running: out of the way of the heroes, and never in the way of a tap. */
+.duel-toast--top { bottom: auto; top: max(12px, env(safe-area-inset-top)); pointer-events: none; }

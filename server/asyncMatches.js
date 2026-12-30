@@ -29,6 +29,8 @@ import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MOD
 import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked } from '../shared/heroUnlocks.js';
 import { completeQuests, questState } from '../shared/heroQuests.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
+import { TIMER_CHOICES, turnId } from '../shared/challenge.js';
+import { newTimer, timeoutBurn, settleBurns, LATE_MS } from './duelClock.js';
 import { rateMatch, ratePair, leaderboard, ratingOf, PAIR_LIMIT_PER_WEEK } from './ratings.js';
 
 const DRAFT_POOL_SIZE = 30;
@@ -54,7 +56,7 @@ export const DRAFT_ACTIONS = PICK_ORDER.flatMap((p) => [
 ]);
 // Trial by Fire (the guided first game) has no bans.
 const TRIAL_ACTIONS = PICK_ORDER.map((p) => ({ type: 'pick', player: p }));
-const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : (state && state.mapId && (state.mapId !== 'grand' || state.noBans) ? draftActions(state.mapId, { noBans: !!state.noBans }) : DRAFT_ACTIONS));
+export const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : (state && state.mapId && (state.mapId !== 'grand' || state.noBans) ? draftActions(state.mapId, { noBans: !!state.noBans }) : DRAFT_ACTIONS));
 // Map choices sent with a challenge: the maps the player has turned on, and
 // their Mercenary Market team (hero names) if they have a valid one.
 const HERO_NAME_SET = new Set(HEROES.map((h) => h && h.name).filter(Boolean));
@@ -254,6 +256,33 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     }
   };
 
+  // ---------- move timer ----------
+  // The clock of the turn being waited on. It starts once both players have
+  // opened the duel, and after a round once the player to move has watched it
+  // (or has had plenty of time to).
+  const WATCH_BASE_MS = 30 * 1000;
+  const WATCH_STEP_MS = 3 * 1000;
+  const syncClock = (m, now = Date.now()) => {
+    const key = m.state && m.state.timer ? turnOf(m) : null;
+    if (!key) { m.clock = null; return; }
+    const ready = !!(m.ready && m.ready.player1 && m.ready.player2);
+    const turn = turnId(m.state);
+    if (!m.clock || m.clock.turn !== turn || (!ready && !m.clock.endsAt)) m.clock = { turn, player: key, since: now, endsAt: null };
+    if (m.clock.endsAt || !ready) return;
+    const last = (m.rounds || [])[(m.rounds || []).length - 1];
+    const watched = !last || ((m.seen && m.seen[key]) || 0) >= last.number;
+    if (watched || now >= m.clock.since + WATCH_BASE_MS + WATCH_STEP_MS * last.steps.length) m.clock = { ...m.clock, endsAt: now + m.state.timer.seconds * 1000 };
+  };
+  const clockView = (m) => {
+    if (m.status !== 'active' || !m.clock) return null;
+    const { turn, player, endsAt } = m.clock;
+    const away = ['player1', 'player2'].find((k) => !(m.ready && m.ready[k]));
+    return { turn, player, seconds: m.state.timer.seconds, left: endsAt ? Math.max(0, endsAt - Date.now()) : null, waitingFor: away || null };
+  };
+  const tellPlayers = (m, extra = {}) => {
+    for (const p of Object.values(m.players)) if (p) io.to(`asyncp:${p.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version, ...extra });
+  };
+
   // Runs one battle round and starts the next movement phase.
   const runRound = async (m) => {
     const state = m.state;
@@ -436,6 +465,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       mySide: playerKey,
       opponentName: opp ? opp.name : null,
       trial: !!m.trial,
+      timer: m.timer || 0,
+      noTimerAsk: m.status === 'open' && m.noTimerAsk && m.noTimerAsk.status === 'waiting' ? m.noTimerAsk.name : null,
       mapId: m.state ? (m.state.mapId || null) : null,
       yourTurn: turnOf(m) === playerKey,
       phase: m.state ? m.state.phase : null,
@@ -462,6 +493,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
         player2: m.players.player2 ? m.players.player2.name : null
       },
       turn: turnOf(m),
+      clock: clockView(m),
       seenRound: seen,
       state: m.state && m.state.marketTeams
         ? { ...m.state, marketTeams: { ...m.state.marketTeams, [otherKey(playerKey)]: [] } }
@@ -493,6 +525,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
           : m.winner === 'draw' ? `Your duel with ${oppName} ended in a draw.`
             : m.endReason === 'resign' ? `${oppName} gave up the duel.` : `${oppName} won the duel.`;
         if (m.endReason === 'resign' && m.winner === key) body = `${oppName} surrendered. You win!`;
+        if (m.endReason === 'timeout') body = m.winner === key ? `${oppName} ran out of time. You win!` : `You ran out of time. ${oppName} won the duel.`;
         const r = m.rating && m.rating[key];
         if (r) body += ` Rating ${r.after} (${r.change >= 0 ? '+' : ''}${r.change}).`;
       } else if (m.state.phase === 'draft') {
@@ -921,6 +954,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       seen: { player1: 0, player2: 0 },
       winner: null,
       trial: !!(req.body && req.body.trial),
+      timer: !(req.body && req.body.trial) && TIMER_CHOICES.includes(req.body && req.body.timer) ? req.body.timer : 0,
       mapPrefs: { maps: cleanMapList(req.body && req.body.maps), marketTeam: cleanMarketTeam(req.body && req.body.marketTeam), heroes: cleanHeroList(req.body && req.body.heroes) }
     };
     matches.set(id, m);
@@ -934,14 +968,70 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const id = codes.get(String(req.params.code || '').toLowerCase());
     const m = id ? matches.get(id) : null;
     if (!m) throw new HttpError(404, 'This challenge link is not valid');
+    let me = null;
+    if (req.headers.authorization) { try { me = authPlayer(req); } catch (e) { me = null; } }
+    const ask = m.noTimerAsk;
     return {
       ok: true,
       challenger: m.players.player1 ? m.players.player1.name : null,
       trial: !!m.trial,
+      timer: m.timer || 0,
+      // This player's own request for no timer: 'waiting' or 'refused'.
+      noTimerAsk: me && ask && ask.id === me.id ? ask.status : null,
+      joined: !!(me && playerKeyFor(m, me.id) === 'player2'),
       status: m.status,
       matchId: m.id
     };
   }));
+
+  // The friend joins: the draft is set up. `prefs2`: their heroes and Market team.
+  const startDuel = (m, p, prefs2) => {
+    m.players.player2 = { id: p.id, name: p.name };
+    m.status = 'active';
+    m.acceptedAt = Date.now();
+    // Both draft from the heroes of whoever has fewer.
+    const casts = [duelHeroes(players.get(m.players.player1.id), (m.mapPrefs || {}).heroes), duelHeroes(p, cleanHeroList(prefs2.heroes))];
+    const cast = casts[1].length < casts[0].length ? casts[1] : casts[0];
+    m.state = {
+      phase: 'draft',
+      step: 0,
+      roundNumber: 0,
+      p1Main: makeEmptyMain('player1'),
+      p1Reserve: makeReserve('player1'),
+      p2Main: makeEmptyMain('player2'),
+      p2Reserve: makeReserve('player2'),
+      availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE, cast)),
+      bans: [],
+      ...firstPriority('classic'),
+      gameMode: 'classic',
+      ...(m.trial ? { trial: true } : {}),
+      ...(m.timer ? { timer: newTimer(m.timer) } : {})
+    };
+    delete m.noTimerAsk;
+    // The map: picked at random from the challenger's maps. Mercenary
+    // Market only when both players have a team hired from the shared heroes.
+    if (!m.trial) {
+      const prefs = m.mapPrefs || {};
+      const t1 = prefs.marketTeam || null;
+      const t2 = cleanMarketTeam(prefs2.marketTeam);
+      const inCast = (team) => !!team && team.every((n) => cast.some((h) => h.name === n));
+      const mapId = pickMap(prefs.maps || ['grand'], { marketReady: inCast(t1) && inCast(t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
+      applyMapToNewGame(m.state, mapId, mapId === 'market' ? { marketTeams: { player1: t1, player2: t2, cost: { player1: teamCost(t1), player2: teamCost(t2) } } } : {});
+      if (mapId !== 'market' && tooFewForBans(cast.length, mapId)) m.state.noBans = true;
+    }
+    syncClock(m);
+    saveMatch(m);
+    // The challenger hears that the duel is on; the first ban is player 2's.
+    const challenger = m.players.player1;
+    io.to(`asyncp:${challenger.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
+    io.to(`asyncp:${p.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
+    sendPush(challenger.id, {
+      title: 'Brimstone Valley',
+      body: m.timer ? `${p.name} accepted your timed duel! The timer starts when you open it.` : `${p.name} accepted your challenge! The draft has begun.`,
+      tag: m.id,
+      url: challenger && players.get(challenger.id)?.appUrl ? `${players.get(challenger.id).appUrl}?match=${encodeURIComponent(m.id)}` : null
+    }).catch(() => {});
+  };
 
   router.post('/challenges/:code/accept', codeTries, handler((req) => {
     const p = authPlayer(req);
@@ -956,49 +1046,98 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       if (m.status !== 'open') throw new HttpError(409, 'Someone already accepted this challenge');
       const localOpen = Math.max(0, Math.min(MAX_OPEN_MATCHES, Number(req.body && req.body.localOpen) || 0));
       if (openCountFor(p.id) + localOpen >= MAX_OPEN_MATCHES) throw new HttpError(409, capMessage(MAX_OPEN_MATCHES));
-      m.players.player2 = { id: p.id, name: p.name };
-      m.status = 'active';
-      m.acceptedAt = Date.now();
-      // Both draft from the heroes of whoever has fewer.
-      const casts = [duelHeroes(players.get(m.players.player1.id), (m.mapPrefs || {}).heroes), duelHeroes(p, cleanHeroList(req.body && req.body.heroes))];
-      const cast = casts[1].length < casts[0].length ? casts[1] : casts[0];
-      m.state = {
-        phase: 'draft',
-        step: 0,
-        roundNumber: 0,
-        p1Main: makeEmptyMain('player1'),
-        p1Reserve: makeReserve('player1'),
-        p2Main: makeEmptyMain('player2'),
-        p2Reserve: makeReserve('player2'),
-        availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE, cast)),
-        bans: [],
-        ...firstPriority('classic'),
-        gameMode: 'classic',
-        ...(m.trial ? { trial: true } : {})
-      };
-      // The map: picked at random from the challenger's maps. Mercenary
-      // Market only when both players have a team hired from the shared heroes.
-      if (!m.trial) {
-        const prefs = m.mapPrefs || {};
-        const t1 = prefs.marketTeam || null;
-        const t2 = cleanMarketTeam(req.body && req.body.marketTeam);
-        const inCast = (team) => !!team && team.every((n) => cast.some((h) => h.name === n));
-        const mapId = pickMap(prefs.maps || ['grand'], { marketReady: inCast(t1) && inCast(t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
-        applyMapToNewGame(m.state, mapId, mapId === 'market' ? { marketTeams: { player1: t1, player2: t2, cost: { player1: teamCost(t1), player2: teamCost(t2) } } } : {});
-        if (mapId !== 'market' && tooFewForBans(cast.length, mapId)) m.state.noBans = true;
-      }
-      saveMatch(m);
-      // The challenger hears that the duel is on; the first ban is player 2's.
-      const challenger = m.players.player1;
-      io.to(`asyncp:${challenger.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
-      io.to(`asyncp:${p.id}`).emit('asyncUpdate', { matchId: m.id, version: m.version });
-      sendPush(challenger.id, {
-        title: 'Brimstone Valley',
-        body: `${p.name} accepted your challenge! The draft has begun.`,
-        tag: m.id,
-        url: challenger && players.get(challenger.id)?.appUrl ? `${players.get(challenger.id).appUrl}?match=${encodeURIComponent(m.id)}` : null
-      }).catch(() => {});
+      startDuel(m, p, req.body || {});
       return { ok: true, match: viewFor(m, 'player2') };
+    });
+  }));
+
+  const openChallenge = (req) => {
+    const id = codes.get(String(req.params.code || '').toLowerCase());
+    if (!id) throw new HttpError(404, 'This challenge link is not valid');
+    return id;
+  };
+  // Tells one player something about a challenge: live if the app is open,
+  // and as an alert.
+  const tellAbout = (playerId, m, text, { link = false } = {}) => {
+    io.to(`asyncp:${playerId}`).emit('asyncUpdate', { matchId: m.id, version: m.version, notice: text });
+    const base = players.get(playerId) && players.get(playerId).appUrl;
+    sendPush(playerId, { title: 'Brimstone Valley', body: text, tag: m.id, url: base ? (link ? `${base}?c=${encodeURIComponent(m.code)}` : base) : null }).catch(() => {});
+  };
+
+  // Turning down a duel closes it, and its sender hears about it.
+  router.post('/challenges/:code/decline', codeTries, handler((req) => {
+    let me = null;
+    if (req.headers.authorization) { try { me = authPlayer(req); } catch (e) { me = null; } }
+    const id = openChallenge(req);
+    return withMatchLock(id, () => {
+      const m = matches.get(id);
+      if (!m || m.status !== 'open') throw new HttpError(409, 'This challenge is no longer open');
+      if (me && playerKeyFor(m, me.id)) throw new HttpError(409, 'This is your own challenge');
+      m.status = 'canceled';
+      codes.delete(m.code);
+      saveMatch(m);
+      tellAbout(m.players.player1.id, m, `${me ? me.name : 'Your friend'} declined your duel.`);
+      return { ok: true };
+    });
+  }));
+
+  // Asking to play a timed duel with no timer. The sender agrees (and the duel
+  // begins, untimed) or keeps the timer.
+  router.post('/challenges/:code/no-timer', codeTries, handler((req) => {
+    const p = authPlayer(req);
+    const id = openChallenge(req);
+    return withMatchLock(id, () => {
+      const m = matches.get(id);
+      if (!m || m.status !== 'open') throw new HttpError(409, 'This challenge is no longer open');
+      if (playerKeyFor(m, p.id)) throw new HttpError(409, 'This is your own challenge');
+      if (!m.timer) throw new HttpError(409, 'This duel already has no timer');
+      if (m.noTimerAsk && m.noTimerAsk.id === p.id) return { ok: true, noTimerAsk: m.noTimerAsk.status };
+      if (m.noTimerAsk && m.noTimerAsk.status === 'waiting') throw new HttpError(409, 'Someone else already asked');
+      m.noTimerAsk = { id: p.id, name: p.name, status: 'waiting', heroes: cleanHeroList(req.body && req.body.heroes), marketTeam: cleanMarketTeam(req.body && req.body.marketTeam) };
+      saveMatch(m);
+      tellAbout(m.players.player1.id, m, `${p.name} asks to play your duel with no timer.`);
+      return { ok: true, noTimerAsk: 'waiting' };
+    });
+  }));
+  router.post('/matches/:id/no-timer', handler((req) => {
+    const p = authPlayer(req);
+    const { m, key } = getMatchFor(req, p);
+    return withMatchLock(m.id, () => {
+      const ask = m.noTimerAsk;
+      if (key !== 'player1' || m.status !== 'open' || !ask || ask.status !== 'waiting') throw new HttpError(409, 'Nobody is asking');
+      if (!(req.body && req.body.agree)) {
+        m.noTimerAsk = { ...ask, status: 'refused' };
+        saveMatch(m);
+        tellAbout(ask.id, m, `${p.name} wants to keep the timer.`, { link: true });
+        return { ok: true, match: viewFor(m, key) };
+      }
+      m.timer = 0;
+      const asker = players.get(ask.id);
+      if (asker && openCountFor(ask.id) < MAX_OPEN_MATCHES) {
+        startDuel(m, asker, ask);
+        tellAbout(ask.id, m, `${p.name} agreed to no timer. The duel is on!`);
+      } else {
+        // No free slot for it right now: they can still accept it by its link.
+        delete m.noTimerAsk;
+        saveMatch(m);
+        if (asker) tellAbout(ask.id, m, `${p.name} agreed to no timer. Finish an open match, then accept the duel.`, { link: true });
+      }
+      return { ok: true, match: viewFor(m, key) };
+    });
+  }));
+
+  // A player has a timed duel open: its clock starts once both have.
+  router.post('/matches/:id/ready', handler((req) => {
+    const p = authPlayer(req);
+    const { m, key } = getMatchFor(req, p);
+    return withMatchLock(m.id, () => {
+      if (m.timer && m.status === 'active' && !(m.ready && m.ready[key])) {
+        m.ready = { ...(m.ready || {}), [key]: true };
+        syncClock(m);
+        saveMatch(m);
+        tellPlayers(m);
+      }
+      return { ok: true, match: viewFor(m, key) };
     });
   }));
 
@@ -1065,6 +1204,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       if (action.type === 'banHero' || action.type === 'draftHero') {
         if (state.phase !== 'draft') throw new HttpError(409, 'The draft is over');
         applyDraftAction(m, key, action);
+        settleBurns(state);
         if (draftDone(state)) await startBattle(m);
       } else if (action.type === 'movementMove') {
         if (state.phase !== 'movement' || !state.movementPhase) throw new HttpError(409, 'Not the movement phase');
@@ -1073,6 +1213,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       } else {
         throw new HttpError(400, 'Unknown action');
       }
+      syncClock(m);
       saveMatch(m);
       notifyPlayers(m, key, m.status === 'finished' ? [otherKey(key)] : null);
       return { ok: true, match: viewFor(m, key) };
@@ -1089,7 +1230,12 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     const next = Math.min(max, Math.max(m.seen[key] || 0, round));
     if (next !== m.seen[key]) {
       m.seen[key] = next;
-      writeJson(path.join(matchesDir, `${m.id}.json`), m);
+      const waiting = m.clock && !m.clock.endsAt;
+      syncClock(m);
+      if (waiting && m.clock && m.clock.endsAt) {
+        saveMatch(m);
+        tellPlayers(m);
+      } else writeJson(path.join(matchesDir, `${m.id}.json`), m);
     }
     return { ok: true };
   }));
@@ -1195,6 +1341,36 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       } catch (e) {}
     });
   });
+
+  // The clocks of timed duels. A turn left running when the server stopped
+  // starts again from its full time.
+  for (const m of matches.values()) {
+    if (m.status === 'active' && m.clock && m.clock.endsAt) m.clock.endsAt = Date.now() + m.state.timer.seconds * 1000;
+  }
+  const timingOut = new Set();
+  const timeOut = (m) => withMatchLock(m.id, () => {
+    if (m.status !== 'active' || !m.clock || !m.clock.endsAt || Date.now() < m.clock.endsAt + LATE_MS) return;
+    const { player } = m.clock;
+    const out = timeoutBurn(m.state, player);
+    if (out) finishMatch(m, otherKey(player), 'timeout');
+    m.clock = out ? null : { ...m.clock, endsAt: Date.now() + m.state.timer.seconds * 1000 };
+    saveMatch(m);
+    if (out) notifyPlayers(m, null, ['player1', 'player2']);
+    else tellPlayers(m);
+  });
+  const tickClocks = () => {
+    for (const m of matches.values()) {
+      if (m.status !== 'active' || !m.clock || locks.has(m.id)) continue;
+      if (!m.clock.endsAt) {
+        syncClock(m);
+        if (m.clock.endsAt) { saveMatch(m); tellPlayers(m); }
+      } else if (Date.now() >= m.clock.endsAt + LATE_MS && !timingOut.has(m.id)) {
+        timingOut.add(m.id);
+        timeOut(m).catch((e) => log.error('[Async] Timer failed:', e)).finally(() => timingOut.delete(m.id));
+      }
+    }
+  };
+  setInterval(tickClocks, 500).unref();
 
   // Drop challenges nobody accepted.
   const sweep = () => {
