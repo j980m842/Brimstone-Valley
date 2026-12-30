@@ -3141,7 +3141,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
   text-shadow: 0 0 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
 }
 .db-tile.omen-blessing::after, .bp-tile-row.omen-blessing > :first-child::after { content: '✦'; color: #ffe08a; }
-.db-tile.omen-curse::after, .bp-tile-row.omen-curse > :first-child::after { content: '☠'; color: #d9a6ff; }
+.db-tile.omen-curse::after, .bp-tile-row.omen-curse > :first-child::after { content: '✦'; color: #c77dff; }
 
 /* Maps menu */
 .maps-screen { padding-bottom: 28px; }
@@ -3165,7 +3165,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .maps-omens-round { display: flex; gap: 5px; align-items: center; justify-content: center; padding: 3px 2px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); font-size: 0.72rem; }
 .maps-omens-num { color: #b9aa98; font-weight: 700; }
 .maps-omens-b { color: #ffe08a; }
-.maps-omens-c { color: #d9a6ff; }
+.maps-omens-c { color: #c77dff; }
 .maps-market-summary { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; color: #e8d6b4; }
 .maps-warn { color: #f0b080; }
 .maps-btn { width: auto !important; min-height: 42px !important; font-size: 0.85rem !important; padding: 6px 16px !important; align-self: center; }
@@ -3554,13 +3554,10 @@ button.map-badge:hover { filter: brightness(1.15); }
 .bv-compendium-card { position: relative; }
 .bv-compendium-card--mine { box-shadow: 0 0 12px 3px rgba(255, 180, 60, 0.55), 0 3px 8px rgba(0, 0, 0, 0.7); }
 .bv-compendium-card--locked > :first-child { filter: grayscale(0.85) brightness(0.55); }
-.bv-compendium-lock {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  white-space: nowrap; padding: 3px 7px; border-radius: 4px;
-  font-family: Georgia, serif; font-size: 0.7rem; font-weight: 700; color: #f3e6c8;
-  background: rgba(10, 6, 2, 0.85); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
-  pointer-events: none;
-}
+.bv-compendium-lock { position: absolute; left: 50%; top: 50%; width: 38%; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 2px 4px #000); }
+.bv-compendium-lock svg { display: block; width: 100%; height: auto; }
+.hc-lock-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 2px; font-size: 17px; font-weight: 700; color: #ffd36b; text-shadow: 0 1px 4px #000; }
+.hc-lock-note svg { width: 20px; height: 20px; flex: none; }
 
 /* ---- Trial by Ice (alpha) ---- */
 .ice-screen {
@@ -3812,7 +3809,8 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
 .duel-toast--top { bottom: auto; top: max(12px, env(safe-area-inset-top)); pointer-events: none; }
 
 /* The paths this round's spells took, faint (early) to bright (latest). */
-.round-traces { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 5; }
+.round-traces { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 5; transition: opacity 0.45s ease; }
+.round-traces--leaving { opacity: 0; }
 .rt-move { transition: opacity 0.5s ease; }
 .rt-line { stroke-dasharray: 1; animation: rtDraw 0.35s ease-out both; }
 .rt-head { animation: rtHead 0.15s 0.25s ease-out both; }

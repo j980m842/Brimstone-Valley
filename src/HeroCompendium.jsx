@@ -1,7 +1,8 @@
 // Hero Compendium: every hero as its mini card, the way it looks in the
 // draft. Tap one to see its full card. Heroes you have come first, lit up;
-// the rest follow, greyed, with what unlocks each: heroes with a quest for the
-// player first (a ! that opens the quest), then in unlock order.
+// the rest follow, greyed under a lock (their card says what unlocks them):
+// heroes with a quest for the player first (a ! that opens the quest), then in
+// unlock order.
 import React, { useMemo, useState, useEffect } from 'react';
 import { HEROES } from './heroes.js';
 import { MiniTile, OpenLockIcon } from './DraftBoard.jsx';
@@ -17,8 +18,16 @@ import { QuestOffer, QuestPlay } from './unlocks/HeroQuest.jsx';
 const lockNote = (name) => {
   const u = UNLOCK_BY_HERO[name];
   if (!u) return '';
-  return u.rival != null ? `Conquer ${COMPUTER_NAMES[u.rival]}` : `Level ${u.level}`;
+  return u.rival != null ? `Conquer ${COMPUTER_NAMES[u.rival]} to unlock` : `Reach level ${u.level} to unlock`;
 };
+
+const LockIcon = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M4.6 7.6V5a3.4 3.4 0 0 1 6.8 0v2.6" fill="none" stroke="#fff1c4" strokeWidth="1.9" strokeLinecap="round" />
+    <rect x="2.6" y="7.2" width="10.8" height="7.8" rx="1.7" fill="#ffd36b" />
+    <circle cx="8" cy="11.1" r="1.4" fill="#4a3208" />
+  </svg>
+);
 
 const asTile = (hero) => ({
   hero: {
@@ -99,7 +108,7 @@ export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
             {waiting.map((hero) => (
               <button type="button" key={hero.name} className="bv-compendium-card bv-compendium-card--locked" onClick={() => setOpen(hero)} aria-label={`${hero.name} (locked: ${lockNote(hero.name)})`}>
                 <MiniTile tile={asTile(hero)} />
-                <span className="bv-compendium-lock">🔒 {lockNote(hero.name)}</span>
+                <span className="bv-compendium-lock"><LockIcon /></span>
               </button>
             ))}
           </div>
@@ -111,7 +120,7 @@ export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
         </QuestOffer>
       ) : null}
       {showQuests ? <HeroQuestsScreen onPlay={onPlayQuest} onMaps={onMaps} onBack={() => setShowQuests(false)} /> : null}
-      {open ? <HeroCardOverlay tile={{ hero: open }} onClose={() => setOpen(null)} /> : null}
+      {open ? <HeroCardOverlay tile={{ hero: open }} note={have.has(open.name) ? null : lockNote(open.name)} noteIcon={<LockIcon />} onClose={() => setOpen(null)} /> : null}
     </div>
   );
   // Over the whole menu (and its Sign in button), not inside it.

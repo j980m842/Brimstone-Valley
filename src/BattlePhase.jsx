@@ -2097,15 +2097,27 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   };
 
   // The round's paths stay on the board (see battle/RoundTraces.jsx): a move's
-  // lines appear once it has gone off, and clear when the next round starts.
+  // lines appear once it has gone off, and fade 5 seconds after the round ends
+  // (or when the next one starts, if that comes first).
   const [traces, setTraces] = useState([]);
   const tracesRef = useRef({ round: 0, list: [] });
+  const [tracesLeaving, setTracesLeaving] = useState(false);
+  const traceTimerRef = useRef(null);
+  const keepTraces = () => { clearTimeout(traceTimerRef.current); setTracesLeaving(false); };
   const setTraceList = (list) => { tracesRef.current.list = list; setTraces(list); };
+  const clearTracesSoon = () => {
+    keepTraces();
+    traceTimerRef.current = setTimeout(() => {
+      setTracesLeaving(true);
+      traceTimerRef.current = setTimeout(() => { setTraceList([]); setTracesLeaving(false); }, 500);
+    }, 5000);
+  };
+  useEffect(() => () => clearTimeout(traceTimerRef.current), []);
   const traceIdRef = useRef(0);
   const roundEndRef = useRef(null); // where everyone stood as the round ended
   const openTraceRef = useRef(null); // the move still landing: { id, type, before }
   const handleAnimationAction = async (step, options = {}) => {
-    if (step && step.seq === 1 && !options.replay) { tracesRef.current.round += 1; setTraceList([]); }
+    if (step && step.seq === 1 && !options.replay) { tracesRef.current.round += 1; keepTraces(); setTraceList([]); }
     if (step && step.type === 'roundComplete' && !options.replay) roundEndRef.current = boardsOf(step.state || lastStepStateRef.current);
     const lines = traceLines(step, preCastMovesRef.current);
     const mini = !!step && step.type === 'effectPulse';
@@ -2130,6 +2142,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
       await playStep(step, options);
     } finally {
       if (!mini) draw();
+      if (step && (step.type === 'roundComplete' || step.type === 'gameEnd') && !options.replay) clearTracesSoon();
     }
   };
 
@@ -3253,6 +3266,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     pendingSecondaryRef.current = null;
     // The replay draws the round's lines again from the first move.
     const drawn = { round: tracesRef.current.round, list: tracesRef.current.list };
+    keepTraces();
     setTraceList([]);
     openTraceRef.current = null;
     lastStepStateRef.current = last.startState || null;
@@ -3268,7 +3282,11 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
       finished = replayingRef.current;
     } finally {
       replayingRef.current = false;
-      if (!finished && drawn.list.length && drawn.round === tracesRef.current.round) setTraceList(drawn.list);
+      // Stopped early: back to the lines that were up, if any still were.
+      if (drawn.round === tracesRef.current.round) {
+        if (!finished) setTraceList(drawn.list);
+        clearTracesSoon();
+      }
       lastPulseSeenRef.current = {};
       pendingSecondaryRef.current = null;
       setEventsMap({});
@@ -4209,6 +4227,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     <StatScene.Provider value={{ scene: replaying ? 'replay' : 'live', speed: simulation ? 4 : PLAY_SPEED_NOW }}>
     <RoundTraces
       traces={traces}
+      leaving={tracesLeaving}
       layoutKey={`${usePortrait}:${phase}:${!!gameOver}`}
       moved={traces.length && phase === 'movement' && !replaying
         ? followHeroes(roundEndRef.current, { p1: p1Board, p1Reserve: p1ReserveBoard, p2: p2Board, p2Reserve: p2ReserveBoard, p3: p3Board, p3Reserve: p3ReserveBoard })

@@ -26,7 +26,7 @@ export function OmensPattern({ round = null }) {
         <div key={i} className={`maps-omens-round${i === at ? ' maps-omens-round--now' : ''}`}>
           <span className="maps-omens-num">{i + 1}</span>
           <span className="maps-omens-b" title="Blessing tile">✦{b}</span>
-          <span className="maps-omens-c" title="Curse tile">☠{c}</span>
+          <span className="maps-omens-c" title="Curse tile">✦{c}</span>
         </div>
       ))}
     </div>
@@ -42,7 +42,7 @@ const DETAILS = {
   ],
   omens: [
     '✦ Blessing: +2 Spell Power for the round.',
-    '☠ Curse: −2 Spell Power and −2 Armor for the round (Armor can’t go below 0).',
+    '✦ Curse: −2 Spell Power and −2 Armor for the round (Armor can’t go below 0).',
     'Glowing tiles are this round’s. Lightly shaded tiles are next round’s, so you can move onto (or off) them.',
     'These are map effects: they take the hero’s first effect slot, count toward the 4-effect limit, and spells can’t remove them.',
     'Tile numbers count 1–3 in your front row, 4–6 in the middle and 7–9 in the back. The pattern repeats after round 15.',
@@ -80,12 +80,14 @@ function MapRules({ map, round, onClose }) {
         <div className="map-rules-name">{map.name}</div>
         <div className="map-rules-short">{map.short}</div>
         <ul className="map-rules-list">
-          {(DETAILS[map.id] || [map.about]).map((line, i) => <li key={i}>{line}</li>)}
+          {(DETAILS[map.id] || [map.about]).map((line, i) => (
+            <li key={i}>{line[0] === '✦' ? <><span className={line.startsWith('✦ Curse') ? 'maps-omens-c' : 'maps-omens-b'}>✦</span>{line.slice(1)}</> : line}</li>
+          ))}
         </ul>
         {now ? (
           <div className="map-rules-now">
-            Round {round}: <span className="maps-omens-b">✦ tile {now[0]}</span> · <span className="maps-omens-c">☠ tile {now[1]}</span>
-            <span className="map-rules-next"> — next round: ✦ {next[0]} · ☠ {next[1]}</span>
+            Round {round}: <span className="maps-omens-b">✦ tile {now[0]}</span> · <span className="maps-omens-c">✦ tile {now[1]}</span>
+            <span className="map-rules-next"> — next round: <span className="maps-omens-b">✦ {next[0]}</span> · <span className="maps-omens-c">✦ {next[1]}</span></span>
           </div>
         ) : null}
         {map.id === 'omens' ? <OmensPattern round={round} /> : null}

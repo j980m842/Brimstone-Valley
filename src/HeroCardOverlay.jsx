@@ -97,10 +97,11 @@ function Stat({ label, value, color, on = false }) {
 // wrapped as { hero }. Runtime values win over the hero's base values.
 // highlight: { spell, effect } names to light up, e.g. from a combat log tap.
 const normHl = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// note: a line under the name (what unlocks a locked hero), with its icon.
 // guide: Trial by Fire walking through the card. { focus } lights up one part
 // (health, armor, speed, energy, spells, cost, passive) and dims the rest;
 // the card can't be closed by tapping while guided.
-export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null }) {
+export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null, note = null, noteIcon = null }) {
   const downOnOverlay = useRef(false);
   const contentRef = useRef(null);
   const focus = guide ? guide.focus || null : null;
@@ -189,6 +190,7 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null 
             {hero.isMinion ? <span className="hc-monster" title="Minion: leaves nothing behind when it falls">Minion</span> : null}
             {hero.monster ? <span className="hc-monster" title="Monster: not limited to 15 Health">Monster</span> : null}
           </div>
+          {note ? <div className="hc-lock-note">{noteIcon}{note}</div> : null}
           {hero.monster ? <div className="hc-monster-note">Monster: can grow past the 15 Health cap other heroes have.</div> : null}
           <div className="hc-stats">
             <Stat label="Health" value={hp} color={STAT_COLORS.health} on={focus === 'health'} />

@@ -68,7 +68,7 @@ function branches(a, targets) {
   };
 }
 
-export default function RoundTraces({ traces, layoutKey, moved }) {
+export default function RoundTraces({ traces, layoutKey, moved, leaving }) {
   const [, redraw] = useState(0);
   const again = useCallback(() => redraw((n) => n + 1), []);
   // Tiles are measured from the page, so draw again once they have settled.
@@ -97,7 +97,7 @@ export default function RoundTraces({ traces, layoutKey, moved }) {
   const used = {};
   const strengths = traceStrengths(traces);
   return createPortal(
-    <svg className="round-traces" aria-hidden="true">
+    <svg className={`round-traces${leaving ? ' round-traces--leaving' : ''}`} aria-hidden="true">
       {traces.map((move, i) => {
         const k = strengths[i];
         const thin = move.mini ? 0.45 : 1; // effects going off: a smaller version
@@ -130,8 +130,8 @@ export default function RoundTraces({ traces, layoutKey, moved }) {
                 if (away[0].killed) skulls.push(head);
               }
               const c = color(kind, k);
-              // A dot where the path leaves the caster.
-              const firstPoint = away.length ? paths[lines.length > away.length ? 1 : 0].split(' ').slice(1, 3) : null;
+              // A dot where a green path leaves the caster; red ones have none.
+              const firstPoint = away.length && kind === 'ally' ? paths[lines.length > away.length ? 1 : 0].split(' ').slice(1, 3) : null;
               const arrow = 'M -1 -0.75 L 0.35 0 L -1 0.75 Z';
               const at = (h) => `translate(${h.x} ${h.y}) rotate(${h.ang}) scale(${sw * (move.mini ? 3 : 2.4)})`;
               return (
@@ -141,7 +141,7 @@ export default function RoundTraces({ traces, layoutKey, moved }) {
                   {heads.map((h, n) => <path key={`he${n}`} className="rt-head" d={arrow} fill={EDGE} stroke={EDGE} strokeWidth="0.45" transform={at(h)} />)}
                   {paths.map((d, n) => <path key={n} className="rt-line" d={d} pathLength="1" stroke={c} strokeWidth={sw} />)}
                   {heads.map((h, n) => <path key={`h${n}`} className="rt-head" d={arrow} fill={c} transform={at(h)} />)}
-                  {away.length && firstPoint ? <circle cx={firstPoint[0]} cy={firstPoint[1]} r={sw * 1.5} fill={c} stroke={EDGE} strokeWidth={sw * 0.5} /> : null}
+                  {firstPoint ? <circle cx={firstPoint[0]} cy={firstPoint[1]} r={sw * 1.5} fill={c} stroke={EDGE} strokeWidth={sw * 0.5} /> : null}
                   {skulls.map((h, n) => <Skull key={`k${n}`} x={h.x} y={h.y} size={a.w * 0.13} />)}
                 </g>
               );
