@@ -61,7 +61,7 @@ function LightningIcon() {
 }
 
 /* A lock swung wide open: a hero to use this game without having unlocked it. */
-function OpenLockIcon({ size = 13 }) {
+export function OpenLockIcon({ size = 13 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
       <path d="M9 8V4.6a2.9 2.9 0 0 1 5.8 0V6" fill="none" stroke="#fff1c4" strokeWidth="1.9" strokeLinecap="round" />
@@ -632,12 +632,11 @@ export default function DraftBoard({ clock = null, gameId = null, aiDifficulty =
   const actingId = spectating ? 'watch' : localPlayerId;
   // The pool you see: the shared draft pool, or your own market team.
   const availableHeroes = marketTeams ? (marketTeams[localPlayerId || 'player1'] || []) : draftPool;
-  // Heroes in this draft the player hasn't unlocked: marked, so it's clear they
-  // can be used this game all the same.
+  // Heroes in this draft the player hasn't unlocked: marked with an open
+  // lock (the Hero Compendium explains it).
   const [myUnlocked, setMyUnlocked] = useState(() => unlockedHeroes());
   useEffect(() => watchUnlocks(() => setMyUnlocked(unlockedHeroes())), []);
   const isBorrowed = (hero) => !spectating && !(gameState && (gameState.trial || gameState.ice)) && !myUnlocked.has(hero.name);
-  const borrowedNote = availableHeroes.some(isBorrowed) ? <div className="db-borrowed-note"><OpenLockIcon size={15} /> Not unlocked yet, but you can use them this game</div> : null;
   // The computer's choices.
   // Heroes the player's quest needs are left for the player, by bans and picks.
   const questHeroes = (gameState && gameState.questHeroes) || [];
@@ -1229,7 +1228,6 @@ export default function DraftBoard({ clock = null, gameId = null, aiDifficulty =
 
           {menuButton}
           <div className="db-hero-pool db-portrait-pool" style={{ '--ui-scale': poolScale.toFixed(3) }}>
-            {borrowedNote}
             {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} borrowed={isBorrowed(hero)} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} noDrag />)}
             {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 6 }}>No heroes left</div>}
           </div>
@@ -1316,7 +1314,6 @@ export default function DraftBoard({ clock = null, gameId = null, aiDifficulty =
                   boxSizing: 'border-box'
                 }}
               >
-                {borrowedNote}
                 {availableHeroes.map(hero => <HeroCard key={hero.name} hero={hero} borrowed={isBorrowed(hero)} onHover={handleHeroHover} onUnhover={handleTileUnhover} onSelect={handleSelectHero} selected={!!selectedHero && selectedHero.name === hero.name} onShowCard={showHeroCard} />)}
                 {availableHeroes.length === 0 && <div style={{ color: '#9e9e9e', padding: 'var(--padding-small, 6px)' }}>No heroes left</div>}
               </div>

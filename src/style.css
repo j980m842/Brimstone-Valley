@@ -540,10 +540,6 @@ button:focus-visible {
   text-shadow: 0 1px 0 rgba(0,0,0,0.6);
   animation: floatUpFade 2200ms ease-out forwards;
   z-index: 80;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,235,59,0.9);
-  padding: calc(2px * var(--ui-scale)) calc(6px * var(--ui-scale));
-  border-radius: var(--tile-border-radius);
 }
 
 /* Spell sprite overlay (sprite-sheet animation using CSS steps).
@@ -636,10 +632,6 @@ button:focus-visible {
 }
 
 /* Damage shake: tile trembles vertically to indicate hit */
-.bp-damage-shake {
-  animation: bpShake 600ms ease-out;
-}
-
 /* Effect glow: blue glow when effects trigger (Prayer, Counter, etc.) */
 .bp-effect-glow {
   position: relative;
@@ -705,15 +697,6 @@ button:focus-visible {
   25% { opacity: 1; transform: scale(1.08) rotate(6deg); }
   100% { opacity: 0; transform: scale(1.02) rotate(12deg); }
 }
-@keyframes bpShake {
-  0% { transform: translateY(0); }
-  20% { transform: translateY(-6px); }
-  40% { transform: translateY(3px); }
-  60% { transform: translateY(-2px); }
-  80% { transform: translateY(1px); }
-  100% { transform: translateY(0); }
-}
-
 /* Heal glow: green highlight */
 .bp-heal-glow {
   animation: bpHealGlow 1000ms ease-out forwards;
@@ -816,7 +799,6 @@ button:focus-visible {
   .bp-spell-sprite,
   .bp-cast-glow::after,
   .bp-effect-glow::after,
-  .bp-damage-shake,
   .bp-heal-glow,
   .story-scroll__inner {
     animation: none !important;
@@ -3790,9 +3772,7 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
 /* Draft: heroes the player can use this game without having unlocked them. */
 .db-pool-hero { position: relative; }
 .db-borrowed { position: absolute; top: 27%; right: 3px; z-index: 3; width: max(13px, calc(22px * var(--ui-scale, 1))); height: max(13px, calc(22px * var(--ui-scale, 1))); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #2f6f8f, #17394d); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; }
-.db-borrowed-note { flex: 0 0 100%; grid-column: 1 / -1; text-align: center; font-size: 13px; color: #cfe6f2; padding: 1px 0 3px; }
 .db-borrowed svg { width: 66%; height: 66%; }
-.db-borrowed-note svg { vertical-align: -2px; margin-right: 3px; }
 
 /* Challenge Rival: the burning turn clock (src/challenge/ChallengeTimer.jsx) */
 .ct-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
@@ -3830,3 +3810,43 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
 .duel-timer-line { display: block; margin-bottom: 4px; font-size: 1.25rem; font-variant-numeric: lining-nums; color: #ffd9a0; }
 /* While a clock is running: out of the way of the heroes, and never in the way of a tap. */
 .duel-toast--top { bottom: auto; top: max(12px, env(safe-area-inset-top)); pointer-events: none; }
+
+/* The paths this round's spells took, faint (early) to bright (latest). */
+.round-traces { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 5; }
+.rt-move { transition: opacity 0.5s ease; }
+.rt-line { stroke-dasharray: 1; animation: rtDraw 0.35s ease-out both; }
+.rt-head { animation: rtHead 0.15s 0.25s ease-out both; }
+@keyframes rtDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes rtHead { from { opacity: 0; } to { opacity: 1; } }
+
+/* A stat changing: its number swells and glows, and the change floats up from
+   it in the same colour and lettering. */
+.bp-stat { position: relative; display: inline-block; }
+.bp-stat-value { display: inline-block; transform-origin: 50% 60%; }
+.bp-stat-pop { animation: bpStatPop calc(1100ms / var(--stat-speed, 1)) ease-out both; }
+@keyframes bpStatPop {
+  0% { transform: scale(1); filter: none; }
+  25%, 55% { transform: scale(1.75); filter: brightness(1.35) drop-shadow(0 0 0.25em currentColor); }
+  100% { transform: scale(1); filter: none; }
+}
+.bp-stat-float {
+  position: absolute; left: 50%; bottom: 105%; white-space: nowrap; pointer-events: none;
+  font-size: 1.3em; line-height: 1;
+  -webkit-text-stroke: 0.16em #0b0704; paint-order: stroke fill;
+  animation: bpStatFloat calc(2200ms / var(--stat-speed, 1)) ease-out forwards;
+}
+.db-stat:first-child .bp-stat-float { left: 0; --x: -10%; }
+.db-stat:last-child .bp-stat-float { left: auto; right: 0; --x: 10%; }
+@keyframes bpStatFloat {
+  0% { opacity: 0; transform: translate(var(--x, -50%), 60%) scale(0.7); }
+  12% { opacity: 1; transform: translate(var(--x, -50%), calc(var(--n, 0) * var(--stack, -95%))) scale(1.1); }
+  70% { opacity: 1; transform: translate(var(--x, -50%), calc(var(--n, 0) * var(--stack, -95%) + var(--rise, -45%))) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x, -50%), calc(var(--n, 0) * var(--stack, -95%) + var(--rise, -45%) * 2)) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .bp-stat-pop, .rt-line, .rt-head { animation: none; } }
+.bv-compendium-note { width: 100%; max-width: 560px; box-sizing: border-box; padding: 0 8px 8px; font-size: 14px; line-height: 1.35; color: #cfe6f2; text-shadow: 0 1px 3px #000; }
+.bv-compendium-note .db-borrowed { position: relative; display: inline-flex; top: 0; right: 0; width: 20px; height: 20px; vertical-align: -5px; margin-right: 4px; }
+/* Phone upright: the top row sits against the edge of the screen, so its
+   changes drop from the number instead of rising. */
+.bp-portrait-side:first-child .db-main-grid > :nth-child(-n+3) .bp-stat-float,
+.bp-portrait-side:first-child .db-reserve-column > :first-child .bp-stat-float { bottom: auto; top: 105%; --rise: 45%; --stack: 95%; }

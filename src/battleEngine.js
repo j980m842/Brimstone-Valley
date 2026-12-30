@@ -1925,16 +1925,18 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
         { side: 'p3', boardName: 'p3Board', arr: cP3 }
       ];
       const sideHasReap = { p1: false, p2: false, p3: false };
+      const reaperAt = {}; // whose Reap it is, for the line drawn on the board
 
-      sideData.forEach(({ side, arr }) => {
-        sideHasReap[side] = (arr || []).some(tile => {
+      sideData.forEach(({ side, boardName, arr }) => {
+        reaperAt[side] = { boardName, index: (arr || []).findIndex(tile => {
           if (!tile || !tile.hero || tile._dead) return false;
           const effects = Array.isArray(tile.effects) ? tile.effects : [];
           const passives = Array.isArray(tile._passives)
             ? tile._passives
             : (tile.hero && Array.isArray(tile.hero.passives) ? tile.hero.passives : []);
           return [...effects, ...passives].some(e => e && (e.name === 'Reap' || Number(e.executeAtOrBelowHealth || 0) > 0));
-        });
+        }) };
+        sideHasReap[side] = reaperAt[side].index >= 0;
       });
 
       sideData.forEach(({ side, boardName, arr }) => {
@@ -1963,7 +1965,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             const executeDamage = Number(EFFECTS.Reap && EFFECTS.Reap.executeDamage ? EFFECTS.Reap.executeDamage : 999);
             const finalExecuteDamage = applyVoidShieldReduction(tile, executeDamage).damage;
             if (typeof onStep === 'function') {
-              const lastAction = { type: 'effectPulse', target: { boardName, index: idx }, effectName: 'Reap', action: 'damage', amount: finalExecuteDamage, phase: 'secondary' };
+              const lastAction = { type: 'effectPulse', target: { boardName, index: idx }, by: reaperAt[enemySides[0]], effectName: 'Reap', action: 'damage', amount: finalExecuteDamage, phase: 'secondary' };
               try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction }); } catch (e) {}
             }
             applyHealthDelta(tile, -finalExecuteDamage);
@@ -6069,7 +6071,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   const vsResult = applyVoidShieldReduction(atk, Number(rx.value || 0));
                   const pre = { type: 'effectPreCast', target: ownerTarget, effectName: rx.effectName, amount: vsResult.damage, scale: getEffectPrecastScale(vsResult.damage), reactionIndex: rxIdx, ownerBoardName: rx.ownerBoardName, ownerIndex: rx.ownerIndex, effectIndex: rx.effectIndex };
                   try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: pre }); } catch (e) {}
-                  const lastAction = { type: 'effectPulse', target: { boardName: rx.attackerBoard, index: rx.attackerIndex }, effectName: rx.effectName, action: 'damage', amount: vsResult.damage };
+                  const lastAction = { type: 'effectPulse', target: { boardName: rx.attackerBoard, index: rx.attackerIndex }, by: { boardName: rx.ownerBoardName, index: rx.ownerIndex }, effectName: rx.effectName, action: 'damage', amount: vsResult.damage };
                   try { onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction }); } catch (e) {}
                 }
               }

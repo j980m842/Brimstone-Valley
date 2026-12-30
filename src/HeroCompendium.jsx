@@ -4,7 +4,7 @@
 // player first (a ! that opens the quest), then in unlock order.
 import React, { useMemo, useState, useEffect } from 'react';
 import { HEROES } from './heroes.js';
-import { MiniTile } from './DraftBoard.jsx';
+import { MiniTile, OpenLockIcon } from './DraftBoard.jsx';
 import { HeroCardOverlay } from './HeroCardOverlay.jsx';
 import { createPortal } from 'react-dom';
 import { unlockedHeroes, questHeroes, watchUnlocks } from './unlocks/heroUnlocksClient.js';
@@ -88,6 +88,7 @@ export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
       {locked.length ? (
         <>
           <div className="bv-compendium-section bv-compendium-section--locked">Still to unlock · {locked.length}</div>
+          <div className="bv-compendium-note"><span className="db-borrowed"><OpenLockIcon /></span> In a draft, this lock marks a hero you haven’t unlocked yet. You can still play them that game.</div>
           <div className="bv-compendium-grid" style={{ '--ui-scale': scale.toFixed(3) }}>
             {quests.map((hero) => (
               <button type="button" key={hero.name} className="bv-compendium-card bv-compendium-card--quest" onClick={() => setAsking(hero)} aria-label={`${hero.name} has a quest for you`}>

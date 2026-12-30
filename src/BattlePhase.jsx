@@ -25,6 +25,10 @@
  * ================================================================
  */
 
+import { moveCard, DEBUFF_SHAKE } from './battle/cardMotion.js';
+import StatNumber, { StatScene } from './battle/StatNumber.jsx';
+import RoundTraces from './battle/RoundTraces.jsx';
+import { tokenOf, addTrace, boardsOf, followHeroes, markKills, settlesTrace, traceLines } from './battle/roundTraces.js';
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 // Track last pulse/emote seen for deduplication
 const lastPulseSeenRef = { current: {} };
@@ -587,12 +591,19 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
     const ev = (events || []).find(e => e && e.kind === 'precast' && typeof e.scale === 'number');
     return ev && typeof ev.scale === 'number' ? ev.scale : 1;
   })();
+  // Numbers floating over the stat they change (see StatNumber).
+  const floatsOf = (kinds) => (events || []).filter((e) => e && kinds.includes(e.kind)).map((e, i) => ({
+    id: e.id || `${e.kind}:${e.amount}:${i}`,
+    amount: e.kind === 'damage' ? -Math.abs(Number(e.amount || 0)) : Number(e.amount || 0),
+    minus: e.kind === 'damage',
+  }));
+  const floats = { health: floatsOf(['damage', 'heal']), energy: floatsOf(['energy']) };
   const hideCasterSprite = !!((events || []).some(ev => ev && ev.kind === 'hide-caster'));
 
     return (
     <div className={`bp-tile-row ${omen}`}>
       <div
-        className={`db-tile db-tile-occupied ${canDragHero ? 'db-tile-can-drag' : ''} ${hover ? 'db-tile-highlight-over' : ''} ${((events||[]).some(ev=>ev.kind==='cast' || ev.kind==='precast')) ? 'bp-cast-glow' : ''} ${((events||[]).some(ev=>ev.kind==='damage')) ? 'bp-damage-shake' : ''} ${((events||[]).some(ev=>ev.kind==='heal')) ? 'bp-heal-glow' : ''} ${((events||[]).some(ev=>ev.kind==='effect-glow')) ? 'bp-effect-glow' : ''} ${((events||[]).some(ev=>ev.kind==='augment-glow')) ? 'bp-augment-glow' : ''} ${tapClasses}`}
+        className={`db-tile db-tile-occupied ${canDragHero ? 'db-tile-can-drag' : ''} ${hover ? 'db-tile-highlight-over' : ''} ${((events||[]).some(ev=>ev.kind==='cast' || ev.kind==='precast')) ? 'bp-cast-glow' : ''} ${((events||[]).some(ev=>ev.kind==='heal')) ? 'bp-heal-glow' : ''} ${((events||[]).some(ev=>ev.kind==='effect-glow')) ? 'bp-effect-glow' : ''} ${((events||[]).some(ev=>ev.kind==='augment-glow')) ? 'bp-augment-glow' : ''} ${tapClasses}`}
         data-token={token}
         data-board-token={boardToken}
         draggable={nativeDraggable}
@@ -610,24 +621,24 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
         style={{ position: 'relative', '--bp-cast-scale': precastScale }}
       >
         <>
-          <div className="db-tile-stats" style={{ zIndex: 2 }}>
-            <div className="db-stat"><HeartIcon />{hp}</div>
-            <div className="db-stat"><ShieldIcon />{armor}</div>
-            <div className="db-stat"><ShoeIcon />{speed}</div>
-            <div className="db-stat"><LightningIcon />{energy}</div>
+          <div className="db-tile-stats" style={{ zIndex: 6 }}>
+            <div className="db-stat"><HeartIcon /><StatNumber value={hp} who={name} floats={floats.health} /></div>
+            <div className="db-stat"><ShieldIcon /><StatNumber value={armor} who={name} showChange /></div>
+            <div className="db-stat"><ShoeIcon /><StatNumber value={speed} who={name} showChange /></div>
+            <div className="db-stat"><LightningIcon /><StatNumber value={energy} who={name} floats={floats.energy} /></div>
           </div>
 
-          <div className="db-spell-counters" style={{ zIndex: 2 }}>
+          <div className="db-spell-counters" style={{ zIndex: 6 }}>
             <div className="db-spell-item" title={base?.spells?.front?.name || 'Front spell'}>
-              <SwordIcon />{spellCasts.front}
+              <SwordIcon /><StatNumber value={spellCasts.front} who={name} />
             </div>
 
             <div className="db-spell-item" title={base?.spells?.middle?.name || 'Middle spell'}>
-              <StaffIcon />{spellCasts.middle}
+              <StaffIcon /><StatNumber value={spellCasts.middle} who={name} />
             </div>
 
             <div className="db-spell-item" title={base?.spells?.back?.name || 'Back spell'}>
-              <BookIcon />{spellCasts.back}
+              <BookIcon /><StatNumber value={spellCasts.back} who={name} />
             </div>
           </div>
 
@@ -657,7 +668,7 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
 
           {/* Monster type is shown only on the expanded hero card. */}
 
-          <div className="db-tile-name" style={{ zIndex: 2 }}>
+          <div className="db-tile-name" style={{ zIndex: 6 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <div className="db-tile-hero" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ color: '#111', textShadow: 'none', fontWeight: 700 }}>{name}</div>
@@ -689,28 +700,11 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
               if (!cfg) cfg = { file: getAssetPath(`/images/spells/${spellId}.webp`), frames: 1, frameWidth: 96, frameHeight: 96, cols: 1, rows: 1, maxDisplaySize: 96 };
               return <SpellSprite key={key} spellId={spellId} cfg={cfg} frameMs={600 / PLAY_SPEED_NOW} />;
             }
-            if (ev.kind === 'damage') {
-              const pos = (typeof ev.effectIndex === 'number') ? computePos(ev.effectIndex) : computePos(ei % 4);
-              return <div key={key} className="bp-float" style={{ color: '#e53935', left: pos.left, top: pos.top }}>{`-${ev.amount}`}</div>;
-            }
-            if (ev.kind === 'heal') {
-            
-              const pos = (typeof ev.effectIndex === 'number') ? computePos(ev.effectIndex) : computePos(ei % 4);
-              return <div key={key} className="bp-float" style={{ color: '#43a047', left: pos.left, top: pos.top }}>{`+${ev.amount}`}</div>;
-            }
             if (ev.kind === 'effect') {
               return <div key={key} className="bp-effect-badge">{ev.name}</div>;
             }
             if (ev.kind === 'cast') {
               return <div key={key} className="bp-cast-badge">{ev.spellId || 'Cast'}</div>;
-            }
-            if (ev.kind === 'energy') {
-              const pos = (typeof ev.effectIndex === 'number') ? computePos(ev.effectIndex) : computePos(ei % 4);
-              const amt = Number(ev.amount || 0);
-              if (amt < 0) {
-                return <div key={key} className="bp-float" style={{ color: '#ffd54f', left: pos.left, top: pos.top }}>{`-${Math.abs(amt)}`}</div>;
-              }
-              return <div key={key} className="bp-float" style={{ color: '#ffd54f', left: pos.left, top: pos.top }}>{`+${amt}`}</div>;
             }
             if (ev.kind === 'miss') {
               const pos = (typeof ev.effectIndex === 'number') ? computePos(ev.effectIndex) : computePos(ei % 4);
@@ -2102,7 +2096,49 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     await playAndWait({ name: cover.animName, from, to: center, duration: cover.duration, props: cover.props || {} });
   };
 
-  const handleAnimationAction = async (lastAction, options = {}) => {
+  // The round's paths stay on the board (see battle/RoundTraces.jsx): a move's
+  // lines appear once it has gone off, and clear when the next round starts.
+  const [traces, setTraces] = useState([]);
+  const tracesRef = useRef({ round: 0, list: [] });
+  const setTraceList = (list) => { tracesRef.current.list = list; setTraces(list); };
+  const traceIdRef = useRef(0);
+  const roundEndRef = useRef(null); // where everyone stood as the round ended
+  const openTraceRef = useRef(null); // the move still landing: { id, type, before }
+  const handleAnimationAction = async (step, options = {}) => {
+    if (step && step.seq === 1 && !options.replay) { tracesRef.current.round += 1; setTraceList([]); }
+    if (step && step.type === 'roundComplete' && !options.replay) roundEndRef.current = boardsOf(step.state || lastStepStateRef.current);
+    const lines = traceLines(step, preCastMovesRef.current);
+    const mini = !!step && step.type === 'effectPulse';
+    const before = lastStepStateRef.current;
+    const landing = openTraceRef.current;
+    const round = tracesRef.current.round;
+    const draw = () => {
+      if (!step || round !== tracesRef.current.round || (options.replay && !replayingRef.current)) return;
+      let list = tracesRef.current.list;
+      if (landing && step.type !== 'cast') list = markKills(list, landing.id, landing.before, step.state);
+      if (landing && settlesTrace(landing.type, step) && openTraceRef.current === landing) openTraceRef.current = null;
+      if (lines.length) {
+        const added = addTrace(list, ++traceIdRef.current, lines, mini);
+        list = markKills(added.list, added.id, before, step.state);
+        openTraceRef.current = { id: added.id, type: step.type, before };
+      }
+      if (list !== tracesRef.current.list) setTraceList(list);
+    };
+    // An effect's line comes with its hit; a spell's, once it has gone off.
+    if (mini) draw();
+    try {
+      await playStep(step, options);
+    } finally {
+      if (!mini) draw();
+    }
+  };
+
+  const reactCard = (target, reaction) => {
+    const card = document.querySelector(`[data-board-token="${tokenOf(target)}"]`);
+    moveCard(card, { ...reaction, speed: playSpeedRef.current * catchupSpeedRef.current });
+  };
+
+  const playStep = async (lastAction, options = {}) => {
     const skipVisuals = !!options.skipVisuals;
     const isReplay = !!options.replay;
 
@@ -2270,6 +2306,9 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
       if (lastAction.phase === 'secondary' && lastAction.target && lastAction.target.boardName) {
         await playPendingSecondaryForTarget(lastAction.target.boardName, Number(lastAction.target.index));
       }
+      const kind = (getEffectByName(lastAction.effectName) || {}).kind;
+      if (kind === 'debuff') reactCard(lastAction.target, { damage: DEBUFF_SHAKE });
+      else if (kind === 'buff') reactCard(lastAction.target, { boost: true });
       await sleep(scaleClientDelay(300));
     } else if (lastAction.type === 'effectPreCast') {
       if (lastAction.target && lastAction.target.boardName) {
@@ -2876,6 +2915,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
             }
             if (tside && Number.isFinite(amount)) {
               suppressDamagePulse(tside, Number(result.target.index), amount, 5000);
+              reactCard(result.target, { damage: amount });
               showTimedTileEmote(
                 tside,
                 Number(result.target.index),
@@ -2984,6 +3024,8 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
             recentEmoteRef.current[emoteKey] = Date.now();
           // The hero's Health changes together with its number.
           showPulseHealth(lastAction, prevStepState);
+          if (evPayload.kind === 'damage') reactCard(lastAction.target, { damage: Number(evPayload.amount || 0) });
+          else if (evPayload.kind === 'heal' && Number(evPayload.amount) > 0) reactCard(lastAction.target, { boost: true });
           // Add the emote to eventsMap
           setEventsMap(prev => {
             const next = { ...prev };
@@ -3209,6 +3251,13 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     setCardTile(null);
     lastPulseSeenRef.current = {};
     pendingSecondaryRef.current = null;
+    // The replay draws the round's lines again from the first move.
+    const drawn = { round: tracesRef.current.round, list: tracesRef.current.list };
+    setTraceList([]);
+    openTraceRef.current = null;
+    lastStepStateRef.current = last.startState || null;
+    if (last.steps[0].state) applyStateSnapshot(last.steps[0].state, { boardsOnly: true });
+    let finished = false;
     try {
       for (const step of last.steps) {
         if (!replayingRef.current) break;
@@ -3216,8 +3265,10 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
         if (typeof step.seq === 'number') setReplayAt(step.seq);
         try { await handleAnimationAction(step, { replay: true }); } catch (e) { /* keep going */ }
       }
+      finished = replayingRef.current;
     } finally {
       replayingRef.current = false;
+      if (!finished && drawn.list.length && drawn.round === tracesRef.current.round) setTraceList(drawn.list);
       lastPulseSeenRef.current = {};
       pendingSecondaryRef.current = null;
       setEventsMap({});
@@ -3318,7 +3369,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     try {
       const el = getTileElement(token);
       if (!el) return null;
-      const r = el.getBoundingClientRect();
+      const r = (el.closest('.bp-tile-row') || el).getBoundingClientRect(); // still, even if the card is shaking
       return {
         x: Math.round(r.left + r.width / 2 + window.scrollX),
         y: Math.round(r.top + r.height / 2 + window.scrollY)
@@ -4155,6 +4206,14 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     : null;
   return (
     <OmenContext.Provider value={omenTileClass}>
+    <StatScene.Provider value={{ scene: replaying ? 'replay' : 'live', speed: simulation ? 4 : PLAY_SPEED_NOW }}>
+    <RoundTraces
+      traces={traces}
+      layoutKey={`${usePortrait}:${phase}:${!!gameOver}`}
+      moved={traces.length && phase === 'movement' && !replaying
+        ? followHeroes(roundEndRef.current, { p1: p1Board, p1Reserve: p1ReserveBoard, p2: p2Board, p2Reserve: p2ReserveBoard, p3: p3Board, p3Reserve: p3ReserveBoard })
+        : null}
+    />
     {!usePortrait ? <MapBadge mapId={gameState?.ice?.plan ? null : (gameState?.mapId || null)} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
     {!usePortrait && modeBadge ? <ModeBadge {...modeBadge} /> : null}
     <div ref={battleRootRef} className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>
@@ -4397,6 +4456,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
         return <HeroCardOverlay tile={tile} highlight={cardTile.highlight || null} onClose={() => setCardTile(null)} />;
       })()}
     </div>
+    </StatScene.Provider>
     </OmenContext.Provider>
   );
 
