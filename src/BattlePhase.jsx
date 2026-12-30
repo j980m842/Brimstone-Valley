@@ -28,7 +28,7 @@
 import { moveCard, DEBUFF_SHAKE } from './battle/cardMotion.js';
 import StatNumber, { StatScene } from './battle/StatNumber.jsx';
 import RoundTraces from './battle/RoundTraces.jsx';
-import { tokenOf, addTrace, boardsOf, followHeroes, markKills, settlesTrace, traceLines } from './battle/roundTraces.js';
+import { drawStep, tokenOf, boardsOf, followHeroes, traceLines } from './battle/roundTraces.js';
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 // Track last pulse/emote seen for deduplication
 const lastPulseSeenRef = { current: {} };
@@ -2126,14 +2126,8 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     const round = tracesRef.current.round;
     const draw = () => {
       if (!step || round !== tracesRef.current.round || (options.replay && !replayingRef.current)) return;
-      let list = tracesRef.current.list;
-      if (landing && step.type !== 'cast') list = markKills(list, landing.id, landing.before, step.state);
-      if (landing && settlesTrace(landing.type, step) && openTraceRef.current === landing) openTraceRef.current = null;
-      if (lines.length) {
-        const added = addTrace(list, ++traceIdRef.current, lines, mini);
-        list = markKills(added.list, added.id, before, step.state);
-        openTraceRef.current = { id: added.id, type: step.type, before };
-      }
+      const { list, open } = drawStep(tracesRef.current.list, landing, { step, lines, id: ++traceIdRef.current, before });
+      if (open !== landing && (open || openTraceRef.current === landing)) openTraceRef.current = open;
       if (list !== tracesRef.current.list) setTraceList(list);
     };
     // An effect's line comes with its hit; a spell's, once it has gone off.

@@ -71,16 +71,35 @@ const standing = (state, token) => {
 
 // Which heroes a move killed: standing in `before` (the board as the move went
 // off), down in `after`. They get a skull at the end of their line.
-export const markKills = (traces, id, before, after) => {
+const markKills = (traces, id, before, after, taken = []) => {
   const move = traces.find((t) => t.id === id);
   if (!move || !before || !after) return traces;
-  const died = (l) => !l.killed && standing(before, l.to) === true && standing(after, l.to) === false;
+  const died = (l) => !l.killed && !taken.includes(l.to) && standing(before, l.to) === true && standing(after, l.to) === false;
   if (!move.lines.some(died)) return traces;
   return traces.map((t) => (t === move ? { ...t, lines: t.lines.map((l) => (died(l) ? { ...l, killed: true } : l)) } : t));
 };
 
 // A move is settled once its spell is applied; an effect's hit, once the next thing happens.
-export const settlesTrace = (openType, step) => step.type === 'castApplied' || step.type === 'cast' || (openType === 'effectPulse' && step.type === 'effectPulse');
+const settlesTrace = (openType, step) => step.type === 'castApplied' || step.type === 'cast' || (openType === 'effectPulse' && step.type === 'effectPulse');
+
+// The list after a step, and the move still landing: { id, type, before }.
+// `landing` is the one from the step before; `before`, the board it left.
+export function drawStep(list, landing, { step, lines, id, before }) {
+  let open = landing;
+  let next = list;
+  let killed = [];
+  if (lines.length) {
+    const added = addTrace(list, id, lines, step.type === 'effectPulse');
+    next = markKills(added.list, added.id, before, step.state);
+    open = { id: added.id, type: step.type, before };
+    // A death counts once, for the newer of two hits.
+    if (next !== added.list) killed = next.find((t) => t.id === added.id).lines.filter((l) => l.killed).map((l) => l.to);
+  }
+  // An effect's kill can first show on the next spell's step.
+  if (landing && (step.type !== 'cast' || landing.type === 'effectPulse')) next = markKills(next, landing.id, landing.before, step.state, killed);
+  if (open === landing && landing && settlesTrace(landing.type, step)) open = null;
+  return { list: next, open };
+}
 
 const SIDES = ['p1', 'p1Reserve', 'p2', 'p2Reserve', 'p3', 'p3Reserve'];
 const heroSpots = (boards) => {
