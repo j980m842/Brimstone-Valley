@@ -8,7 +8,7 @@ export const STARTER_HEROES = [
 ];
 
 // The order heroes unlock in. { level: n } is reaching account level n;
-// { rival: n } is the first win against the rival of level n (1 Dimwick ... 11 The Magi).
+// { rival: n } is the first win against the rival of level n (1 Dimwick ... 12 Prof. Lockte).
 export const HERO_UNLOCKS = [
   { hero: 'Dragonling', level: 2 },
   { hero: 'Axeman', level: 3 },
@@ -43,14 +43,17 @@ export const HERO_UNLOCKS = [
   { hero: 'Prince', level: 22 },
   { hero: 'Monk', level: 23 },
   { hero: 'Giant', rival: 11 },
+  { hero: 'Queen', level: 24 },
+  { hero: 'Jester', level: 25 },
+  { hero: 'Rock Golem', rival: 12 },
   // Each new rival takes the next hero in this pattern (level, level, rival),
   // and every later level unlock moves down one.
   ...[
-    'Queen', 'Jester', 'Rock Golem', 'Battle Mage', 'Witch Doctor', 'Stonecased King', 'King',
+    'Battle Mage', 'Witch Doctor', 'Stonecased King', 'King',
     'Rogue', 'Ninja', 'Tethered Spirit', 'Enchantress', 'Demon', 'Reaper', 'Blood Mage', 'Iron Golem',
     'Nature Golem', 'Green Dragon', 'Titan', 'Necromancer', 'Geisha', 'Mud Golem', 'Executioner', 'Nephilim',
     'Bile Creature', 'Fire Golem', 'Summoner', 'Specter', 'Blood Golem', 'Rider', 'Huntress', 'Samurai',
-  ].map((hero, i) => ({ hero, level: 24 + i })),
+  ].map((hero, i) => ({ hero, level: 26 + i })),
 ];
 
 export const UNLOCK_BY_HERO = Object.fromEntries(HERO_UNLOCKS.map((u) => [u.hero, u]));

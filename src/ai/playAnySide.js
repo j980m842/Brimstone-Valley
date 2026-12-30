@@ -5,8 +5,9 @@
 // are mirrored back. Same method as scripts/ai-match.mjs.
 
 import * as extra from './extraHardAI.js';
-import { computerById, SEARCH_LEVELS, BRAIN_LEVELS } from './computers.js';
+import { computerById, SEARCH_LEVELS, BRAIN_LEVELS, FULL_BRAIN_LEVELS } from './computers.js';
 import { brainBan, brainPick, brainMove } from './oneBrain.js';
+import { fullBrainBan, fullBrainPick, fullBrainMove } from './fullBrain.js';
 import { processMove, indexToRow } from '../../shared/gameLogic.js';
 import { draftActions } from '../../shared/maps.js';
 
@@ -42,26 +43,31 @@ const randomPick = (pool, view) => {
   return { hero: pool[Math.floor(Math.random() * pool.length)], slotIndex: slot.index, slotType: slot.type };
 };
 
-// The one brain plays either side itself; if it can't, level 10 steps in.
+const ONE_BRAIN = { ban: brainBan, pick: brainPick, move: brainMove, below: 'cpu10' };
+const FULL_BRAIN = { ban: fullBrainBan, pick: fullBrainPick, move: fullBrainMove, below: 'cpu11' };
+const brainOf = (level) => (BRAIN_LEVELS[level] ? { ...ONE_BRAIN, ...BRAIN_LEVELS[level] } : FULL_BRAIN_LEVELS[level] ? { ...FULL_BRAIN, ...FULL_BRAIN_LEVELS[level] } : null);
+
+// A brain plays either side itself; if it can't, the rival below steps in.
 async function byBrain(level, think, instead) {
+  const brain = brainOf(level);
   try {
-    const choice = await think(BRAIN_LEVELS[level]);
+    const choice = await think(brain);
     if (choice) return choice;
   } catch (error) {
-    console.error('[oneBrain] could not decide, level 10 steps in', error);
+    console.error('[brain] could not decide, the rival below steps in', error);
   }
-  return instead('cpu10');
+  return instead(brain.below);
 }
 
 export async function decideBan(level, side, s, timeLimitMs) {
-  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainBan(s.availableHeroes, s, side, timeLimitMs || b.draftMs, b.answer), (id) => decideBan(id, side, s, timeLimitMs));
+  if (brainOf(level)) return byBrain(level, (b) => b.ban(s.availableHeroes, s, side, timeLimitMs || b.draftMs, b.answer), (id) => decideBan(id, side, s, timeLimitMs));
   if (isSearch(level)) return extra.chooseBan(s.availableHeroes, s, side, cfgFor(level, timeLimitMs));
   return computerById(level).ai.makeBanDecision(s.availableHeroes, viewFor(s, side));
 }
 
 export async function decidePick(level, side, s, timeLimitMs) {
   const pool = s.marketTeams ? s.marketTeams[side === 'p1' ? 'player1' : 'player2'] : s.availableHeroes;
-  if (BRAIN_LEVELS[level]) return byBrain(level, (b) => brainPick(pool, s, side, timeLimitMs || b.draftMs, b.answer), (id) => decidePick(id, side, s, timeLimitMs));
+  if (brainOf(level)) return byBrain(level, (b) => b.pick(pool, s, side, timeLimitMs || b.draftMs, b.answer), (id) => decidePick(id, side, s, timeLimitMs));
   if (isSearch(level)) return extra.choosePick(pool, s, side, s.mapId, cfgFor(level, timeLimitMs));
   const view = viewFor(s, side);
   // The game picks at random for Randor (see DraftBoard).
@@ -73,9 +79,9 @@ export async function decidePick(level, side, s, timeLimitMs) {
 // One movement choice for `side`: { sourceId, destinationId }.
 export async function decideMove(level, side, s, phase, timeLimitMs) {
   const ctx = { roundNumber: Number(s.roundNumber || 0), mapId: s.mapId || null, lastCastActionBySide: s.lastCastActionBySide || null };
-  if (BRAIN_LEVELS[level]) {
+  if (brainOf(level)) {
     return byBrain(level, async (b) => {
-      const move = await brainMove(s, side, phase, timeLimitMs || b.moveMs);
+      const move = await b.move(s, side, phase, timeLimitMs || b.moveMs);
       return move.skip ? extra.skipDecision(s, side) : move;
     }, (id) => decideMove(id, side, s, phase, timeLimitMs));
   }

@@ -13,6 +13,7 @@ import * as mediumAI from './mediumAI.js';
 import { createComputer, skipDecision } from './extraHardAI.js';
 import { legalMoves } from './extraHardAI.js';
 import { brainBan, brainPick, brainMove } from './oneBrain.js';
+import { fullBrainBan, fullBrainPick, fullBrainMove } from './fullBrain.js';
 
 // The old 'medium' computer (Hard before the seven levels) still plays Story
 // battles and finishes games saved against it; it isn't offered in the menu.
@@ -72,29 +73,37 @@ export const SEARCH_LEVELS = {
 export const BRAIN_LEVELS = {
   cpu11: { draftMs: 10000, moveMs: 3000, answer: { weight: 0.5, top: 5 } },
 };
-// A rival played by the one brain. If its network can't load (no connection),
-// level 10's play steps in.
-function createBrainRival({ draftMs, moveMs, answer }) {
-  const standIn = createComputer(SEARCH_LEVELS.cpu10);
+// The same for the full-information brain (fullBrain.js), which also has a
+// brain for each map. cpu12 beat cpu11 605-226 over all five maps.
+export const FULL_BRAIN_LEVELS = {
+  cpu12: { draftMs: 5000, moveMs: 3000 },
+};
+const ONE_BRAIN = { ban: brainBan, pick: brainPick, move: brainMove };
+const FULL_BRAIN = { ban: fullBrainBan, pick: fullBrainPick, move: fullBrainMove };
+// A rival played by a brain. If its network can't load (no connection), the
+// stand-in (the rival below) plays instead.
+function createBrainRival({ draftMs, moveMs, answer }, brain, standIn) {
   const orStandIn = async (think, instead) => {
     try {
       const choice = await think();
       if (choice) return choice;
     } catch (error) {
-      console.error('[oneBrain] could not decide, level 10 steps in', error);
+      console.error('[brain] could not decide, the rival below steps in', error);
     }
     return instead();
   };
   return {
-    makeBanDecision: (pool, boardState) => (pool?.length ? orStandIn(() => brainBan(pool, boardState, 'p2', draftMs, answer), () => standIn.makeBanDecision(pool, boardState)) : null),
-    makePickDecision: (pool, boardState, context) => orStandIn(() => brainPick(pool, boardState, 'p2', draftMs, answer), () => standIn.makePickDecision(pool, boardState, context)),
+    makeBanDecision: (pool, boardState) => (pool?.length ? orStandIn(() => brain.ban(pool, boardState, 'p2', draftMs, answer), () => standIn.makeBanDecision(pool, boardState)) : null),
+    makePickDecision: (pool, boardState, context) => orStandIn(() => brain.pick(pool, boardState, 'p2', draftMs, answer), () => standIn.makePickDecision(pool, boardState, context)),
     makeMovementDecision: (p2Main, p2Reserve, movement, p1Main = [], p1Reserve = [], context = {}) => orStandIn(async () => {
-      const move = await brainMove({ p1Main, p1Reserve, p2Main, p2Reserve, ...context }, 'p2', movement.movementPhase, moveMs);
+      const move = await brain.move({ p1Main, p1Reserve, p2Main, p2Reserve, ...context }, 'p2', movement.movementPhase, moveMs);
       return move.skip ? skipDecision({ p2Main, p2Reserve }, 'p2') : move;
     }, () => standIn.makeMovementDecision(p2Main, p2Reserve, movement, p1Main, p1Reserve, context)),
     getThinkingDelay: () => 300,
   };
 }
+
+const magi = createBrainRival(BRAIN_LEVELS.cpu11, ONE_BRAIN, createComputer(SEARCH_LEVELS.cpu10));
 
 export const COMPUTERS = [
   { id: 'cpu1', level: 1, name: 'Dimwick', title: 'The Sputtering Automaton', blurb: "Not sure which side it's on. Losing to it takes real effort.", ai: stillAI, variant: 'jade' },
@@ -107,7 +116,8 @@ export const COMPUTERS = [
   { id: 'cpu8', level: 8, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
   { id: 'cpu9', level: 9, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
   { id: 'cpu10', level: 10, name: 'Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
-  { id: 'cpu11', level: 11, name: 'The Magi', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createBrainRival(BRAIN_LEVELS.cpu11), variant: 'crimson' },
+  { id: 'cpu11', level: 11, name: 'The Magi', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: magi, variant: 'crimson' },
+  { id: 'cpu12', level: 12, name: 'Prof. Lockte', title: 'The Lifelong Scholar', blurb: "He has been studying the ancient art of Brimstone Valley since his youth.", ai: createBrainRival(FULL_BRAIN_LEVELS.cpu12, FULL_BRAIN, magi), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);
