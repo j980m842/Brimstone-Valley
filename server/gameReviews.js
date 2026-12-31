@@ -15,10 +15,11 @@ import zlib from 'zlib';
 import crypto from 'crypto';
 import express from 'express';
 import { limit, adminGuard } from './moderation.js';
+import { COMPUTER_LEVEL_BY_ID } from '../shared/dailyChallenges.js';
 
 const MAX_BODY = '1500kb';
 const KEEP = 30;
-const TOP_RIVAL = 10; // cpu10 and up
+const TOP_RIVAL = 10; // Hokmash (level 10) and up
 const KEEP_WINS = 2000;
 const KEEP_LOSSES = 1000;
 const KEEP_BYTES = 200 * 1024 * 1024; // of the 1 GB disk, for both together
@@ -96,9 +97,9 @@ export function createGameReviews({ app, dataDir, log = console }) {
   };
   // Only whole games played to the end: not left early, not picked up from a save.
   const forTraining = (g) => {
-    const level = /^cpu(\d+)$/.exec(g.level || '');
+    const level = Object.hasOwn(COMPUTER_LEVEL_BY_ID, g.level || '') ? COMPUTER_LEVEL_BY_ID[g.level] : 0;
     const winner = g.result && g.result.winner;
-    return !!level && Number(level[1]) >= TOP_RIVAL && !g.resumed && !g.result?.left
+    return level >= TOP_RIVAL && !g.resumed && !g.result?.left
       && (winner === 'player1' || winner === 'player2') && g.draft.length > 0 && g.rounds.length > 0 && g.rounds.every((r) => r && typeof r === 'object');
   };
   const keepForTraining = (g) => {

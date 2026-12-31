@@ -10,7 +10,7 @@ import ExitButton from '../components/ExitButton.jsx';
 // Swipe a game left to forfeit it (it always asks first).
 
 // Shown names for the computer's internal levels (see DifficultySelect).
-const DIFFICULTY_NAMES = { cpu1: 'Dimwick', 'super-easy': 'Randor', easy: 'Gearhart', medium: 'Brassmind', cpu4: 'Brassmind', cpu5: 'Crankton', cpu6: 'Perplexa', cpu7: 'Vaultmind', cpu8: 'Sapiento', cpu9: 'Mnemos', cpu10: 'Hokmash', cpu11: 'The Magi', cpu12: 'Prof. Lockte', hard: 'Hard', 'extra-hard': 'Perplexa' };
+const DIFFICULTY_NAMES = { cpu1: 'Dimwick', 'super-easy': 'Randor', easy: 'Gearhart', medium: 'Brassmind', cpu4: 'Brassmind', cpu5: 'Crankton', cpu6: 'Perplexa', cpu7: 'Vaultmind', cpu8: 'Sapiento', cpu9: 'Mnemos', cpu10: 'Hokmash', cpu11: 'The Magi', floren: 'Lady Floren', cpu12: 'Prof. Lockte', hard: 'Hard', 'extra-hard': 'Perplexa' };
 
 function LocalRow({ save, onOpen }) {
   const s = save.state || {};

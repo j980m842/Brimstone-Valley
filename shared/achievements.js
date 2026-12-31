@@ -21,7 +21,7 @@ export const XP_PER_DAILY = 100;
 // Reaching each milestone of a track: later milestones are worth more.
 const TIER_XP = [100, 100, 150, 250, 400, 500, 750, 1000];
 // Beating each computer for the first time, by level.
-const CPU_XP = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 1750];
+const CPU_XP = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 1750, 2000];
 // Five heroes win together, so their first wins add up to one simple achievement.
 const HERO_TIER_XP = [20, 50, 100, 150, 250, 400];
 

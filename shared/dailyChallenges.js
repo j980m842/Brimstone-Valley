@@ -39,12 +39,12 @@ function seeded(seed) {
 }
 const choose = (rand, list) => list[Math.floor(rand() * list.length)];
 
-// ---- the computers (levels 1-12), named in src/ai/computers.js ----
+// ---- the computers (levels 1-13), named in src/ai/computers.js ----
 // The server can't import the game's computer code, so the names live here too.
-export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Crankton', 6: 'Perplexa', 7: 'Vaultmind', 8: 'Sapiento', 9: 'Mnemos', 10: 'Hokmash', 11: 'The Magi', 12: 'Prof. Lockte' };
+export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Crankton', 6: 'Perplexa', 7: 'Vaultmind', 8: 'Sapiento', 9: 'Mnemos', 10: 'Hokmash', 11: 'The Magi', 12: 'Lady Floren', 13: 'Prof. Lockte' };
 // How many rivals there are (the top level).
 export const RIVAL_COUNT = Object.keys(COMPUTER_NAMES).length;
-export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7, cpu8: 8, cpu9: 9, cpu10: 10, cpu11: 11, cpu12: 12 };
+export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7, cpu8: 8, cpu9: 9, cpu10: 10, cpu11: 11, floren: 12, cpu12: 13 };
 const cpuName = (level) => `${COMPUTER_NAMES[level]} (level ${level})`;
 const mapName = (id) => (MAPS.find((m) => m.id === id) || {}).name || id;
 

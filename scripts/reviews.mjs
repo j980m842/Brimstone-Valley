@@ -23,7 +23,7 @@ const TOKEN = (process.env.BV_ADMIN_TOKEN || (fs.existsSync(tokenFile) ? fs.read
 if (!TOKEN) { console.error(`No admin token: set BV_ADMIN_TOKEN or put it in ${tokenFile}`); process.exit(1); }
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'game-reviews');
 
-const NAMES = { cpu1: 'Dimwick', 'super-easy': 'Randor', easy: 'Gearhart', cpu4: 'Brassmind', medium: 'Brassmind', cpu5: 'Crankton', cpu6: 'Perplexa', cpu7: 'Vaultmind', cpu8: 'Sapiento', cpu9: 'Mnemos', cpu10: 'Hokmash', cpu11: 'The Magi', cpu12: 'Prof. Lockte', 'extra-hard': 'Perplexa' };
+const NAMES = { cpu1: 'Dimwick', 'super-easy': 'Randor', easy: 'Gearhart', cpu4: 'Brassmind', medium: 'Brassmind', cpu5: 'Crankton', cpu6: 'Perplexa', cpu7: 'Vaultmind', cpu8: 'Sapiento', cpu9: 'Mnemos', cpu10: 'Hokmash', cpu11: 'The Magi', floren: 'Lady Floren', cpu12: 'Prof. Lockte', 'extra-hard': 'Perplexa' };
 const rival = (lv) => (NAMES[lv] ? `${NAMES[lv]} (${lv})` : lv || '?');
 
 const call = async (p) => {

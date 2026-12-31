@@ -39,6 +39,7 @@ export const getAI = (difficulty) => {
     case 'cpu9':
     case 'cpu10':
     case 'cpu11':
+    case 'floren':
     case 'cpu12':
       return computerById(difficulty).ai;
     default:

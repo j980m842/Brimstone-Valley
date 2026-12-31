@@ -729,7 +729,7 @@ function walkDown(root, rate, curiosity) {
 }
 
 const FIRST_WIDTHS = [40, 30, 14, 8];
-async function quickSearch(net, g, ms) {
+async function quickSearch(net, g, ms, looks = Infinity) {
   const start = clockNow();
   const me = turnOf(g);
   const root = { after: g, next: await branches(net, g, FIRST_WIDTHS[0], true), tries: 0, wins: 0 };
@@ -740,7 +740,7 @@ async function quickSearch(net, g, ms) {
     const usual = node.tries ? mine(node) - 0.08 : 0.5;
     return o.look != null ? 0.5 * usual + 0.5 * chance(o.look) : usual;
   };
-  while (clockNow() - start < ms) {
+  for (let n = 0; n < looks && clockNow() - start < ms; n += 1) {
     const path = walkDown(root, rate, 0.9);
     const node = path[path.length - 1];
     const depth = path.length - 1;
@@ -815,8 +815,15 @@ function keepBest(node, depth) {
   node.next = kept;
 }
 
-async function chooseDraft(net, g, ms) {
+// light: { looks, tries } for a rival who thinks less (see FULL_BRAIN_LEVELS):
+// here only the quick search, stopping after `looks` drafts.
+async function chooseDraft(net, g, ms, light = null) {
   const me = turnOf(g);
+  if (light) {
+    const { next } = await quickSearch(net, g, ms, light.looks);
+    const rate = (o) => (o.tries ? o.wins / o.tries : 0);
+    return next.sort((a, b) => b.tries - a.tries || rate(b) - rate(a))[0] || null;
+  }
   const root = await quickSearch(net, g, ms / 4);
   if (root.next.length < 2) return root.next[0] || null;
   const start = clockNow();
@@ -868,7 +875,8 @@ async function playOn(net, start, me) {
 
 const LOOKED_INTO = 5; // moves played on
 const MOST_TRIES = 12;
-async function chooseBattle(net, g, ms) {
+// light.tries: how many times the best moves are played on, at most.
+async function chooseBattle(net, g, ms, light = null) {
   const start = clockNow();
   const me = turnOf(g);
   const options = battleOptions(g);
@@ -886,7 +894,7 @@ async function chooseBattle(net, g, ms) {
     }
     top.sort((a, b) => worth(b) - worth(a));
     if (n === 1) top = top.slice(0, 3);
-    if (n >= MOST_TRIES - 1) break;
+    if (n >= (light ? light.tries : MOST_TRIES) - 1) break;
   }
   return top[0];
 }
@@ -917,20 +925,20 @@ function draftFrom(state, side, type, poolNames) {
   return { draft: true, map, first, actions, i, teams, pools, shared };
 }
 
-export async function fullBrainBan(pool, state, side, timeLimitMs) {
-  const choice = await chooseDraft(await fullBrainReady(state.mapId), draftFrom(state, side, 'ban', pool.map((h) => h.name)), timeLimitMs);
+export async function fullBrainBan(pool, state, side, timeLimitMs, light = null) {
+  const choice = await chooseDraft(await fullBrainReady(state.mapId), draftFrom(state, side, 'ban', pool.map((h) => h.name)), timeLimitMs, light);
   return choice && pool.find((h) => h.name === choice.name);
 }
 
-export async function fullBrainPick(pool, state, side, timeLimitMs) {
-  const choice = await chooseDraft(await fullBrainReady(state.mapId), draftFrom(state, side, 'pick', pool.map((h) => h.name)), timeLimitMs);
+export async function fullBrainPick(pool, state, side, timeLimitMs, light = null) {
+  const choice = await chooseDraft(await fullBrainReady(state.mapId), draftFrom(state, side, 'pick', pool.map((h) => h.name)), timeLimitMs, light);
   const hero = choice && pool.find((h) => h.name === choice.name);
   return hero ? { hero, slotIndex: choice.index, slotType: choice.reserve ? 'reserve' : 'main' } : null;
 }
 
 // state: the boards after a round, plus { roundNumber (rounds played), mapId,
 // lastCastActionBySide }. Returns { sourceId, destinationId } or { skip: true }.
-export async function fullBrainMove(state, side, phase, timeLimitMs) {
+export async function fullBrainMove(state, side, phase, timeLimitMs, light = null) {
   const sequence = phase.sequence.map(sideOf);
   if (sequence[phase.index] !== side) throw new Error('not this side\'s turn to move');
   const choice = await chooseBattle(await fullBrainReady(state.mapId), {
@@ -940,7 +948,7 @@ export async function fullBrainMove(state, side, phase, timeLimitMs) {
     first: other(sequence[0]), // priority passes to the other side after this
     sequence,
     i: Number(phase.index || 0),
-  }, timeLimitMs);
+  }, timeLimitMs, light);
   return choice ? choice.move : { skip: true };
 }
 
