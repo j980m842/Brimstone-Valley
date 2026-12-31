@@ -33,7 +33,7 @@
  */
 
 import { resolveTargets, indexToRow, indexToColumn, columnIndicesForBoard } from './targeting.js';
-import { buildPayloadFromSpec, applyEffectsToTile, capHealingEffectDuration, HEALING_DURATION_CAP_ROUNDS } from './spell.js';
+import { buildPayloadFromSpec, applyEffectsToTile, heroCredit, capHealingEffectDuration, HEALING_DURATION_CAP_ROUNDS } from './spell.js';
 import { getSpellById, SPELLS } from './spells.js';
 import { EFFECTS } from './effects.js';
 import { HEROES } from './heroes.js';
@@ -1071,7 +1071,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
                     const isAdjacent = Math.abs(targetRow - sourceRow) + Math.abs(targetCol - sourceCol) === 1;
                     if (!isAdjacent) continue;
 
-                    applyEffectsToTile(targetTile, [spreadEffect], addLog, ownerRefForSpread);
+                    applyEffectsToTile(targetTile, [spreadEffect], addLog, ownerRefForSpread, effect.by ? { by: effect.by, movedBy: heroCredit(ownerRefForSpread) } : null);
                     addLog && addLog(`  > ${effect.name || 'Effect'} spread ${spreadEffect.name} to ${boardName}[${ai}]`);
                   }
                 }
@@ -1898,7 +1898,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             const already = (tile.effects || []).some(e => e && e.name === 'Marked');
             if (!already) {
               tile.effects = tile.effects || [];
-              const mark = { ...EFFECTS.Marked };
+              const mark = { ...EFFECTS.Marked, by: heroCredit({ boardName: etile.boardName || (boardName.startsWith('p1') ? 'p2Board' : 'p1Board'), tile: etile }) };
               // ensure proper duration clone
               tile.effects.push(mark);
               addLog && addLog(`  > Accept Contract: applied Mark to ${boardName}[${idx}] because enemy has Accept Contract`);
@@ -6139,7 +6139,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             const atk = (aBoard || [])[rx.attackerIndex];
             const eff = rx.effectName ? (EFFECTS[rx.effectName] || null) : null;
             if (atk && eff) {
-              applyEffectsToTile(atk, [eff], addLog, { boardName: rx.ownerBoardName, index: rx.ownerIndex, tile: atk });
+              const ownerArr = rx.ownerBoardName === 'p1Board' ? cP1 : (rx.ownerBoardName === 'p2Board' ? cP2 : cP3);
+              applyEffectsToTile(atk, [eff], addLog, { boardName: rx.ownerBoardName, index: rx.ownerIndex, tile: (ownerArr || [])[rx.ownerIndex] });
               addLog && addLog(`  > ${rx.effectName} applied to ${rx.attackerBoard}[${rx.attackerIndex}]`);
             }
           }
@@ -6400,7 +6401,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                             ? (EFFECTS[applyKey] || Object.values(EFFECTS).find(e2 => e2 && e2.name === applyKey))
                             : applyKey;
                           if (effectToApply) {
-                            try { applyEffectsToTile(srcTile, [effectToApply], addLog, { boardName: srcBoardName, index: srcIndex, tile: srcTile }); } catch (e) {}
+                            try { applyEffectsToTile(srcTile, [effectToApply], addLog, { boardName: srcBoardName, index: srcIndex, tile: srcTile }, { by: eff.by }); } catch (e) {}
                             try { if (typeof onStep === 'function') onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), priorityPlayer, lastAction: { type: 'effectApplied', target: { boardName: srcBoardName, index: srcIndex }, effectName: effectToApply.name } }); } catch (e) {}
                           }
                         }

@@ -11,7 +11,7 @@ class SfxManager {
     this.audioContext = null;
   }
 
-  // Sound is off until the player turns it on in Options. Older builds
+  // Sound is off until the player turns it on in Settings. Older builds
   // saved 0.5 on their own, so that is reset once.
   loadVolume() {
     try {

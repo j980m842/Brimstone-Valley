@@ -14,12 +14,12 @@ import ExitButton from './components/ExitButton.jsx';
 
 export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, onAccount, socket, onlineUser, onCornerTaken = null, openMatchCount = 0, waitingOnYouCount = 0 }) {
   const [showOnlineMenu, setShowOnlineMenu] = useState(false);
-  // 'main' (Play, Leaderboard, Hero Compendium, Options) or 'play' (the modes).
+  // 'main' (Play, Leaderboard, Hero Compendium, Settings) or 'play' (the modes).
   const [menuView, setMenuView] = useState('main');
   // "Start here" on Trial by Fire until it's been played (or the player is Experienced).
   useExperience(); // re-renders when the Trial settings change
   // Played once (on this device, or by this account): Trial by Fire leaves
-  // the Play menu unless Options brings it back.
+  // the Play menu unless Settings brings it back.
   const trialDone = isTrialDone() || !!(((cachedAchievements() || {}).progress || {}).trial);
   const isNewPlayer = !trialDone;
   const showTrial = !trialDone || getShowTrial();
@@ -160,7 +160,7 @@ export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, o
               setShowOptions(true);
             }}
           >
-            Options
+            Settings
           </button>
 
           <button className="bv-menu-btn bv-menu-btn--iron" onClick={() => setShowBugReport(true)}>
@@ -282,7 +282,7 @@ export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, o
         </>
       )}
 
-      {/* Options Modal */}
+      {/* Settings */}
       {showOptions && <OptionsModal onClose={() => setShowOptions(false)} />}
       {showCompendium && <HeroCompendium onBack={() => setShowCompendium(false)} onPlayQuest={onPlayQuest} onMaps={() => onSelectMode('maps')} />}
       {showBugReport && <BugReportModal onClose={() => setShowBugReport(false)} />}

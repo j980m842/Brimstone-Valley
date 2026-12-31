@@ -94,7 +94,7 @@ export const markTrialDone = () => {
   try { window.dispatchEvent(new Event(EVENT)); } catch (e) {}
 };
 
-// Once played, Trial by Fire leaves the Play menu; Options can bring it back.
+// Once played, Trial by Fire leaves the Play menu; Settings can bring it back.
 const SHOW_TRIAL_KEY = 'bv-show-trial';
 export const getShowTrial = () => {
   try { return localStorage.getItem(SHOW_TRIAL_KEY) === '1'; } catch (e) { return false; }

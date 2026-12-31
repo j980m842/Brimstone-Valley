@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { getSpellById } from './spells.js';
 import { getEffectByName } from './effects.js';
 import getAssetPath from './utils/assetPath';
-import { effectColor } from './combatLog.jsx';
+import { effectColor, SIDE_COLORS } from './combatLog.jsx';
 
 // A hero's card blown up to fill most of the screen, with everything about
 // the hero written on top of the art. Tap anywhere to close.
@@ -81,7 +81,21 @@ function effectInfo(ef) {
   const name = (typeof ef === 'string' ? ef : ef.name) || (def && def.name) || 'Effect';
   const desc = (ef && ef.description) || (def && def.description) || '';
   const duration = ef && typeof ef.duration === 'number' && ef.duration > 0 && ef.duration < 99 ? ef.duration : null;
-  return { name, desc, duration };
+  // Who cast it, then the hero who stole or spread it here, if any.
+  const by = (ef && ef.by) || null;
+  const moved = by && ef.movedBy && !(ef.movedBy.name === by.name && ef.movedBy.side === by.side) ? ef.movedBy : null;
+  return { name, desc, duration, from: [by, moved].filter(Boolean) };
+}
+
+function EffectFrom({ from }) {
+  if (!from || !from.length) return null;
+  return (
+    <div className="hc-from">
+      From {from.map((w, i) => (
+        <React.Fragment key={i}>{i ? ' - ' : null}<strong style={{ color: SIDE_COLORS[w.side] }}>{w.name}</strong></React.Fragment>
+      ))}
+    </div>
+  );
 }
 
 function Stat({ label, value, color, on = false }) {
@@ -261,6 +275,7 @@ export function HeroCardOverlay({ tile, onClose, highlight = null, guide = null,
                   <strong style={{ color: effectColor(ef.name) }}>{ef.name}</strong>
                   {ef.duration ? <span className="hc-muted"> ({ef.duration} {ef.duration === 1 ? 'round' : 'rounds'} left)</span> : null}
                   {ef.desc ? <>: {ef.desc}</> : null}
+                  <EffectFrom from={ef.from} />
                 </div>
               ))}
             </div>

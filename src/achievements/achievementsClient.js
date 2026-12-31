@@ -43,7 +43,7 @@ export const guestProgress = () => {
   return daily ? { ...p, daily } : p;
 };
 
-// The skeleton key (Options), for testers: while it's unlocked every hero, map,
+// The skeleton key (Settings), for testers: while it's unlocked every hero, map,
 // rival and mode is open. An account has to enter the key once; after that it
 // can be locked and unlocked freely. Both throw with the server's message.
 export const skeletonKeyOpen = () => !!(isSignedIn() && (cachedAchievements() || {}).unlockAll);

@@ -444,7 +444,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
 
     const candidates = presentationConfig.ambientCandidates || [];
     if (!candidates.length) return;
-    // Follows the music volume in Options (off by default).
+    // Follows the music volume in Settings (off by default).
     if (!(musicManager.getVolume() > 0)) return;
 
     const audio = new Audio();
@@ -494,7 +494,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
 
     const candidates = presentationConfig.introStingerCandidates || [];
     if (!candidates.length) return;
-    // Follows the sound effects volume in Options (off by default).
+    // Follows the sound effects volume in Settings (off by default).
     if (!(sfxManager.getVolume() > 0)) return;
 
     introStingerPlayedForNodeRef.current = node.id;

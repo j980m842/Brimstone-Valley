@@ -624,7 +624,17 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
 // Every effect placed gets its own number, so the board can point at it.
 let lastFx = Date.now();
 
-export function applyEffectsToTile(tile, effects = [], addLog, ownerRef = null) {
+// { name, side } of a hero, as an effect remembers it.
+export function heroCredit(ref) {
+  const hero = ref && ref.tile && ref.tile.hero;
+  return hero && hero.name ? { name: hero.name, side: String(ref.boardName || '').slice(0, 2) } : null;
+}
+
+// For showing on the hero's card, each effect keeps who first cast it (`by`)
+// and, if it was stolen or spread, the hero it last came through (`movedBy`).
+// An effect that already has a `by` is being moved by ownerRef; `credit` says
+// both outright when ownerRef is not the one to name.
+export function applyEffectsToTile(tile, effects = [], addLog, ownerRef = null, credit = null) {
   if (!tile) return;
   tile.effects = tile.effects || [];
   for (const e of effects) {
@@ -634,6 +644,12 @@ export function applyEffectsToTile(tile, effects = [], addLog, ownerRef = null) 
       copy.duration = null;
     }
     copy = capHealingEffectDuration(copy);
+    const owner = heroCredit(ownerRef);
+    const by = (credit && credit.by) || e.by || owner;
+    const movedBy = credit ? credit.movedBy : (e.by ? owner : null);
+    delete copy.movedBy;
+    if (by) copy.by = by;
+    if (by && movedBy) copy.movedBy = movedBy;
     // annotate who applied this effect when available (used by triggered spellSpecs)
     if (ownerRef) {
       copy.appliedBy = ownerRef;

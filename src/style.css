@@ -1579,6 +1579,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .hc-spell-meta { display: inline-flex; gap: 8px; font-size: 12px; font-weight: 700; margin-left: auto; }
 .hc-desc { color: #f1e9df; margin-top: 2px; }
 .hc-muted { color: #b9aa98; }
+.hc-from { color: #b9aa98; margin-bottom: 4px; }
 .hc-hint { margin-top: 12px; text-align: center; font-size: 12px; color: #b9aa98; }
 
 /* "Let the battle begin!" when the draft ends; the battle starts on its own */
@@ -3141,7 +3142,12 @@ html.phone-portrait img { -webkit-user-drag: none; }
   text-shadow: 0 0 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
 }
 .db-tile.omen-blessing::after, .bp-tile-row.omen-blessing > :first-child::after { content: '✦'; color: #ffe08a; }
-.db-tile.omen-curse::after, .bp-tile-row.omen-curse > :first-child::after { content: '✦'; color: #c77dff; }
+.db-tile.omen-curse::after, .bp-tile-row.omen-curse > :first-child::after {
+  content: ''; width: 19px; height: 19px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c77dff' transform='rotate(40 12 12)' d='M12 26 9.9 20.5V7h4.2v13.5zM5.4 4.6h13.2v2.2H5.4zM10.9 0h2.2v4.6h-2.2zM12-3.2a1.9 1.9 0 0 1 0 3.8a1.9 1.9 0 0 1 0-3.8z'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
+}
+.omen-dagger { width: 1em; height: 1em; fill: currentColor; vertical-align: -0.12em; }
 
 /* Maps menu */
 .maps-screen { padding-bottom: 28px; }
@@ -3164,8 +3170,8 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .maps-omens { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 2px; }
 .maps-omens-round { display: flex; gap: 5px; align-items: center; justify-content: center; padding: 3px 2px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); font-size: 0.72rem; }
 .maps-omens-num { color: #b9aa98; font-weight: 700; }
-.maps-omens-b { color: #ffe08a; }
-.maps-omens-c { color: #c77dff; }
+.maps-omens-b { color: #ffe08a; white-space: nowrap; }
+.maps-omens-c { color: #c77dff; white-space: nowrap; }
 .maps-market-summary { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; color: #e8d6b4; }
 .maps-warn { color: #f0b080; }
 .maps-btn { width: auto !important; min-height: 42px !important; font-size: 0.85rem !important; padding: 6px 16px !important; align-self: center; }

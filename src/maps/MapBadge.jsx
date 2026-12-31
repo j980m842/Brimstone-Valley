@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom';
 import { getMap, omensForRound, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, MAX_PRICE } from '../../shared/maps.js';
 import ExitButton from '../components/ExitButton.jsx';
 
+// The curse mark: a plain purple dagger (the blessing is a gold star).
+export const CurseDagger = () => (
+  <svg className="omen-dagger" viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(40 12 12)" d="M12 26 9.9 20.5V7h4.2v13.5zM5.4 4.6h13.2v2.2H5.4zM10.9 0h2.2v4.6h-2.2zM12-3.2a1.9 1.9 0 0 1 0 3.8a1.9 1.9 0 0 1 0-3.8z" /></svg>
+);
+
 // Shrine of Omens tile classes: this round's Blessing / Curse glow, next
 // round's are lightly shaded.
 export function omenClass(side, index, round) {
@@ -26,7 +31,7 @@ export function OmensPattern({ round = null }) {
         <div key={i} className={`maps-omens-round${i === at ? ' maps-omens-round--now' : ''}`}>
           <span className="maps-omens-num">{i + 1}</span>
           <span className="maps-omens-b" title="Blessing tile">✦{b}</span>
-          <span className="maps-omens-c" title="Curse tile">✦{c}</span>
+          <span className="maps-omens-c" title="Curse tile"><CurseDagger />{c}</span>
         </div>
       ))}
     </div>
@@ -42,7 +47,7 @@ const DETAILS = {
   ],
   omens: [
     '✦ Blessing: +2 Spell Power for the round.',
-    '✦ Curse: −2 Spell Power and −2 Armor for the round (Armor can’t go below 0).',
+    '† Curse: −2 Spell Power and −2 Armor for the round (Armor can’t go below 0).',
     'Glowing tiles are this round’s. Lightly shaded tiles are next round’s, so you can move onto (or off) them.',
     'These are map effects: they take the hero’s first effect slot, count toward the 4-effect limit, and spells can’t remove them.',
     'Tile numbers count 1–3 in your front row, 4–6 in the middle and 7–9 in the back. The pattern repeats after round 15.',
@@ -81,13 +86,13 @@ function MapRules({ map, round, onClose }) {
         <div className="map-rules-short">{map.short}</div>
         <ul className="map-rules-list">
           {(DETAILS[map.id] || [map.about]).map((line, i) => (
-            <li key={i}>{line[0] === '✦' ? <><span className={line.startsWith('✦ Curse') ? 'maps-omens-c' : 'maps-omens-b'}>✦</span>{line.slice(1)}</> : line}</li>
+            <li key={i}>{line[0] === '✦' ? <><span className="maps-omens-b">✦</span>{line.slice(1)}</> : line[0] === '†' ? <><span className="maps-omens-c"><CurseDagger /></span>{line.slice(1)}</> : line}</li>
           ))}
         </ul>
         {now ? (
           <div className="map-rules-now">
-            Round {round}: <span className="maps-omens-b">✦ tile {now[0]}</span> · <span className="maps-omens-c">✦ tile {now[1]}</span>
-            <span className="map-rules-next"> — next round: <span className="maps-omens-b">✦ {next[0]}</span> · <span className="maps-omens-c">✦ {next[1]}</span></span>
+            Round {round}: <span className="maps-omens-b">✦ tile {now[0]}</span> · <span className="maps-omens-c"><CurseDagger /> tile {now[1]}</span>
+            <span className="map-rules-next"> — next round: <span className="maps-omens-b">✦ {next[0]}</span> · <span className="maps-omens-c"><CurseDagger /> {next[1]}</span></span>
           </div>
         ) : null}
         {map.id === 'omens' ? <OmensPattern round={round} /> : null}

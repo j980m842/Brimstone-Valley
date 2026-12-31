@@ -124,17 +124,54 @@ async function testReapExecutesAlreadyAtTwoHealthWhenActivated() {
   };
 }
 
+// Fire Golem's Smolder burns whoever targets it; that Burn is Fire Golem's, so
+// removing it with Exorcism damages Fire Golem, not the burned hero.
+async function testSmolderBurnBelongsToItsOwner() {
+  const run = async (withMonk) => {
+    const p1Board = makeEmptyMain('p1');
+    const p2Board = makeEmptyMain('p2');
+    const none = { front: 0, middle: 0, back: 0 };
+    p1Board[2].hero = heroById('executionerID', { castsBySlot: { ...none, front: 1 } });
+    p1Board[2].currentEnergy = 9;
+    p1Board[2].currentSpeed = 9;
+    p1Board[2].hero.speed = 9;
+    p1Board[4].hero = heroById('monkID', { castsBySlot: { ...none, middle: withMonk ? 1 : 0 } });
+    p1Board[4].currentEnergy = 9;
+    p1Board[4].hero.speed = 1;
+    p2Board[0].hero = heroById('fireGolemID', { castsBySlot: none });
+    p2Board[0].currentEnergy = 0;
+    let burn = null;
+    const result = await executeRound({
+      p1Board, p2Board, p1Reserve: makeReserve('p1'), p2Reserve: makeReserve('p2'), addLog: () => {}, priorityPlayer: 'player1', roundNumber: 1
+    }, {
+      quiet: true, castDelayMs: 0, reactionDelayMs: 0, postCastDelayMs: 0, postEffectDelayMs: 0, speedMultiplier: 100,
+      onStep: (st) => { const b = (st.p1Board[2].effects || []).find(e => e && e.name === 'Burn'); if (b) burn = { by: b.by && b.by.name, hero: b.appliedByHeroId, board: b.appliedByBoardName }; }
+    });
+    return { burn, golem: result.p2Board[0].currentHealth, attacker: result.p1Board[2].currentHealth, burned: (result.p1Board[2].effects || []).some(e => e && e.name === 'Burn') };
+  };
+  const plain = await run(false);
+  const exorcised = await run(true);
+  const pass = plain.burned && plain.burn.hero === 'fireGolemID' && plain.burn.by === 'Fire Golem'
+    && !exorcised.burned && exorcised.golem === plain.golem - 4 && exorcised.attacker === plain.attacker;
+  return { passed: pass, details: { plain, exorcised } };
+}
+
 async function main() {
   const quickness = await testQuicknessTargetUsesPostSpendEnergy();
   const reap = await testReapExecutesAlreadyAtTwoHealthWhenActivated();
 
-  const allPassed = quickness.passed && reap.passed;
+  const smolder = await testSmolderBurnBelongsToItsOwner();
+
+  const allPassed = quickness.passed && reap.passed && smolder.passed;
 
   console.log('Quickness post-spend targeting:', quickness.passed ? 'PASS' : 'FAIL');
   console.log('  Details:', JSON.stringify(quickness.details));
 
   console.log('Reap executes at <=2 when activated:', reap.passed ? 'PASS' : 'FAIL');
   console.log('  Details:', JSON.stringify(reap.details));
+
+  console.log('Smolder Burn belongs to Fire Golem:', smolder.passed ? 'PASS' : 'FAIL');
+  console.log('  Details:', JSON.stringify(smolder.details));
 
   if (!allPassed) {
     console.log('\n--- Debug excerpts ---');

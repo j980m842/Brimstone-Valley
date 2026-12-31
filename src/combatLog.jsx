@@ -242,7 +242,7 @@ export function reduceCombatLog(entries, event) {
 
 // ---- Rendering ----
 
-const SIDE_COLORS = { p1: '#4fc3f7', p2: '#ffb74d', p3: '#ce93d8' };
+export const SIDE_COLORS = { p1: '#4fc3f7', p2: '#ffb74d', p3: '#ce93d8' };
 const C = { dmg: '#ff6b6b', heal: '#5ee08a', effect: '#f0b87a', energy: '#ffd54f', attack: '#ff9800', muted: '#b9aa98' };
 
 // Effect names are colored by what they do: helpful (buff) aqua green,

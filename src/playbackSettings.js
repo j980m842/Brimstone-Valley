@@ -74,3 +74,24 @@ export function useLogDetail() {
   }, []);
   return v;
 }
+
+// Spell animation traces: the green and red lines that follow each spell on
+// the board. On unless the player turns them off.
+const TRACES_EVENT = 'bv-spell-traces';
+export function getSpellTraces() {
+  try { return localStorage.getItem('spellTraces') !== 'off'; } catch (e) { return true; }
+}
+export function setSpellTraces(on) {
+  try { localStorage.setItem('spellTraces', on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+  window.dispatchEvent(new Event(TRACES_EVENT));
+}
+export function useSpellTraces() {
+  const [on, setOn] = React.useState(getSpellTraces);
+  React.useEffect(() => {
+    const h = () => setOn(getSpellTraces());
+    window.addEventListener(TRACES_EVENT, h);
+    window.addEventListener('storage', h);
+    return () => { window.removeEventListener(TRACES_EVENT, h); window.removeEventListener('storage', h); };
+  }, []);
+  return on;
+}

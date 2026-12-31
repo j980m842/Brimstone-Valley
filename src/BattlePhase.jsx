@@ -771,7 +771,7 @@ import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport, isPhoneVi
 import { useFitTileSize } from './useFitTileSize.js';
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
-import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS } from './playbackSettings.js';
+import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, useSpellTraces, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS } from './playbackSettings.js';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { registerBugContext } from './bugReport/bugReport.js';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
@@ -2101,6 +2101,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   // lines appear once it has gone off, and fade 5 seconds after the round ends
   // (or when the next one starts, if that comes first).
   const [traces, setTraces] = useState([]);
+  const showTraces = useSpellTraces();
   const tracesRef = useRef({ round: 0, list: [] });
   const [tracesLeaving, setTracesLeaving] = useState(false);
   const traceTimerRef = useRef(null);
@@ -4220,14 +4221,14 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   return (
     <OmenContext.Provider value={omenTileClass}>
     <StatScene.Provider value={{ scene: replaying ? 'replay' : 'live', speed: simulation ? 4 : PLAY_SPEED_NOW }}>
-    <RoundTraces
+    {showTraces ? <RoundTraces
       traces={traces}
       leaving={tracesLeaving}
       layoutKey={`${usePortrait}:${phase}:${!!gameOver}`}
       moved={traces.length && phase === 'movement' && !replaying
         ? followHeroes(roundEndRef.current, { p1: p1Board, p1Reserve: p1ReserveBoard, p2: p2Board, p2Reserve: p2ReserveBoard, p3: p3Board, p3Reserve: p3ReserveBoard })
         : null}
-    />
+    /> : null}
     {!usePortrait ? <MapBadge mapId={gameState?.ice?.plan ? null : (gameState?.mapId || null)} round={gameState?.mapId === 'omens' ? displayedRoundNumber : null} /> : null}
     {!usePortrait && modeBadge ? <ModeBadge {...modeBadge} /> : null}
     <div ref={battleRootRef} className={`battle-phase bp-my-${localSide === 'p2' ? 'p2' : (localSide === 'p3' ? 'p3' : 'p1')}${usePortrait ? ' battle-portrait' : ''}${replaying ? ' bp-replaying' : ''}`}>

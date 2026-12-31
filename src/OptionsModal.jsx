@@ -6,7 +6,7 @@ import { getShowTrial, setShowTrial } from './experience.js';
 import { applyUnlockKey, setSkeletonKeyOpen, skeletonKeyOpen, hasSkeletonKey, isSignedIn, loadAchievements, ACHIEVEMENTS_EVENT } from './achievements/achievementsClient.js';
 import { openLegal } from './legal/openLegal.js';
 import { TRIAL_NAME } from './trial/trialScript.js';
-import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail } from './playbackSettings.js';
+import { getPlayMode, getPlaySpeed, setPlayMode as savePlayMode, setPlaySpeed as savePlaySpeed, MIN_PLAY_SPEED, MAX_PLAY_SPEED, getLogDetail, setLogDetail, getSpellTraces, setSpellTraces } from './playbackSettings.js';
 import BugReportModal from './bugReport/BugReportModal.jsx';
 import ExitButton from './components/ExitButton.jsx';
 
@@ -86,6 +86,7 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
   const [playMode, setPlayModeState] = useState(getPlayMode());
   const [playSpeed, setPlaySpeedState] = useState(getPlaySpeed());
   const [logDetail, setLogDetailState] = useState(getLogDetail());
+  const [spellTraces, setSpellTracesState] = useState(getSpellTraces());
   const [showBugReport, setShowBugReport] = useState(false);
   const [showTrial, setShowTrialState] = useState(getShowTrial());
   // The skeleton key: everything open while unlocked (achievementsClient.js).
@@ -274,7 +275,7 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <ExitButton sheet onClick={onClose} label="Close" />
-        <h2 style={titleStyle}>Options</h2>
+        <h2 style={titleStyle}>Settings</h2>
 
         {/* The skeleton key: locked for everyone; testers who have entered the key can unlock it. */}
         <div style={inGame ? { display: 'none' } : sectionStyle}>
@@ -471,6 +472,21 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
             <span style={volumeValueStyle}>{playSpeed}x</span>
           </div>
           <div style={{ marginTop: '4px', fontSize: '0.8rem', color: '#888' }}>Play speed, 0.25x to 5x.</div>
+        </div>
+
+        {/* The green and red lines that follow each spell on the board */}
+        <div style={sectionStyle}>
+          <label style={labelStyle}>✨ Spell animation traces</label>
+          <div style={toggleContainerStyle}>
+            {[{ value: true, label: 'On' }, { value: false, label: 'Off' }].map((o) => (
+              <button key={o.label} type="button" aria-pressed={spellTraces === o.value} style={toggleButtonStyle(spellTraces === o.value)} onClick={() => { setSpellTracesState(o.value); setSpellTraces(o.value); }}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>
+            Green and red lines on the board showing who each spell hit.
+          </div>
         </div>
 
         {/* Battle Combat Log */}
