@@ -1169,6 +1169,7 @@ export default function DraftBoard({ clock = null, gameId = null, aiDifficulty =
       onClose={() => setMenuOpen(false)}
       onForfeit={onForfeit && !finished ? () => { setMenuOpen(false); onForfeit(); } : null}
       forfeitLabel={forfeitLabel}
+      forfeitMap={mapId}
     />
   ) : null;
   const heroCardOverlay = showDetails && focusHero ? (

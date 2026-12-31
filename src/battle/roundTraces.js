@@ -1,6 +1,8 @@
 // The lines a round leaves on the board: one entry per move (a spell going
 // off, or an effect one hero owns acting on another), with a line from the
 // caster to every hero it reached. Red = done to the enemy, green = to allies.
+// A line whose spell placed effects ends at those effects instead: `fx` lists
+// them ({ id, bad }).
 
 export const tokenOf = (ref) => {
   if (!ref) return null;
@@ -31,7 +33,9 @@ export function traceLines(step, moves = []) {
     targets = [tokenOf(step.target)];
   }
   if (!from) return [];
-  return [...new Set(targets.filter(Boolean))].map((to) => ({ from, to, kind: to.slice(0, 2) === from.slice(0, 2) ? 'ally' : 'enemy' }));
+  // An effect it is about to place on itself: its line waits for the effect.
+  const places = (to) => to === from && (step.results || []).some((r) => r && (r.effectsApplied || []).length && afterMoves(tokenOf(r.target), moves) === to);
+  return [...new Set(targets.filter(Boolean))].map((to) => ({ from, to, kind: to.slice(0, 2) === from.slice(0, 2) ? 'ally' : 'enemy', ...(places(to) ? { fx: [] } : {}) }));
 }
 
 // Adds a move. Effects going off are `mini`: drawn thin, and once per pair of
@@ -61,10 +65,14 @@ export const traceStrengths = (traces) => {
   });
 };
 
-const standing = (state, token) => {
+const tileAt = (state, token) => {
   if (!state || !token) return null;
   const parts = token.split(':');
-  const tile = (state[`${parts[0]}${parts.length > 2 ? 'Reserve' : 'Main'}`] || [])[Number(parts[parts.length - 1])];
+  return (state[`${parts[0]}${parts.length > 2 ? 'Reserve' : 'Main'}`] || [])[Number(parts[parts.length - 1])];
+};
+const standing = (state, token) => {
+  if (!state || !token) return null;
+  const tile = tileAt(state, token);
   if (!tile || !tile.hero) return false;
   return !tile._dead && !(typeof tile.currentHealth === 'number' && tile.currentHealth <= 0);
 };
@@ -79,6 +87,36 @@ const markKills = (traces, id, before, after, taken = []) => {
   return traces.map((t) => (t === move ? { ...t, lines: t.lines.map((l) => (died(l) ? { ...l, killed: true } : l)) } : t));
 };
 
+const effectsOn = (tile) => ((tile && tile.hero && tile.effects) || []).filter((e) => e && e.fx && !e._hidden);
+const mark = (e) => ({ id: e.fx, bad: e.kind === 'debuff' });
+const withFx = (line, more) => {
+  const fresh = more.filter((m) => !(line.fx || []).some((x) => x.id === m.id));
+  return fresh.length ? { ...line, fx: [...(line.fx || []), ...fresh] } : line;
+};
+
+// The effects a spell placed: on its targets and its caster since `before`, by
+// that caster. One it placed on itself gets a line of its own.
+const markPlaced = (traces, id, before, after) => {
+  const move = traces.find((t) => t.id === id);
+  if (!move || move.mini || !move.lines.length || !before || !after) return traces;
+  const from = move.lines[0].from;
+  const caster = tileAt(before, from);
+  if (!caster || !caster.hero) return traces;
+  const had = new Set(['p1', 'p2', 'p3'].flatMap((p) => [...(before[`${p}Main`] || []), ...(before[`${p}Reserve`] || [])]).flatMap(effectsOn).map((e) => e.fx));
+  const his = (e) => !e.appliedByHeroId || (e.appliedByHeroId === caster.hero.id && String(e.appliedByBoardName || from).slice(0, 2) === from.slice(0, 2));
+  const placedOn = (token) => effectsOn(tileAt(after, token)).filter((e) => !had.has(e.fx) && his(e)).map(mark);
+  let lines = move.lines.map((l) => withFx(l, placedOn(l.to)));
+  if (!lines.some((l) => l.to === from)) {
+    const own = placedOn(from);
+    if (own.length) lines = [...lines, { from, to: from, kind: own.every((m) => m.bad) ? 'enemy' : 'ally', fx: own }];
+  }
+  return lines.length === move.lines.length && lines.every((l, i) => l === move.lines[i]) ? traces : traces.map((t) => (t === move ? { ...t, lines } : t));
+};
+
+// An effect going off on the hero who owns it: the line is that effect.
+const markOwn = (lines, step, before) => lines.map((l) => (l.from !== l.to || step.type !== 'effectPulse' ? l
+  : withFx(l, effectsOn(tileAt(before, l.to)).filter((e) => e.name === step.effectName).map(mark))));
+
 // A move is settled once its spell is applied; an effect's hit, once the next thing happens.
 const settlesTrace = (openType, step) => step.type === 'castApplied' || step.type === 'cast' || (openType === 'effectPulse' && step.type === 'effectPulse');
 
@@ -89,14 +127,16 @@ export function drawStep(list, landing, { step, lines, id, before }) {
   let next = list;
   let killed = [];
   if (lines.length) {
-    const added = addTrace(list, id, lines, step.type === 'effectPulse');
+    const added = addTrace(list, id, markOwn(lines, step, before), step.type === 'effectPulse');
     next = markKills(added.list, added.id, before, step.state);
     open = { id: added.id, type: step.type, before };
     // A death counts once, for the newer of two hits.
     if (next !== added.list) killed = next.find((t) => t.id === added.id).lines.filter((l) => l.killed).map((l) => l.to);
+    if (step.type === 'cast') next = markPlaced(next, added.id, before, step.state);
   }
   // An effect's kill can first show on the next spell's step.
   if (landing && (step.type !== 'cast' || landing.type === 'effectPulse')) next = markKills(next, landing.id, landing.before, step.state, killed);
+  if (landing && landing.type === 'cast' && step.type !== 'cast') next = markPlaced(next, landing.id, landing.before, step.state);
   if (open === landing && landing && settlesTrace(landing.type, step)) open = null;
   return { list: next, open };
 }

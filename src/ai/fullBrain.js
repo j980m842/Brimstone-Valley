@@ -944,5 +944,14 @@ export async function fullBrainMove(state, side, phase, timeLimitMs) {
   return choice ? choice.move : { skip: true };
 }
 
+// The rest of a draft at once, on instinct: the picks he finds likeliest for both
+// sides, no thinking ahead. Returns { p1, p2 }: [name, reserve, index] in order.
+export async function fullBrainFinishDraft(state) {
+  const action = (state.actions || draftActions(state.mapId || 'grand', { noBans: !!state.noBans }))[Number(state.step || 0)];
+  const g = draftFrom(state, sideOf(action.player), action.type, state.availableHeroes.map((h) => h.name));
+  const { teams } = await fillOut(await fullBrainReady(state.mapId), g, 0);
+  return { p1: teams.p1.slice(g.teams.p1.length), p2: teams.p2.slice(g.teams.p2.length) };
+}
+
 // For checks against the training code.
 export const inside = { describe, turnAround, judge, standing, chooseDraft, chooseBattle, draftFrom };

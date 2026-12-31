@@ -478,8 +478,7 @@ function App() {
   // vs the computer is deleted, a live match is left (the server tells the
   // other player).
   // Then the computer plays the rest of the game out at hyper speed and
-  // shows how it would have ended (vs the computer: at its level; vs a
-  // person: level 7 for both sides). Nothing about it is recorded.
+  // shows how it would have ended. Nothing about it is recorded.
   const [forfeitSim, setForfeitSim] = useState(null);
   const simStartFor = (saveId) => {
     if (trialMode || (gameState && (gameState.trial || gameState.gameMode === 'ffa3' || gameState.winner))) return null;
@@ -493,7 +492,6 @@ function App() {
     const saveId = currentSaveId;
     const sim = {
       startState: simStartFor(saveId),
-      level: !aiDifficulty ? 'cpu7' : (computerById(aiDifficulty) ? aiDifficulty : ({ 'extra-hard': 'cpu6', hard: 'medium', 'easy-plus': 'easy' }[aiDifficulty] || 'cpu7')),
       userSide: localSide === 'p2' ? 'p2' : 'p1',
       matchPlayers,
       then: asyncMatchId ? 'openMatches' : 'start',
@@ -1238,9 +1236,8 @@ function App() {
         {currentScreen === 'league4' && <League4Mode gameState={gameState} socket={socket} localSide={localSide} matchPlayers={matchPlayers} onExit={handleBackToMenu} />}
         {currentScreen === 'forfeitSim' && forfeitSim && (
           <ForfeitSim
-            key={`sim-${forfeitSim.level}-${forfeitSim.then}`}
+            key={`sim-${forfeitSim.then}`}
             startState={forfeitSim.startState}
-            level={forfeitSim.level}
             userSide={forfeitSim.userSide}
             matchPlayers={forfeitSim.matchPlayers}
             onDone={endForfeitSim}

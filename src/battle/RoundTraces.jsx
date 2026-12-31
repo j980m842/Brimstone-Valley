@@ -26,10 +26,25 @@ const tileBox = (token, origin) => {
   return r.width ? { x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top, w: r.width } : null;
 };
 
+// The icon of an effect a spell placed, while it is still on the hero.
+const effectBox = (id, origin) => {
+  const el = document.querySelector(`[data-fx="${id}"]`);
+  const r = el && el.getBoundingClientRect();
+  return r && r.width ? { x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top, w: r.width, icon: true } : null;
+};
+
+// Where a line stops: just inside a hero's tile, or at the border of an effect.
+const stopAt = (b, from, inside) => {
+  const dx = from.x - b.x, dy = from.y - b.y;
+  const l = Math.hypot(dx, dy) || 1;
+  const d = b.icon ? (b.w * 0.55) / Math.max(Math.abs(dx / l), Math.abs(dy / l)) : inside;
+  return { x: b.x + (dx / l) * d, y: b.y + (dy / l) * d };
+};
+
 // A gentle curve, so there-and-back lines, and repeats of the same path, sit
 // side by side. It starts and stops inside the two tiles.
 function shape(a, b, repeat, ring = 0.25) {
-  const w = Math.min(a.w, b.w);
+  const w = b.icon ? a.w : Math.min(a.w, b.w);
   if (a === b || (a.x === b.x && a.y === b.y)) {
     const r = w * ring;
     return { d: `M ${a.x} ${a.y - r} a ${r} ${r} 0 1 1 -0.01 0`, w };
@@ -40,9 +55,9 @@ function shape(a, b, repeat, ring = 0.25) {
   const cx = (a.x + b.x) / 2 + (dy / len) * bend * 2;
   const cy = (a.y + b.y) / 2 - (dx / len) * bend * 2;
   const toward = (p, d) => { const l = Math.hypot(cx - p.x, cy - p.y) || 1; return { x: p.x + ((cx - p.x) / l) * d, y: p.y + ((cy - p.y) / l) * d }; };
-  const s = toward(a, w * 0.16), e = toward(b, w * 0.24);
+  const s = toward(a, w * 0.16), e = stopAt(b, { x: cx, y: cy }, w * 0.24);
   const ang = (Math.atan2(e.y - cy, e.x - cx) * 180) / Math.PI;
-  return { d: `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`, head: { x: e.x, y: e.y, ang }, w };
+  return { d: `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`, head: { x: e.x, y: e.y, ang, icon: b.icon }, w };
 }
 
 // A spell that hits several heroes is one move, so it is one path that splits
@@ -61,9 +76,8 @@ function branches(a, targets) {
       // Leave the fork heading the way the spell was going, then turn to the hero.
       const reach = Math.hypot(t.x - hub.x, t.y - hub.y) || 1;
       const c = along ? { x: hub.x + (dx / len) * reach * 0.45, y: hub.y + (dy / len) * reach * 0.45 } : hub;
-      const l = Math.hypot(c.x - t.x, c.y - t.y) || 1;
-      const e = { x: t.x + ((c.x - t.x) / l) * w * 0.24, y: t.y + ((c.y - t.y) / l) * w * 0.24 };
-      return { d: `M ${hub.x} ${hub.y} Q ${c.x} ${c.y} ${e.x} ${e.y}`, head: { x: e.x, y: e.y, ang: (Math.atan2(e.y - c.y, e.x - c.x) * 180) / Math.PI } };
+      const e = stopAt(t, c, w * 0.24);
+      return { d: `M ${hub.x} ${hub.y} Q ${c.x} ${c.y} ${e.x} ${e.y}`, head: { x: e.x, y: e.y, ang: (Math.atan2(e.y - c.y, e.x - c.x) * 180) / Math.PI, icon: t.icon } };
     }),
   };
 }
@@ -94,6 +108,14 @@ export default function RoundTraces({ traces, layoutKey, moved, leaving }) {
   const origin = host === document.body ? { left: -window.scrollX, top: -window.scrollY } : host.getBoundingClientRect();
   const boxes = {};
   const box = (t) => (t in boxes ? boxes[t] : (boxes[t] = tileBox((moved && moved[t]) || t, origin)));
+  // The effects each line placed that are still on the board, and the spot the
+  // line goes to: the first of them, or the hero.
+  const icons = {};
+  const iconsOf = (l) => (l.killed ? [] : (l.fx || []).map((f) => {
+    if (!(f.id in icons)) icons[f.id] = effectBox(f.id, origin);
+    return icons[f.id] && { ...icons[f.id], bad: f.bad };
+  }).filter(Boolean));
+  const endOf = (l) => iconsOf(l)[0] || box(l.to);
   const used = {};
   const strengths = traceStrengths(traces);
   return createPortal(
@@ -110,37 +132,53 @@ export default function RoundTraces({ traces, layoutKey, moved, leaving }) {
               const sw = a.w * (0.03 + 0.025 * k) * thin;
               const away = lines.filter((l) => l.to !== l.from && box(l.to));
               const paths = [], heads = [], skulls = [];
-              // Something it did to itself: a ring.
+              const borders = lines.flatMap(iconsOf);
+              // Something it did to itself: a line to the effect it placed (none
+              // once that is gone), or a ring.
               const self = lines.find((l) => l.to === l.from);
               if (self) {
-                paths.push(shape(a, a, 0, move.mini ? 0.13 : 0.25).d);
+                const [icon] = iconsOf(self);
+                if (!icon && (move.mini || !self.fx)) paths.push(shape(a, a, 0, move.mini ? 0.13 : 0.25).d);
+                else if (icon && !move.mini) paths.push(shape(a, icon, 0).d);
                 if (self.killed) skulls.push(a); // it cost the caster its own life
               }
+              const firstAway = paths.length;
               if (away.length > 1) {
-                const { trunk, ends } = branches(a, away.map((l) => box(l.to)));
+                const { trunk, ends } = branches(a, away.map(endOf));
                 if (trunk) paths.push(trunk);
                 ends.forEach((e) => { paths.push(e.d); heads.push(e.head); });
                 away.forEach((l, n) => { if (l.killed) skulls.push(ends[n].head); });
               } else if (away.length) {
                 const path = `${away[0].from}>${away[0].to}`;
-                const { d, head } = shape(a, box(away[0].to), used[path] || 0);
+                const { d, head } = shape(a, endOf(away[0]), used[path] || 0);
                 used[path] = (used[path] || 0) + 1;
                 paths.push(d);
                 heads.push(head);
                 if (away[0].killed) skulls.push(head);
               }
               const c = color(kind, k);
+              const tips = heads.filter((h) => !h.icon); // a border needs no arrowhead
               // A dot where a green path leaves the caster; red ones have none.
-              const firstPoint = away.length && kind === 'ally' ? paths[lines.length > away.length ? 1 : 0].split(' ').slice(1, 3) : null;
+              const firstPoint = away.length && kind === 'ally' ? paths[firstAway].split(' ').slice(1, 3) : null;
               const arrow = 'M -1 -0.75 L 0.35 0 L -1 0.75 Z';
               const at = (h) => `translate(${h.x} ${h.y}) rotate(${h.ang}) scale(${sw * (move.mini ? 3 : 2.4)})`;
               return (
                 <g key={kind} fill="none" strokeLinecap="round" strokeLinejoin="round">
                   {k > 0.6 ? paths.map((d, n) => <path key={`g${n}`} className="rt-line" d={d} pathLength="1" stroke={c} strokeWidth={sw * 4} strokeOpacity={(k - 0.6) * 0.75} />) : null}
                   {paths.map((d, n) => <path key={`e${n}`} className="rt-line" d={d} pathLength="1" stroke={EDGE} strokeWidth={sw * 1.9} />)}
-                  {heads.map((h, n) => <path key={`he${n}`} className="rt-head" d={arrow} fill={EDGE} stroke={EDGE} strokeWidth="0.45" transform={at(h)} />)}
+                  {tips.map((h, n) => <path key={`he${n}`} className="rt-head" d={arrow} fill={EDGE} stroke={EDGE} strokeWidth="0.45" transform={at(h)} />)}
                   {paths.map((d, n) => <path key={n} className="rt-line" d={d} pathLength="1" stroke={c} strokeWidth={sw} />)}
-                  {heads.map((h, n) => <path key={`h${n}`} className="rt-head" d={arrow} fill={c} transform={at(h)} />)}
+                  {tips.map((h, n) => <path key={`h${n}`} className="rt-head" d={arrow} fill={c} transform={at(h)} />)}
+                  {borders.map((b, n) => {
+                    const r = { x: b.x - b.w * 0.55, y: b.y - b.w * 0.55, width: b.w * 1.1, height: b.w * 1.1, rx: b.w * 0.2 };
+                    const bw = Math.max(1.5, b.w * (0.1 + 0.04 * k));
+                    return (
+                      <g key={`b${n}`} className="rt-head">
+                        <rect {...r} stroke={EDGE} strokeWidth={bw * 1.7} />
+                        <rect {...r} stroke={color(b.bad ? 'enemy' : 'ally', 1)} strokeWidth={bw} />
+                      </g>
+                    );
+                  })}
                   {firstPoint ? <circle cx={firstPoint[0]} cy={firstPoint[1]} r={sw * 1.5} fill={c} stroke={EDGE} strokeWidth={sw * 0.5} /> : null}
                   {skulls.map((h, n) => <Skull key={`k${n}`} x={h.x} y={h.y} size={a.w * 0.13} />)}
                 </g>

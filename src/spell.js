@@ -621,12 +621,15 @@ export function buildPayloadFromSpec(spec = {}, casterRef = {}, boards = {}, own
   return payload;
 }
 
+// Every effect placed gets its own number, so the board can point at it.
+let lastFx = Date.now();
+
 export function applyEffectsToTile(tile, effects = [], addLog, ownerRef = null) {
   if (!tile) return;
   tile.effects = tile.effects || [];
   for (const e of effects) {
     // normalize explicit permanent markers to a non-numeric sentinel (null)
-    let copy = { ...e };
+    let copy = { ...e, fx: ++lastFx };
     if (copy.duration === 'permanent' || copy.duration === 'forever' || copy.duration === Infinity || copy.duration === -1) {
       copy.duration = null;
     }

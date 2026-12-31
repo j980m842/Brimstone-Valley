@@ -3268,9 +3268,7 @@ button.map-badge:hover { filter: brightness(1.15); }
 
 /* Forfeit simulation */
 .sim-running-bar { cursor: pointer; }
-.sim-sub { color: #d9c6a0; opacity: 0.8; margin-top: 6px; }
 .sim-result-note { text-align: center; margin: 0 0 10px; color: #f0dfbd; font-size: 0.95em; }
-.sim-result-note span { display: block; margin-top: 4px; font-size: 0.8em; opacity: 0.75; }
 
 /* Phone boards: the "‹ Matches" button takes its place in the middle strip
    beside the round and map badge instead of lying on top of them. */

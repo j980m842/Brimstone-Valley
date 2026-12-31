@@ -354,6 +354,7 @@ function EffectsColumn({ tileId, effects = [], effectPrecast = null, onEffectHov
         return (
           <div
             key={`${tileId}-effect-${i}`}
+            data-fx={ef && ef.fx ? ef.fx : undefined}
             className={`db-effect-slot${highlight ? ' db-effect-precast' : ''}${ef ? '' : ' db-effect-slot-empty'}`}
             style={{ background: ef ? '#1a1a1a' : '#f5f5f5', color: ef ? '#fff' : '#bbb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
@@ -3616,7 +3617,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
         runRoundRef.current();
       }
       firstRoundTimerRef.current = null;
-    }, shownInDraft ? 800 : SIGN_SPIN_MS + 500); // the sign settles, then half a second before the first round
+    }, simulation ? 50 : shownInDraft ? 800 : SIGN_SPIN_MS + 500); // the sign settles, then half a second before the first round
     
     return () => {
       if (firstRoundTimerRef.current) {
@@ -4287,7 +4288,6 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
                   {gameResult.won || gameOver === 'draw'
                     ? 'But you forfeited, so the win isn’t yours.'
                     : 'The simulation agrees: you would have lost this one.'}
-                  <span>{simulation.levelName || 'Your rival'} played both sides from where you left off, half a second per move.</span>
                 </div>
               </>
             ) : <h2 className="ach-card-title">{gameResult.won ? 'Victory' : 'Defeat'}</h2>}
@@ -4334,8 +4334,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
       ) : simulation ? (
         <div className="bv-instruction-area mv-phone-bar">
           <button type="button" className="bv-instruction-btn sim-running-bar" onClick={() => { if (simulation.onLeave) simulation.onLeave(); }}>
-            <div className="bv-instruction">Simulating the rest of the game</div>
-            <div className="bv-instruction-sub">{simulation.levelName || 'Your rival'} plays both sides · round {displayedRoundNumber} · tap to leave</div>
+            <div className="bv-instruction">Tap to leave</div>
           </button>
         </div>
       ) : (phase === 'movement' && movement && movement.UI && !gameOver && <movement.UI />)}
@@ -4398,6 +4397,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
           onClose={() => { setMenuOpen(false); try { const v = localStorage.getItem('showBattleCombatLog'); setShowCombatLog(v == null ? true : v === 'true'); } catch (e) { /* ignore */ } }}
           onForfeit={onForfeit && !gameOver ? () => { setMenuOpen(false); onForfeit(); } : null}
           forfeitLabel={forfeitLabel || (asyncDuel ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match'))}
+          forfeitMap={resultMode ? (gameState?.mapId || 'grand') : null}
         />
       )}
       {(usePortrait || showCombatLog) && (

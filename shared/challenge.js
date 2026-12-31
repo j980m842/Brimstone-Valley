@@ -7,7 +7,8 @@
 //   { on: false }              a normal duel against an unconquered rival
 //   (missing)                  a rival already conquered, or an older game
 const SECONDS = [300, 270, 240, 210, 180, 150, 120, 90, 75, 60, 50, 45, 40, 35];
-const MIN_SECONDS = 10;
+// No rival gives less than this, whatever their level.
+const MIN_SECONDS = 30;
 
 // Time for each pick, ban or move against a rival of this level.
 export function challengeSeconds(level) {
@@ -22,8 +23,8 @@ export const clockText = (seconds) => {
 };
 
 // ---------- duels between players ----------
-// The move timers a friend duel can use: every rival's, longest first.
-export const TIMER_CHOICES = [...SECONDS, 30, 25, 20, 15, MIN_SECONDS];
+// The move timers a friend duel can use, longest first: every rival's, and shorter.
+export const TIMER_CHOICES = [...SECONDS, 30, 25, 20, 15, 10];
 // Multiplayer Online 1v1 games always use this one.
 export const ONLINE_DUEL_SECONDS = 180;
 

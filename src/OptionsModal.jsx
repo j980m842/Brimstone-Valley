@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { fullBrainReady } from './ai/fullBrain.js';
 import musicManager from './MusicManager';
 import sfxManager from './SfxManager';
 import { getShowTrial, setShowTrial } from './experience.js';
@@ -70,8 +71,10 @@ export function GearIcon({ size = 30 }) {
 
 // inGame: opened from the battle menu. Hides settings that only matter on
 // the main menu and adds Forfeit when onForfeit is given.
-export default function OptionsModal({ onClose, inGame = false, onForfeit = null, forfeitLabel = 'Forfeit match' }) {
+export default function OptionsModal({ onClose, inGame = false, onForfeit = null, forfeitLabel = 'Forfeit match', forfeitMap = null }) {
   const [confirmForfeit, setConfirmForfeit] = useState(false);
+  // The brain that plays a forfeited game out loads while the player confirms.
+  useEffect(() => { if (confirmForfeit && forfeitMap) fullBrainReady(forfeitMap).catch(() => {}); }, [confirmForfeit, forfeitMap]);
   const [musicType, setMusicType] = useState(musicManager.getMusicType());
   const [volume, setVolume] = useState(musicManager.getVolume());
   const [sfxVolume, setSfxVolume] = useState(sfxManager.getVolume());
