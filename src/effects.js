@@ -68,7 +68,7 @@ export const EFFECTS = {
     name: 'Dragon Scales', kind: 'passive', duration: 'permanent',
     lockArmorFromEffects: true,
     lockSpeedFromEffects: true,
-    description: "Passive: Black Dragon's Armor and Speed ignore effect-based modifiers but still scale with augments."
+    description: "Passive: This hero's Armor and Speed ignore effect-based modifiers but still scale with augments."
   },
   // Dragon Year: applied to caster on spell cast by Dragonling via spell post hook.
   // Increases Spell Power by 2 and Armor by 1 for a short duration.

@@ -68,5 +68,7 @@ assert.ok(['Palace Guard', 'Dragonling', 'Blacksmith', 'Inn Keeper'].every((n) =
 assert.deepEqual(keepOldHeroes({ ...mid, wins: 60, games: 60 }).keptMaps, ['omens', 'market']);
 assert.deepEqual([addGame(kept, { mode: 'cpu', won: true, cpuLevel: 1, score: 100 })].map((p) => [p.kept.length, p.keptMaps]), [[kept.kept.length, kept.keptMaps]], 'a game keeps them');
 assert.ok(activeQuests(kept).every((h) => !givenHeroes(kept).includes(h)));
+// A hero's card never speaks of another dragon.
+HEROES.filter((h) => h.name !== 'Black Dragon').forEach((h) => assert.ok(!/Black Dragon/.test(JSON.stringify(h)), `${h.name}'s card mentions Black Dragon`));
 console.log('8-hero start: PASS');
 HERO_UNLOCKS.slice(0, 15).forEach((u) => console.log(`  ${u.hero}: ${u.level ? `level ${u.level}` : `beat rival ${u.rival}`}`));
