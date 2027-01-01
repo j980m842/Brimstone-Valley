@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { TOWER_BOSSES, TOWER_LIVES, AUGMENT_COST, LIFE_COST, getRunSummary } from './towerState.js';
 import { openRunBattle } from '../offline/runBattle.js';
 import TowerHighScores from './TowerHighScores.jsx';
-import { MyGold } from '../gold/Gold.jsx';
+import { AccountBadge } from '../gold/Gold.jsx';
 import { RunScreen, RunPanel, RunButton, RunStats, RunConfirm } from '../components/RunParts.jsx';
 
 export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, onViewTeam, onShop, onExit }) {
@@ -55,6 +55,7 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
 
   return (
     <RunScreen mode="tower" title="Tower of Shattered Champions" lead="Ascend 40 levels of increasing challenge" onExit={handleBack} exitLabel="Back to Main Menu">
+      <AccountBadge />
       <RunPanel title={summary?.hasTeam ? `Level ${summary.currentLevel}` : null}>
         {summary?.hasTeam ? (
           <>
@@ -74,7 +75,6 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
       </RunPanel>
 
       <RunPanel title="Augments">
-        <MyGold />
         <div className="run-note">Buy stronger augments with gold you win from rivals and duels.</div>
         <RunButton quiet onClick={onShop}>Buy Augments</RunButton>
       </RunPanel>

@@ -13,6 +13,7 @@ import { goldFor, goldOf, heroGold, augmentGold, HERO_GROUPS, buy } from '../sha
 import { HERO_UNLOCKS, STARTER_HEROES, unlockedHeroNames, givenHeroes, withLentHeroes } from '../shared/heroUnlocks.js';
 import { activeQuests } from '../shared/heroQuests.js';
 import { AUGMENTS, getRandomAugments } from '../src/tower/augments.js';
+import { AUGMENT_LOOKS, SHOP_STATS } from '../src/tower/augmentLooks.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const game = (over = {}) => ({ mode: 'cpu', cpuLevel: 1, won: true, score: 134, damage: 50, slain: 7, rounds: 5, lost: 3, heroes: ['Axeman'], mapId: 'grand', ...over });
@@ -41,6 +42,14 @@ for (let i = 0; i < 1500; i += 1) for (const a of getRandomAugments(30, 3, [], {
 assert.ok(seen.has('vampiric'));
 assert.ok(Array.from({ length: 200 }, () => getRandomAugments(30, 3)).flat().some((a) => augmentGold(a)));
 assert.deepEqual(['common', 'uncommon', 'rare', 'epic', 'legendary'].map((tier) => augmentGold({ tier })), [0, 0, 300, 400, 500]);
+// The shop can show every augment for sale: under a stat, with art that exists.
+const forSale = Object.values(AUGMENTS).filter((a) => augmentGold(a) && !a.bossExclusive).map((a) => a.id);
+assert.deepEqual([...AUGMENT_LOOKS.keys()].sort(), forSale.sort());
+for (const { art, stats = [] } of [...AUGMENT_LOOKS.values(), ...SHOP_STATS]) {
+  assert.ok(fs.existsSync(path.join(root, `src/public/images/effects/${art}.webp`)), art);
+  assert.ok(stats.every((s) => SHOP_STATS.some((x) => x.id === s)), art);
+}
+assert.ok([...AUGMENT_LOOKS.values()].every((l) => l.stats.length));
 console.log('Rules: PASS');
 
 // ---- server ----

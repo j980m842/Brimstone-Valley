@@ -1,3 +1,4 @@
+import { MyGold } from '../gold/Gold.jsx';
 import React, { useState } from 'react';
 import * as api from './asyncApi.js';
 import { openLegal } from '../legal/openLegal.js';
@@ -168,6 +169,7 @@ export default function AccountModal({ who, onClose, onSignedIn, onSignedOut }) 
         {mode === 'account' && signedIn && (
           <div>
             <h2 className="acct-title">{who.username}</h2>
+            <MyGold />
             <p className="acct-lead">Signed in. Your open matches are kept in your account, so you can pick them up on any device you sign in on.</p>
             {who.name && who.name !== who.username ? <p className="acct-small">Opponents see you as {who.name}.</p> : null}
             {note && <div className="acct-note">{note}</div>}

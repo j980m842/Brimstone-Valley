@@ -30,6 +30,7 @@ import * as asyncApi from './online/asyncApi.js';
 import * as cloudSync from './online/cloudSync.js';
 import AccountModal from './online/AccountModal.jsx';
 import AchievementsScreen from './achievements/AchievementsScreen.jsx';
+import { AccountGold } from './gold/Gold.jsx';
 import MapsScreen from './maps/MapsScreen.jsx';
 import { chooseMapForNewGame, gameSetupForMap } from './maps/mapSettings.js';
 import DailyScreen from './daily/DailyScreen.jsx';
@@ -1140,7 +1141,7 @@ function App() {
       <div className="app-content">
         {currentScreen === 'start' && !cornerTaken && (
           <button className={`acct-pill${who && who.username ? '' : ' acct-pill-guest'}`} onClick={() => setAccountOpen(true)}>
-            {who && who.username ? `👤 ${who.username}` : 'Sign in'}
+            <AccountGold guest="Sign in" />
           </button>
         )}
         {accountOpen && (

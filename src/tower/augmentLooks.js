@@ -1,0 +1,58 @@
+// How the augment shop shows each augment for sale: the game's effect art
+// (images/effects), and the stats it is found under. Upgrades share a line, and
+// the shop lists them in this order.
+const LOOKS = [
+  ['Rejuvenate', ['health'], ['healthBoostLarge', 'healthBoostHuge', 'healthBoostMassive']],
+  ['Regen', ['health'], ['regenAugmentII', 'regenAugmentIII', 'regenAugmentIV', 'regenAugmentV']],
+  ['bleed', ['health', 'attack'], ['vampiric', 'vampiricII', 'vampiricIII']],
+  ['Prayer', ['health'], ['prayerAugment', 'prayerAugmentII']],
+  ['Shackle', ['health'], ['severanceI', 'severanceII']],
+  ['Dragon Year', ['health'], ['phoenixRebirth']],
+  ['Armor Up', ['armor'], ['armorBoostLarge', 'armorBoostHuge', 'armorBoostMassive']],
+  ['Void Shield', ['armor'], ['voidShieldI', 'voidShieldII']],
+  ['Armor Bearer', ['armor', 'health'], ['tacticalSwap']],
+  ['Mud Armor', ['armor', 'attack'], ['thornsStrong']],
+  ['Death Pact', ['armor', 'attack'], ['deathPactAugment', 'deathPactAugmentII', 'deathPactAugmentIII']],
+  ['Haste', ['speed'], ['speedBoostLarge', 'speedBoostHuge', 'speedBoostMassive']],
+  ['Dexterity', ['speed', 'armor'], ['dexterityAugmentII']],
+  ['Quickness', ['speed', 'power'], ['quicknessAugmentII']],
+  ['Slowed', ['speed'], ['slowSpellsAll']],
+  ['Static Shock', ['energy'], ['energyBoostMedium', 'energyBoostLarge']],
+  ['Enrage', ['energy'], ['frenzyAugment']],
+  ['Minion', ['energy', 'health'], ['predatorsPace']],
+  ['Soul Link', ['energy'], ['tetheredLinkAugment']],
+  ['Healing Water', ['energy', 'attack'], ['arcaneExchange']],
+  ['Pay The Toll', ['energy', 'attack'], ['agonyTollII']],
+  ['Time Warp', ['power'], ['spellPowerBoostLarge', 'spellPowerBoostHuge', 'spellPowerBoostMassive']],
+  ['Speed', ['power'], ['earlySparkI', 'earlySparkII']],
+  ['Field Upgrade', ['power', 'energy'], ['attunementII']],
+  ['Mark', ['power', 'energy'], ['focusedColumn']],
+  ['Iron Forge', ['power', 'armor'], ['ironForgeAugment', 'ironForgeAugmentII']],
+  ['Lie in Wait', ['power'], ['lieInWaitAugment']],
+  ['Wild Fire', ['power'], ['lastStand']],
+  ['Strength', ['attack'], ['attackPowerBoostLarge']],
+  ['Treachery', ['attack'], ['keenStrikeIII', 'keenStrikeIV', 'keenStrikeV']],
+  ['Turret', ['attack'], ['energySurgeStrike']],
+  ['Reap', ['attack'], ['executionerIII', 'executionerIV']],
+  ['Heating Up', ['attack'], ['firstStrikeII', 'firstStrikeIII', 'firstStrikeIV']],
+  ['Armor Break', ['attack'], ['armorBreaker']],
+  ['Retribution', ['attack'], ['retributionAugment']],
+  ['Poison', ['attack'], ['poisonSpellsAll']],
+  ['Protective Growth', ['attack', 'health'], ['periodicPulseII', 'periodicPulseIII']],
+  ['Power', ['casts'], ['allCastsSmall', 'allCastsMedium', 'allCastsLarge']],
+  ['Holy Fervor', ['casts'], ['echoCaster']],
+  ['Counter', ['casts'], ['doubleStrike']],
+  ['Give A Quest', ['casts'], ['spellEcho']],
+];
+
+export const SHOP_STATS = [
+  { id: 'health', name: 'Health', art: 'Regen' },
+  { id: 'armor', name: 'Armor', art: 'Armor Up' },
+  { id: 'speed', name: 'Speed', art: 'Quickness' },
+  { id: 'energy', name: 'Energy', art: 'Static Shock' },
+  { id: 'power', name: 'Spell Power', art: 'Time Warp' },
+  { id: 'attack', name: 'Damage', art: 'Treachery' },
+  { id: 'casts', name: 'Casts', art: 'Power' },
+];
+
+export const AUGMENT_LOOKS = new Map(LOOKS.flatMap(([art, stats, ids], order) => ids.map((id) => [id, { art, stats, order }])));
