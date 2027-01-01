@@ -26,7 +26,10 @@ import { ownsAugment } from './augmentShop.js';
 export { isBossLevel } from './towerLevels.js';
 
 const TOWER_STORAGE_KEY = 'brimstone_tower_run';
-export const TOWER_MAX_LIVES = 5;
+export const TOWER_LIVES = 2; // at the start; beating a boss brings lives back up to this
+// Every battle's score is also points to spend between battles.
+export const AUGMENT_COST = 150;
+export const LIFE_COST = 300;
 const BASE_AUGMENT_CAP = 2;
 const AUGMENT_ID_MIGRATIONS = {
   counter: 'thornsStrong',
@@ -311,7 +314,7 @@ function migrateRunAugments(runState) {
  *   pendingRecruitChoice: boolean,
  *   completedLevels: number[],
  *   bossesDefeated: string[],
- *   lives: number (0-5),
+ *   lives: number,
  *   startedAt: timestamp,
  *   lastPlayedAt: timestamp
  * }
@@ -337,7 +340,9 @@ export function createNewRun() {
     pendingRecruitChoice: false,
     completedLevels: [],
     bossesDefeated: [],
-    lives: TOWER_MAX_LIVES,
+    lives: TOWER_LIVES,
+    points: 0, // earned by every battle, won or lost, and spent on augments and lives
+    pendingSpend: null, // { won, gained } while the player is spending after a battle
     score: 0, // wins add their score, losses take away 100 minus theirs
     unbroken: 0, // levels cleared before the first loss
     lostOne: false,
@@ -379,10 +384,11 @@ export function loadTowerRun() {
         run.pendingBossId = null;
       }
       if (run && !Number.isInteger(run.lives)) {
-        run.lives = TOWER_MAX_LIVES;
+        run.lives = TOWER_LIVES;
       }
       if (run) {
-        run.lives = Math.max(0, Math.min(TOWER_MAX_LIVES, run.lives));
+        run.lives = Math.max(0, run.lives);
+        run.points = Math.max(0, Number(run.points) || 0);
       }
       return migrateRunAugments(run);
     }
@@ -436,17 +442,24 @@ export function finishTower(runState, bossId = null) {
 export function noteTowerBattle(runState, winner, result = null) {
   if (!runState) return runState;
   const won = winner === 'player1';
+  let gained = 0;
   if (result && result.score != null && Number.isFinite(Number(result.score))) {
     const score = Math.max(0, Math.min(GAME_LIMITS.score, Math.floor(Number(result.score))));
     const change = won ? score : (winner === 'player2' ? Math.min(0, score - 100) : 0);
     runState.score = Math.max(0, (runState.score || 0) + change);
+    if (winner !== 'draw') gained = score;
   }
+  runState.points = (runState.points || 0) + gained;
+  runState.pendingSpend = winner === 'draw' ? null : { won, gained };
   if (winner === 'player2') runState.lostOne = true;
   if (won) {
     // Runs begun before these were kept have no `unbroken`: their earlier losses aren't known.
     if (Number.isInteger(runState.unbroken) && !runState.lostOne) runState.unbroken += 1;
     if (result && result.lost === 0) runState.flawless = (runState.flawless || 0) + 1;
     if (isBossLevel(runState.currentLevel) && runState.lives === 1) runState.lastStands = (runState.lastStands || 0) + 1;
+    // A boss brings lives back up to the starting number, never past it. Done
+    // before spending, so a life bought next is always an extra one.
+    if (isBossLevel(runState.currentLevel)) runState.lives = Math.max(runState.lives, TOWER_LIVES);
   }
   saveTowerRun(runState);
   reportTowerProgress(runState, won ? runState.currentLevel : null);
@@ -458,11 +471,29 @@ export function noteTowerBattle(runState, winner, result = null) {
  */
 export function loseTowerLife(runState) {
   if (!runState) return runState;
-  const currentLives = Number.isInteger(runState.lives) ? runState.lives : TOWER_MAX_LIVES;
-  runState.lives = Math.max(0, Math.min(TOWER_MAX_LIVES, currentLives) - 1);
+  const currentLives = Number.isInteger(runState.lives) ? runState.lives : TOWER_LIVES;
+  runState.lives = Math.max(0, currentLives - 1);
   runState.lastPlayedAt = Date.now();
   saveTowerRun(runState);
   return runState;
+}
+
+// Spending points between battles. Each returns false if there aren't enough.
+export function buyLife(runState) {
+  if (!runState || (runState.points || 0) < LIFE_COST) return false;
+  runState.points -= LIFE_COST;
+  runState.lives += 1;
+  saveTowerRun(runState);
+  return true;
+}
+
+// Pays for an augment and deals the three to choose from.
+export function buyAugmentChoice(runState) {
+  if (!runState || (runState.points || 0) < AUGMENT_COST) return false;
+  if (!generateAugmentChoices(runState).length) return false;
+  runState.points -= AUGMENT_COST;
+  saveTowerRun(runState);
+  return true;
 }
 
 /**
@@ -671,7 +702,6 @@ export function completeLevel(runState, bossId = null) {
   
   if (bossId) {
     runState.bossesDefeated.push(bossId);
-    runState.lives = TOWER_MAX_LIVES;
   }
   
   runState.currentLevel += 1;
@@ -1043,7 +1073,8 @@ export function getRunSummary(runState) {
     currentLevel: runState.currentLevel,
     levelsCompleted: runState.completedLevels.length,
     bossesDefeated: runState.bossesDefeated.length,
-    lives: Number.isInteger(runState.lives) ? runState.lives : TOWER_MAX_LIVES,
+    lives: Number.isInteger(runState.lives) ? runState.lives : TOWER_LIVES,
+    points: runState.points || 0,
     totalAugments,
     score: runState.score || 0,
     heroCount: runState.selectedHeroes.length,

@@ -19,7 +19,7 @@ export default function TowerShop({ onBack }) {
       <MyGold />
       {augmentsForSale().map(({ tier, price, list }) => (
         <RunPanel key={tier} className="run-panel--wide" title={<>{tier} <Gold amount={price} /></>}>
-          <div className="run-note">From level {AUGMENT_TIERS[tier].minLevel} · {list.filter(ownsAugment).length} of {list.length} yours</div>
+          <div className="run-note">From level {AUGMENT_TIERS[tier].offerLevel} · {list.filter(ownsAugment).length} of {list.length} yours</div>
           <div className="gold-shelf">
             {list.map((a) => {
               const mine = ownsAugment(a);

@@ -101,7 +101,7 @@ export default function TowerAugmentChoice({ runState, onConfirm, onSkip }) {
   // No corner exit here: the only ways on are to take an augment or skip it,
   // and a stray tap must not cost the reward.
   return (
-    <RunScreen mode="tower" title="Victory" lead={selectedAugment ? null : `Level ${runState.currentLevel} cleared. Choose an augment.`}>
+    <RunScreen mode="tower" title="New Augment" lead={selectedAugment ? null : 'Choose one.'}>
       {/* Once one is chosen the others step aside; tapping it brings them back. */}
       <div className={`run-boons${selectedAugment ? ' run-boons--chosen' : ''}`}>
         {augmentChoices.filter((a) => !selectedAugment || a.id === selectedAugment.id).map((augment) => (
@@ -148,7 +148,7 @@ export default function TowerAugmentChoice({ runState, onConfirm, onSkip }) {
         <RunButton onClick={handleConfirm} disabled={!selectedAugment || !target}>{selectedAugment && target ? `Give to ${target.name}` : 'Continue'}</RunButton>
       </RunActions>
       {askSkip ? (
-        <RunConfirm title="Skip the Augment?" text="You won't get another until you clear the next level." yes="Skip" no="Back" onYes={() => onSkip && onSkip(runState)} onNo={() => setAskSkip(false)} />
+        <RunConfirm title="Skip the Augment?" text="You won't get your points back." yes="Skip" no="Back" onYes={() => onSkip && onSkip(runState)} onNo={() => setAskSkip(false)} />
       ) : null}
     </RunScreen>
   );
