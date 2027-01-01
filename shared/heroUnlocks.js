@@ -20,14 +20,14 @@ const ORDER = [
   'Executioner', 'Nephilim', 'Bile Creature', 'Fire Golem', 'Summoner', 'Specter',
   'Blood Golem', 'Rider', 'Huntress', 'Samurai',
 ];
-const RIVALS = 13; // 1 Dimwick ... 13 Prof. Lockte; a new rival adds one here
+const RIVALS = 14; // 1 Dimwick ... 14 Prof. Lockte; a new rival adds one here
 
 // Who unlocks when: two heroes by level, then one by rival, and so on until the
 // rivals run out; the rest by level. { level: n } is reaching account level n;
 // { rival: n } is the first win against the rival of level n.
-const schedule = (names) => names.map((hero, i) => {
+const schedule = (names, rivals = RIVALS) => names.map((hero, i) => {
   const rival = Math.floor(i / 3) + 1;
-  if (rival > RIVALS) return { hero, level: 2 + i - RIVALS };
+  if (rival > rivals) return { hero, level: 2 + i - rivals };
   return i % 3 === 2 ? { hero, rival } : { hero, level: 2 + i - (rival - 1) };
 });
 export const HERO_UNLOCKS = schedule(ORDER);
@@ -56,9 +56,10 @@ export const givenHeroes = (progress) => [...((progress && progress.bought && pr
 
 // Until January 2027 everyone started with 14 heroes, the first 6 of ORDER
 // among them, and the rest unlocked sooner. Players from then keep what they
-// had: this is who that was, saved once as progress.kept.
+// had: this is who that was (there were 13 rivals then), saved once as
+// progress.kept.
 const OLD_START = [...STARTER_HEROES, ...ORDER.slice(0, 6)];
-export const heroesBefore2027 = (who) => [...namesFrom(OLD_START, schedule(ORDER.slice(6)), who)];
+export const heroesBefore2027 = (who) => [...namesFrom(OLD_START, schedule(ORDER.slice(6), 13), who)];
 
 export const ownHeroesOnly = (mapId) => mapId === 'omens' || mapId === 'market';
 

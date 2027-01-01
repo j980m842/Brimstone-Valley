@@ -125,7 +125,7 @@ export default function LeaderboardScreen({ onBack, onAccount }) {
       {data && data.aiScores ? (
         <div className="lb-section" id="lb-sec-score">
           <SectionTitle title="Top Score vs Rivals">
-            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat Prof. Lockte (level 13) and you score in the 1300s; the bigger the win, the higher. Signed-in players only.
+            Your best win against a rival: (game score − 100) + 100 × the rival’s level. Beat Prof. Lockte (level 14) and you score in the 1400s; the bigger the win, the higher. Signed-in players only.
           </SectionTitle>
           {data.aiScores.top.length ? (
             <div className="lb-table" role="table" aria-label="Top scores against rivals">

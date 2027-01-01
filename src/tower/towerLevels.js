@@ -108,7 +108,7 @@ export const OUTNUMBERED_LEVEL = 11;
 
 /**
  * Which rival (src/ai/computers.js) plays the enemy team: a stronger one every
- * two levels, up to The Magi. Teams get better too (enemyTeams.js).
+ * two levels, up to Sir Hokmash (cpu11). Teams get better too (enemyTeams.js).
  */
 const TOWER_RIVALS = ['cpu1', 'super-easy', 'easy', 'cpu4', 'cpu5', 'cpu6', 'cpu7', 'cpu8', 'cpu9', 'cpu10', 'cpu11'];
 export function getTowerRival(level) {

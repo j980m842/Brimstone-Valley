@@ -5,7 +5,7 @@
  * their old ids ('super-easy', 'easy', 'medium').
  * Names, titles and lines are only themes: to add a rival, a new theme can go in
  * at any level and the ones above it move up, while each id keeps its own play.
- * (So cpu12, Prof. Lockte, is level 13: 'floren' came in below him.)
+ * (So cpu12, Prof. Lockte, is level 14: 'seer' and 'floren' came in below him.)
  */
 
 import * as superEasyAI from './superEasyAI.js';
@@ -79,7 +79,10 @@ export const BRAIN_LEVELS = {
 // the same brain thinking less: `light` limits how many drafts she looks at for
 // a pick (looks) and how often she plays her best moves on (tries). Halfway
 // between the two: won 62% against cpu11 and 38% against cpu12 over 992 games.
+// seer looks at fewer drafts still: won 62% against cpu11 (234 games) and 41%
+// against floren (260 games).
 export const FULL_BRAIN_LEVELS = {
+  seer: { draftMs: 5000, moveMs: 3000, light: { looks: 40, tries: 2 } },
   floren: { draftMs: 5000, moveMs: 3000, light: { looks: 150, tries: 2 } },
   cpu12: { draftMs: 5000, moveMs: 3000 },
 };
@@ -108,7 +111,7 @@ function createBrainRival({ draftMs, moveMs, answer, light }, brain, standIn) {
   };
 }
 
-const magi = createBrainRival(BRAIN_LEVELS.cpu11, ONE_BRAIN, createComputer(SEARCH_LEVELS.cpu10));
+const cpu11 = createBrainRival(BRAIN_LEVELS.cpu11, ONE_BRAIN, createComputer(SEARCH_LEVELS.cpu10));
 
 export const COMPUTERS = [
   { id: 'cpu1', level: 1, name: 'Dimwick', title: 'The Sputtering Automaton', blurb: "Not sure which side it's on. Losing to it takes real effort.", ai: stillAI, variant: 'jade' },
@@ -120,10 +123,11 @@ export const COMPUTERS = [
   { id: 'cpu7', level: 7, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
   { id: 'cpu8', level: 8, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
   { id: 'cpu9', level: 9, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
-  { id: 'cpu10', level: 10, name: 'Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
-  { id: 'cpu11', level: 11, name: 'The Magi', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: magi, variant: 'crimson' },
-  { id: 'floren', level: 12, name: 'Lady Floren', title: 'The Velvet Thorn', blurb: "Elegant, calculated cruelty.", ai: createBrainRival(FULL_BRAIN_LEVELS.floren, FULL_BRAIN, magi), variant: 'crimson' },
-  { id: 'cpu12', level: 13, name: 'Prof. Lockte', title: 'The Lifelong Scholar', blurb: "He has been studying the ancient art of Brimstone Valley since his youth.", ai: createBrainRival(FULL_BRAIN_LEVELS.cpu12, FULL_BRAIN, magi), variant: 'crimson' },
+  { id: 'cpu10', level: 10, name: 'Thomas', title: 'The Squire', blurb: "He trains under his master and learns quickly.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
+  { id: 'cpu11', level: 11, name: 'Sir Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: cpu11, variant: 'crimson' },
+  { id: 'seer', level: 12, name: 'The Magi Karedin', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createBrainRival(FULL_BRAIN_LEVELS.seer, FULL_BRAIN, cpu11), variant: 'crimson' },
+  { id: 'floren', level: 13, name: 'Lady Floren', title: 'The Velvet Thorn', blurb: "Elegant, calculated cruelty.", ai: createBrainRival(FULL_BRAIN_LEVELS.floren, FULL_BRAIN, cpu11), variant: 'crimson' },
+  { id: 'cpu12', level: 14, name: 'Prof. Lockte', title: 'The Lifelong Scholar', blurb: "He has been studying the ancient art of Brimstone Valley since his youth.", ai: createBrainRival(FULL_BRAIN_LEVELS.cpu12, FULL_BRAIN, cpu11), variant: 'crimson' },
 ];
 
 export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);

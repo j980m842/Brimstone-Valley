@@ -19,7 +19,7 @@ import { COMPUTER_LEVEL_BY_ID } from '../shared/dailyChallenges.js';
 
 const MAX_BODY = '1500kb';
 const KEEP = 30;
-const TOP_RIVAL = 10; // Hokmash (level 10) and up
+const TOP_RIVAL = 10; // Thomas (level 10) and up
 const KEEP_WINS = 2000;
 const KEEP_LOSSES = 1000;
 const KEEP_BYTES = 200 * 1024 * 1024; // of the 1 GB disk, for both together
