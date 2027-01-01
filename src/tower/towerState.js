@@ -32,6 +32,7 @@ export const AUGMENT_COST = 150;
 export const LIFE_COST = 300;
 const BASE_AUGMENT_CAP = 2;
 const AUGMENT_ID_MIGRATIONS = {
+  armorBoostMassive: 'armorBoostHuge',
   counter: 'thornsStrong',
   deletedCounter: 'thornsStrong',
   earlySpark: 'earlySparkI',
@@ -289,7 +290,7 @@ function migrateRunAugments(runState) {
       })
       .filter(Boolean);
 
-    if (updated.length !== hero.augments.length) {
+    if (updated.length !== hero.augments.length || updated.some((entry, i) => entry !== hero.augments[i])) {
       hero.augments = updated;
       changed = true;
     }

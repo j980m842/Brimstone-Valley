@@ -162,15 +162,6 @@ export const AUGMENTS = {
     valueRange: [4, 4],
     apply: addArmor
   },
-  armorBoostMassive: {
-    id: 'armorBoostMassive',
-    name: 'Fortitude V',
-    description: '+{value} Armor (up to 4)',
-    tier: 'legendary',
-    type: 'stat',
-    valueRange: [5, 5],
-    apply: addArmor
-  },
 
   // Speed augments
   speedBoostSmall: {

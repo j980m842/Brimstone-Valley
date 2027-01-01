@@ -8,7 +8,7 @@ const LOOKS = [
   ['Prayer', ['health'], ['prayerAugment', 'prayerAugmentII']],
   ['Shackle', ['health'], ['severanceI', 'severanceII']],
   ['Dragon Year', ['health'], ['phoenixRebirth']],
-  ['Armor Up', ['armor'], ['armorBoostLarge', 'armorBoostHuge', 'armorBoostMassive']],
+  ['Armor Up', ['armor'], ['armorBoostLarge', 'armorBoostHuge']],
   ['Void Shield', ['armor'], ['voidShieldI', 'voidShieldII']],
   ['Armor Bearer', ['armor', 'health'], ['tacticalSwap']],
   ['Mud Armor', ['armor', 'attack'], ['thornsStrong']],
