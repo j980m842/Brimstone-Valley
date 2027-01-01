@@ -15,7 +15,6 @@ import {
   enemyBoards,
   generateBossLevel, 
   getPlayerHeroesForBattle,
-  generateAugmentChoices,
   advanceLevel,
   completeLevel,
   finishTower,
@@ -25,7 +24,7 @@ import {
   saveTowerRun,
   clearTowerRun,
   loseTowerLife,
-  TOWER_MAX_LIVES,
+  TOWER_LIVES,
   isBossLevel,
   registerBossSpells
 } from './towerState.js';
@@ -34,6 +33,7 @@ import getAssetPath from '../utils/assetPath.js';
 import TowerAugmentChoice from './TowerAugmentChoice.jsx';
 import { fillBossBoard } from './bossMinions.js';
 import { getTowerRival } from './towerLevels.js';
+import TowerSpend from './TowerSpend.jsx';
 import TowerRecruitChoice from './TowerRecruitChoice.jsx';
 import { RunScreen, RunPanel, RunButton, RunStats } from '../components/RunParts.jsx';
 
@@ -110,6 +110,7 @@ const PHASE = {
   PRE_BATTLE: 'pre_battle',
   PRE_BATTLE_DIALOGUE: 'pre_battle_dialogue',
   BATTLE: 'battle',
+  SPEND: 'spend',
   AUGMENT_CHOICE: 'augment_choice',
   RECRUIT_CHOICE: 'recruit_choice',
   VICTORY: 'victory',
@@ -122,6 +123,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
   const [phase, setPhase] = useState(() => (
     (Array.isArray(initialRunState?.pendingAugmentChoice) && initialRunState.pendingAugmentChoice.length > 0)
       ? PHASE.AUGMENT_CHOICE
+      : initialRunState?.pendingSpend ? PHASE.SPEND
       : (initialRunState?.pendingRecruitChoice ? PHASE.RECRUIT_CHOICE : PHASE.PRE_BATTLE)
   ));
   const [runState, setRunState] = useState(initialRunState);
@@ -482,16 +484,11 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
       if (runState) {
         const nextRun = runState;
         nextRun.pendingBossId = data?.isBoss ? (data.bossId || null) : null;
-        if (!Array.isArray(nextRun.pendingAugmentChoice) || nextRun.pendingAugmentChoice.length === 0) {
-          generateAugmentChoices(nextRun);
-        } else {
-          saveTowerRun(nextRun);
-        }
+        saveTowerRun(nextRun);
         setRunState(nextRun);
         if (onRunStateChange) onRunStateChange(nextRun);
       }
-      // Advance to augment choice
-      setPhase(PHASE.AUGMENT_CHOICE);
+      setPhase(PHASE.SPEND);
     } else {
       // Player lost
       const nextRun = loseTowerLife(runState);
@@ -502,24 +499,32 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
       } else {
         if (onRunStateChange) onRunStateChange(nextRun);
       }
-      setPhase(PHASE.DEFEAT);
+      setPhase(nextRun.lives > 0 ? PHASE.SPEND : PHASE.DEFEAT);
     }
   };
 
-  const handleAugmentConfirm = (updatedRun) => {
-    // After augment, proceed to recruit
-    const nextRun = { ...updatedRun, pendingRecruitChoice: true };
+  // Taken or skipped, back to spending. (A run from before points has an
+  // augment waiting but no pendingSpend: it came from a win.)
+  const handleAugmentDone = (currentRun) => {
+    const nextRun = { ...currentRun, pendingAugmentChoice: null, pendingRecruitChoice: false, pendingSpend: currentRun.pendingSpend || { won: true, gained: 0 } };
     saveTowerRun(nextRun);
     setRunState(nextRun);
-    setPhase(PHASE.RECRUIT_CHOICE);
+    setPhase(PHASE.SPEND);
   };
 
-  const handleAugmentSkip = (currentRun) => {
-    // Proceed to recruit even if augment is skipped
-    const nextRun = { ...currentRun, pendingAugmentChoice: null, pendingRecruitChoice: true };
+  const handleSpend = (buy) => {
+    if (!buy(runState)) return;
+    setRunState({ ...runState });
+    if (runState.pendingAugmentChoice) setPhase(PHASE.AUGMENT_CHOICE);
+  };
+
+  // Done spending: on to recruiting after a win, the same level again after a loss.
+  const handleSpendDone = () => {
+    const { won } = runState.pendingSpend || {};
+    const nextRun = { ...runState, pendingSpend: null, pendingRecruitChoice: !!won };
     saveTowerRun(nextRun);
     setRunState(nextRun);
-    setPhase(PHASE.RECRUIT_CHOICE);
+    setPhase(won ? PHASE.RECRUIT_CHOICE : PHASE.PRE_BATTLE);
   };
 
   const handleRecruitConfirm = (updatedRun) => {
@@ -567,10 +572,10 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
           onExitMatch={phoneLayout ? handleExitToMenu : null}
           exitLabel="Leave"
           onForfeit={() => { battleEndHandledRef.current = true; clearTimeout(battleEndTimerRef.current); handleBattleEnd('player2'); }}
-          forfeitLabel="Forfeit battle (lose 1 life and 100 points)"
+          forfeitLabel="Forfeit battle (lose 1 life and 100 from your score)"
           modeBadge={{
             name: `${battleData.isBoss ? 'Boss · ' : ''}Level ${battleData.level}`,
-            sub: `${runState.lives ?? TOWER_MAX_LIVES} ${(runState.lives ?? TOWER_MAX_LIVES) === 1 ? 'life' : 'lives'}`
+            sub: `${runState.lives ?? TOWER_LIVES} ${(runState.lives ?? TOWER_LIVES) === 1 ? 'life' : 'lives'}`
           }}
         />
         {phoneLayout ? null : <button className="duel-exit" onClick={handleExitToMenu} title="This battle is saved and waits for you">‹ Leave</button>}
@@ -721,10 +726,14 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
     return (
       <TowerAugmentChoice
         runState={runState}
-        onConfirm={handleAugmentConfirm}
-        onSkip={handleAugmentSkip}
+        onConfirm={handleAugmentDone}
+        onSkip={handleAugmentDone}
       />
     );
+  }
+
+  if (phase === PHASE.SPEND) {
+    return <TowerSpend runState={runState} onBuy={handleSpend} onDone={handleSpendDone} onExit={handleExitToMenu} />;
   }
 
   if (phase === PHASE.RECRUIT_CHOICE) {
@@ -750,9 +759,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
         mode="tower"
         center
         title="Defeat"
-        lead={runState.lives > 0
-          ? `Your champions have fallen at Level ${runState.currentLevel}. ${runState.lives} ${runState.lives === 1 ? 'life remains' : 'lives remain'}.`
-          : `Your champions have fallen at Level ${runState.currentLevel}. Your run is over.`}
+        lead={`Your champions have fallen at Level ${runState.currentLevel}. Your run is over.`}
       >
         <RunPanel>
           <RunStats
@@ -760,7 +767,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
               [runState.currentLevel - 1, 'Levels cleared'],
               [totalAugments, 'Augments earned'],
               [Math.floor((runState.currentLevel - 1) / 5), 'Bosses defeated'],
-              [runState.lives ?? 0, 'Lives left'],
               [(runState.score || 0).toLocaleString(), 'Total score'],
             ]}
           />

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { myProgress, buyForGold, ACHIEVEMENTS_EVENT } from '../achievements/achievementsClient.js';
 import { goldOf } from '../../shared/gold.js';
+import { getIdentity } from '../online/asyncApi.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -30,9 +31,17 @@ export function useGold() {
 
 export const MyGold = () => <div className="gold-mine" aria-label="Your gold"><Gold amount={useGold()} /></div>;
 
+// The player's name and their gold together, as on the account button.
+export function AccountGold({ guest = 'Guest' }) {
+  const gold = useGold();
+  const who = getIdentity();
+  return <><span className="acct-name">{who && who.username ? `👤 ${who.username}` : guest}</span><Gold amount={gold} /></>;
+}
+export const AccountBadge = () => <div className="acct-pill acct-pill--page" aria-label="Your account"><AccountGold /></div>;
+
 // Buys `what` ({ hero } or { augment }), asking first. Out of reach, it shows
-// how far the player's gold goes.
-export function BuyButton({ what, name, price, onBought = null, className = '' }) {
+// how far the player's gold goes (`priceOnly`: just the price, dimmed).
+export function BuyButton({ what, name, price, onBought = null, className = '', priceOnly = false }) {
   const gold = useGold();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,7 +59,7 @@ export function BuyButton({ what, name, price, onBought = null, className = '' }
   // Clicks stay here: the card behind closes on a tap.
   const stop = (e) => e.stopPropagation();
   if (gold < price) {
-    return <div className={`gold-short ${className}`} aria-label={`Costs ${fmt(price)} gold. You have ${fmt(gold)}.`}><Coin />{fmt(gold)} / {fmt(price)}</div>;
+    return <div className={`gold-short ${className}`} aria-label={`Costs ${fmt(price)} gold. You have ${fmt(gold)}.`}><Coin />{priceOnly ? null : `${fmt(gold)} / `}{fmt(price)}</div>;
   }
   return (
     <span className="gold-buy-wrap" onPointerDown={stop} onClick={stop}>

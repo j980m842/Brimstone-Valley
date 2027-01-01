@@ -12,7 +12,7 @@ import { unlockedHeroes, questHeroes, watchUnlocks } from './unlocks/heroUnlocks
 import { HERO_UNLOCKS, UNLOCK_BY_HERO } from '../shared/heroUnlocks.js';
 import { COMPUTER_NAMES } from '../shared/dailyChallenges.js';
 import { heroGold } from '../shared/gold.js';
-import { MyGold, BuyButton } from './gold/Gold.jsx';
+import { AccountBadge, BuyButton } from './gold/Gold.jsx';
 import ExitButton from './components/ExitButton.jsx';
 import HeroQuestsScreen from './unlocks/HeroQuestsScreen.jsx';
 import { QuestOffer, QuestPlay } from './unlocks/HeroQuest.jsx';
@@ -82,7 +82,7 @@ export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
       <div className="bv-compendium-head">
         <h1 className="bv-menu-heading bv-compendium-title">Hero Compendium</h1>
       </div>
-      <MyGold />
+      <AccountBadge />
       {quests.length ? (
         <button type="button" className="bv-menu-btn bv-menu-btn--ember bv-compendium-quests" onClick={() => setShowQuests(true)}>
           Active Quests

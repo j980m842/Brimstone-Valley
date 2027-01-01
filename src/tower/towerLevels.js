@@ -107,13 +107,17 @@ export function getEnemyAugmentCount(level) {
 export const OUTNUMBERED_LEVEL = 11;
 
 /**
- * Which rival (src/ai/computers.js) plays the enemy team: a stronger one every
- * two levels, up to Sir Hokmash (cpu11). Teams get better too (enemyTeams.js).
+ * Which rival (src/ai/computers.js) plays the enemy team, and the first level
+ * it plays: one level each at first (two for Randor and Gearhart), three each
+ * from the level 9 rival (cpu9). Teams get better too (enemyTeams.js).
  */
-const TOWER_RIVALS = ['cpu1', 'super-easy', 'easy', 'cpu4', 'cpu5', 'cpu6', 'cpu7', 'cpu8', 'cpu9', 'cpu10', 'cpu11'];
+const TOWER_RIVALS = [
+  [1, 'cpu1'], [2, 'super-easy'], [4, 'easy'], [6, 'cpu4'], [7, 'cpu5'], [8, 'cpu6'], [9, 'cpu7'],
+  [10, 'cpu8'], [11, 'cpu9'], [14, 'cpu10'], [17, 'cpu11'], [20, 'seer'], [23, 'floren'], [26, 'cpu12'],
+];
 export function getTowerRival(level) {
-  const step = Math.floor((Math.max(1, Number(level) || 1) - 1) / 2);
-  return TOWER_RIVALS[Math.min(TOWER_RIVALS.length - 1, step)];
+  const at = Math.max(1, Number(level) || 1);
+  return TOWER_RIVALS.filter(([from]) => at >= from).pop()[1];
 }
 
 

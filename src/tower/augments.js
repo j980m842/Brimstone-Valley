@@ -7,20 +7,22 @@ import { EFFECTS } from '../effects.js';
  * Augment Tiers determine rarity and when they can appear
  * - common: Levels 1+, most frequent
  * - uncommon: Levels 3+, moderate frequency
- * - rare: Levels 8+, less frequent
- * - epic: Levels 15+, rare
- * - legendary: Levels 22+, very rare
+ * - rare: Levels 3+ (enemies 8+), less frequent
+ * - epic: Levels 8+ (enemies 15+), rare
+ * - legendary: Levels 13+ (enemies 22+), very rare
  *
  * Each tier also has a late-game target weight so rolls keep trending upward
  * as tower level increases instead of staying mostly static after unlock.
  */
 
+// offerLevel: the Tower level from which you are offered a tier. minLevel: the
+// same for enemy teams, bosses and League shops.
 export const AUGMENT_TIERS = {
-  common: { minLevel: 1, weight: 100, targetWeight: 10 },
-  uncommon: { minLevel: 3, weight: 60, targetWeight: 24 },
-  rare: { minLevel: 8, weight: 30, targetWeight: 55 },
-  epic: { minLevel: 15, weight: 15, targetWeight: 48 },
-  legendary: { minLevel: 22, weight: 5, targetWeight: 34 }
+  common: { minLevel: 1, offerLevel: 1, weight: 100, targetWeight: 10 },
+  uncommon: { minLevel: 3, offerLevel: 3, weight: 60, targetWeight: 24 },
+  rare: { minLevel: 8, offerLevel: 3, weight: 30, targetWeight: 55 },
+  epic: { minLevel: 15, offerLevel: 8, weight: 15, targetWeight: 48 },
+  legendary: { minLevel: 22, offerLevel: 13, weight: 5, targetWeight: 34 }
 };
 
 const AUGMENT_WEIGHT_TARGET_LEVEL = 40;
@@ -158,15 +160,6 @@ export const AUGMENTS = {
     tier: 'epic',
     type: 'stat',
     valueRange: [4, 4],
-    apply: addArmor
-  },
-  armorBoostMassive: {
-    id: 'armorBoostMassive',
-    name: 'Fortitude V',
-    description: '+{value} Armor (up to 4)',
-    tier: 'legendary',
-    type: 'stat',
-    valueRange: [5, 5],
     apply: addArmor
   },
 
@@ -1344,7 +1337,7 @@ export function getRandomAugments(level, count = 3, excludeIds = [], options = {
     const tierInfo = AUGMENT_TIERS[aug.tier];
     const includeBossExclusive = !!options.includeBossExclusive;
     const isBossExclusive = !!aug.bossExclusive;
-    return level >= tierInfo.minLevel
+    return level >= (options.owned ? tierInfo.offerLevel : tierInfo.minLevel)
       && (!options.owned || options.owned(aug))
       && !excludeIds.includes(aug.id)
       && (!isBossExclusive || includeBossExclusive);

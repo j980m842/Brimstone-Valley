@@ -2,10 +2,10 @@
 // Main menu component for Tower of Shattered Champions
 
 import React, { useState, useEffect } from 'react';
-import { TOWER_BOSSES, getRunSummary } from './towerState.js';
+import { TOWER_BOSSES, TOWER_LIVES, AUGMENT_COST, LIFE_COST, getRunSummary } from './towerState.js';
 import { openRunBattle } from '../offline/runBattle.js';
 import TowerHighScores from './TowerHighScores.jsx';
-import { MyGold } from '../gold/Gold.jsx';
+import { AccountBadge } from '../gold/Gold.jsx';
 import { RunScreen, RunPanel, RunButton, RunStats, RunConfirm } from '../components/RunParts.jsx';
 
 export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, onViewTeam, onShop, onExit }) {
@@ -55,10 +55,11 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
 
   return (
     <RunScreen mode="tower" title="Tower of Shattered Champions" lead="Ascend 40 levels of increasing challenge" onExit={handleBack} exitLabel="Back to Main Menu">
+      <AccountBadge />
       <RunPanel title={summary?.hasTeam ? `Level ${summary.currentLevel}` : null}>
         {summary?.hasTeam ? (
           <>
-            <RunStats stats={[[`${summary.lives}/5`, 'Lives'], [`${summary.bossesDefeated}/${TOWER_BOSSES}`, 'Bosses'], [summary.totalAugments, 'Augments'], [summary.score.toLocaleString(), 'Score']]} />
+            <RunStats stats={[[summary.lives, 'Lives'], [summary.points.toLocaleString(), 'Points'], [`${summary.bossesDefeated}/${TOWER_BOSSES}`, 'Bosses'], [summary.totalAugments, 'Augments'], [summary.score.toLocaleString(), 'Score']]} />
             <div className="run-note">Last played {formatDate(summary.lastPlayedAt)}</div>
           </>
         ) : null}
@@ -74,7 +75,6 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
       </RunPanel>
 
       <RunPanel title="Augments">
-        <MyGold />
         <div className="run-note">Buy stronger augments with gold you win from rivals and duels.</div>
         <RunButton quiet onClick={onShop}>Buy Augments</RunButton>
       </RunPanel>
@@ -84,10 +84,11 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
       <RunPanel title="How to Play">
         <ul className="run-list">
           <li>Draft 3 of your unlocked heroes to begin your run</li>
-          <li>Win battles to earn powerful augments</li>
+          <li>Every battle earns its score in points, even a loss</li>
+          <li>Between battles, {AUGMENT_COST} points buy an augment and {LIFE_COST} buy a life</li>
           <li>After each battle, recruit or swap a hero</li>
           <li>Every 5 levels, face a boss that summons minions to fight beside it</li>
-          <li>You have 5 lives, and a loss costs 1; defeating a boss restores them all</li>
+          <li>You start with {TOWER_LIVES} lives, and a loss costs 1; defeating a boss brings you back to {TOWER_LIVES}</li>
           <li>Leave a battle any time and pick it up where you stopped</li>
           <li>Reach level 40 to claim victory!</li>
         </ul>

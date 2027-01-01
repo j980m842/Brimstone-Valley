@@ -42,7 +42,7 @@ export default function StartScreen({ onSelectMode, onPlayQuest, onMatchFound, o
 
   return (
     <div
-      className={`bv-menu${showOnlineMenu || menuView !== 'main' ? ' bv-menu--sub' : ''}`}
+      className={`bv-menu${showOnlineMenu || menuView !== 'main' ? ' bv-menu--sub' : ' bv-menu--home'}`}
       style={{
         position: 'fixed',
         top: 0,
