@@ -79,8 +79,10 @@ export function gameSetupForMap(mapId) {
   const team = getMarketTeam();
   if (mapId !== 'market') return { mapId };
   if (!team) return null;
-  // The computer hires from the heroes the player has unlocked too.
+  // The computer hires from the heroes the player has unlocked too, or takes
+  // the same team when those can't make another.
   const have = unlockedHeroes();
-  const ai = randomMarketTeam(Object.keys(HERO_PRICES).filter((n) => heroNames().has(n) && have.has(n)));
+  const hired = randomMarketTeam(Object.keys(HERO_PRICES).filter((n) => heroNames().has(n) && have.has(n)));
+  const ai = hired.length === team.length ? hired : [...team];
   return { mapId, marketTeams: { player1: team, player2: ai, cost: { player1: teamCost(team), player2: teamCost(ai) } } };
 }

@@ -26,8 +26,10 @@ import { draftActions, teamSize, tooFewForBans, pickMap, checkMarketTeam, teamCo
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { towerBestOf, betterTowerRun, towerLevelReached, addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
 import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
-import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked } from '../shared/heroUnlocks.js';
-import { completeQuests, questState } from '../shared/heroQuests.js';
+import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked, givenHeroes, withLentHeroes } from '../shared/heroUnlocks.js';
+import { completeQuests, questState, keepOldHeroes } from '../shared/heroQuests.js';
+import { buy, boughtBy, heroGold, augmentGold } from '../shared/gold.js';
+import { AUGMENTS } from '../src/tower/augments.js';
 import { tidyName, isBadName, BAD_NAME_MESSAGE, limit, ipOf, adminGuard } from './moderation.js';
 import { TIMER_CHOICES, turnId } from '../shared/challenge.js';
 import { newTimer, timeoutBurn, settleBurns, LATE_MS } from './duelClock.js';
@@ -132,6 +134,15 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   // ---------- storage ----------
   const players = new Map(Object.entries(readJson(playersFile, {})));
   const savePlayers = () => writeJson(playersFile, Object.fromEntries(players));
+  // Once per account: players from when everyone started with 14 heroes keep the
+  // heroes they had. (A reset account has the mark, so it starts with 8.)
+  const EIGHT_HERO_START = Date.UTC(2027, 0, 2);
+  const older = [...players.values()].filter((p) => p && !p.eightStart && (p.createdAt || 0) < EIGHT_HERO_START);
+  older.forEach((p) => {
+    p.eightStart = true;
+    if (p.achievements && p.achievements.games) p.achievements = keepOldHeroes(p.achievements);
+  });
+  if (older.length) savePlayers();
   // Rated live (Multiplayer Online) games from the last 8 days, for the weekly
   // limit on rated games between the same two players.
   const liveLogFile = path.join(dataDir, 'live-rated.json');
@@ -622,7 +633,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     checkName(name);
     const id = newId(9);
     const secret = newId(18);
-    const player = { id, secretHash: hashSecret(secret), name, createdAt: Date.now(), push: [] };
+    const player = { id, secretHash: hashSecret(secret), name, createdAt: Date.now(), push: [], eightStart: true };
     rememberAppUrl(player, req.body && req.body.appUrl);
     players.set(id, player);
     savePlayers();
@@ -682,9 +693,12 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
   };
   // The heroes a player can bring to a duel: the ones their account has
   // unlocked and the ones their device says they have.
-  const duelHeroes = (p, sent) => {
+  const heroesOf = (p) => {
     const progress = (p && p.achievements) || {};
-    const have = unlockedHeroNames({ level: levelFor(totalPoints(progress)).level, rivals: rivalsBeatenIn(progress), all: !!(p && keyOpen(p)), quests: questState(progress) });
+    return unlockedHeroNames({ level: levelFor(totalPoints(progress)).level, rivals: rivalsBeatenIn(progress), all: !!(p && keyOpen(p)), quests: questState(progress), given: givenHeroes(progress) });
+  };
+  const duelHeroes = (p, sent) => {
+    const have = heroesOf(p);
     const said = new Set(sent || []);
     return HEROES.filter((h) => isDraftableHero(h) && h.name && (isHeroUnlocked(h.name, have) || said.has(h.name)));
   };
@@ -763,7 +777,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       const ladder = typeof p.createdAt === 'number' && p.createdAt >= RIVAL_LADDER_FROM;
       const maxRival = openRivalLevel(rivalsBeatenIn(before), ladder);
       // The skeleton key doesn't change the challenge (src/daily/dailyClient.js does the same).
-      const maps = [...unlockedMapIds({ level: levelFor(totalPoints(before)).level, rivals: rivalsBeatenIn(before) })];
+      const maps = [...unlockedMapIds({ level: levelFor(totalPoints(before)).level, heroes: heroesOf({ achievements: before }).size, kept: before.keptMaps })];
       const challenge = challengeForDay(day, DRAFTABLE_NAMES, { maxRival, maps });
       const milestone = compareProgress(before, after).changes.some((c) => c.reached.length > 0);
       const done = completes(challenge, { ...clean, milestone });
@@ -796,6 +810,29 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     p.achievements = after;
     savePlayers();
     return { ok: true, ...compareProgress(before, after), ...achievementView(p) };
+  }));
+
+  // Buy something with gold, for good: { hero: name } or { augment: id }. Asking
+  // again for something already owned changes nothing and costs nothing.
+  router.post('/achievements/buy', achievementLimit, handler((req) => {
+    const p = authPlayer(req);
+    needAccount(p);
+    const { hero, augment } = req.body || {};
+    const progress = p.achievements || {};
+    let kind; let id; let price; let owned;
+    if (typeof hero === 'string' && DRAFTABLE_NAMES.includes(hero)) {
+      kind = 'heroes'; id = hero; price = heroGold(hero); owned = isHeroUnlocked(hero, heroesOf(p));
+    } else if (typeof augment === 'string' && Object.hasOwn(AUGMENTS, augment) && !AUGMENTS[augment].bossExclusive) {
+      kind = 'augments'; id = augment; price = augmentGold(AUGMENTS[augment]);
+      owned = !price || keyOpen(p) || boughtBy(progress, 'augments').includes(augment);
+    } else throw new HttpError(400, 'That is not for sale');
+    if (!owned) {
+      const r = buy(progress, kind, id, price);
+      if (r.error) throw new HttpError(400, r.error);
+      p.achievements = r.progress;
+      savePlayers();
+    }
+    return { ok: true, ...achievementView(p) };
   }));
 
   // Choose a title you've unlocked (or none).
@@ -989,9 +1026,9 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     m.players.player2 = { id: p.id, name: p.name };
     m.status = 'active';
     m.acceptedAt = Date.now();
-    // Both draft from the heroes of whoever has fewer.
-    const casts = [duelHeroes(players.get(m.players.player1.id), (m.mapPrefs || {}).heroes), duelHeroes(p, cleanHeroList(prefs2.heroes))];
-    const cast = casts[1].length < casts[0].length ? casts[1] : casts[0];
+    // Both draft from the heroes they both have, with some lent to fill a bigger map.
+    const [theirs, mine] = [duelHeroes(players.get(m.players.player1.id), (m.mapPrefs || {}).heroes), duelHeroes(p, cleanHeroList(prefs2.heroes))];
+    const cast = theirs.filter((h) => mine.includes(h));
     m.state = {
       phase: 'draft',
       step: 0,
@@ -1000,7 +1037,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       p1Reserve: makeReserve('player1'),
       p2Main: makeEmptyMain('player2'),
       p2Reserve: makeReserve('player2'),
-      availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : sampleHeroes(DRAFT_POOL_SIZE, cast)),
+      availableHeroes: jsonClone(m.trial ? sampleHeroes(TRIAL_POOL_SIZE, trialHeroes()) : []),
       bans: [],
       ...firstPriority('classic'),
       gameMode: 'classic',
@@ -1008,16 +1045,20 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       ...(m.timer ? { timer: newTimer(m.timer) } : {})
     };
     delete m.noTimerAsk;
-    // The map: picked at random from the challenger's maps. Mercenary
+    // The map: picked at random from the challenger's maps. Shrine of Omens only
+    // when the shared heroes fill it, without lent ones, and Mercenary
     // Market only when both players have a team hired from the shared heroes.
     if (!m.trial) {
       const prefs = m.mapPrefs || {};
       const t1 = prefs.marketTeam || null;
       const t2 = cleanMarketTeam(prefs2.marketTeam);
-      const inCast = (team) => !!team && team.every((n) => cast.some((h) => h.name === n));
-      const mapId = pickMap(prefs.maps || ['grand'], { marketReady: inCast(t1) && inCast(t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
+      const castNames = cast.map((h) => h.name);
+      const inCast = (team) => !!team && team.every((n) => castNames.includes(n));
+      const mapId = pickMap((prefs.maps || ['grand']).filter((id) => id !== 'omens' || castNames.length >= 14), { marketReady: inCast(t1) && inCast(t2), rnd: (n) => crypto.randomInt(1000000) / 1000000 });
+      const names = withLentHeroes(castNames, mapId);
+      m.state.availableHeroes = jsonClone(sampleHeroes(DRAFT_POOL_SIZE, HEROES.filter((h) => h && names.includes(h.name))));
       applyMapToNewGame(m.state, mapId, mapId === 'market' ? { marketTeams: { player1: t1, player2: t2, cost: { player1: teamCost(t1), player2: teamCost(t2) } } } : {});
-      if (mapId !== 'market' && tooFewForBans(cast.length, mapId)) m.state.noBans = true;
+      if (mapId !== 'market' && tooFewForBans(names.length, mapId)) m.state.noBans = true;
     }
     syncClock(m);
     saveMatch(m);

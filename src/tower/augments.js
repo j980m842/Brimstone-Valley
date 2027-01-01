@@ -1336,6 +1336,7 @@ export const AUGMENTS = {
  * @param {number} level - Current tower level
  * @param {number} count - Number of augments to return
  * @param {string[]} excludeIds - Augment IDs to exclude (already owned)
+ * @param {Function} options.owned - Leaves out augments it returns false for (ones the player hasn't bought)
  * @returns {Array} Array of augment objects with rolled values
  */
 export function getRandomAugments(level, count = 3, excludeIds = [], options = {}) {
@@ -1344,6 +1345,7 @@ export function getRandomAugments(level, count = 3, excludeIds = [], options = {
     const includeBossExclusive = !!options.includeBossExclusive;
     const isBossExclusive = !!aug.bossExclusive;
     return level >= tierInfo.minLevel
+      && (!options.owned || options.owned(aug))
       && !excludeIds.includes(aug.id)
       && (!isBossExclusive || includeBossExclusive);
   });

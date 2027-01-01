@@ -185,4 +185,5 @@ export const sendTestPush = () => call('POST', '/push/test', {});
 export const getAchievements = () => call('GET', '/achievements');
 export const sendGameResult = (game) => call('POST', '/achievements/game', { game });
 export const sendStoryProgress = (progress) => call('POST', '/achievements/progress', { progress });
+export const buyWithGold = (what) => call('POST', '/achievements/buy', what); // { hero } or { augment }
 export const chooseTitle = (title) => call('POST', '/achievements/title', { title });

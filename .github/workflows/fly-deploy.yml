@@ -27,6 +27,7 @@ on:
       - server/gameReviews.js
       - server/duelClock.js
       - shared/heroUnlocks.js
+      - shared/gold.js
       - shared/heroQuests.js
       - shared/gameLogic.js
       - shared/statePatch.js

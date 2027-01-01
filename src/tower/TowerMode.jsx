@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import TowerMenu from './TowerMenu.jsx';
+import TowerShop from './TowerShop.jsx';
 import TowerIntro from './TowerIntro.jsx';
 import TowerHeroDraft from './TowerHeroDraft.jsx';
 import TowerTeamView from './TowerTeamView.jsx';
@@ -21,6 +22,7 @@ import {
 // Tower mode screens
 const SCREEN = {
   MENU: 'menu',
+  SHOP: 'shop',
   INTRO: 'intro',
   DRAFT: 'draft',
   TEAM_VIEW: 'team_view',
@@ -145,6 +147,9 @@ export default function TowerMode({ onExit }) {
         />
       );
 
+    case SCREEN.SHOP:
+      return <TowerShop onBack={() => setScreen(SCREEN.MENU)} />;
+
     case SCREEN.DRAFT:
       return (
         <TowerHeroDraft
@@ -180,6 +185,7 @@ export default function TowerMode({ onExit }) {
           onNewRun={handleNewRun}
           onAbandon={handleAbandonRun}
           onViewTeam={handleViewTeam}
+          onShop={() => setScreen(SCREEN.SHOP)}
           onExit={onExit}
         />
       );

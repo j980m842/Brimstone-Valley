@@ -1,4 +1,5 @@
 import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
+import { goldFor } from './gold.js';
 // Achievements: what they are, their milestones, points and account levels.
 // Shared by the server (which saves progress for accounts) and the game
 // (which shows results after each game, for guests too).
@@ -10,8 +11,10 @@ import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 //     the best run before it, towerScore, towerUnbroken, towerFlawless, towerLastStand,
 //     story: {arcId: {nodes, done}}, title,
 //     cpu: {level: {games, wins}}, daily: {last, streak, best, total},
-//     quests: {from, done} (shared/heroQuests.js), xpCarry }
-// Every number only goes up, except towerRun's score and xpCarry (which stays put).
+//     quests: {from, done} (shared/heroQuests.js), xpCarry,
+//     gold, goldEarned, bought (shared/gold.js) }
+// Every number only goes up, except towerRun's score, xpCarry (which stays put)
+// and gold (which is spent).
 
 // XP is measured in wins: winning a game is worth as much as a simple
 // achievement, and losing one half as much.
@@ -220,6 +223,11 @@ export function addGame(progress, game) {
   if (g.score != null && Number.isFinite(Number(g.score))) {
     const score = Math.min(GAME_LIMITS.score, Math.floor(Number(g.score)));
     if (p.bestScore == null || score > p.bestScore) p.bestScore = score;
+  }
+  const gold = Math.min(GAME_LIMITS.score, goldFor(g));
+  if (gold) {
+    p.gold = (p.gold || 0) + gold;
+    p.goldEarned = (p.goldEarned || 0) + gold;
   }
   const cast = g.bestCast;
   if (cast && Number(cast.amount) > ((p.bestCast && p.bestCast.amount) || 0)) {

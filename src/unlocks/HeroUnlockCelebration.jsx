@@ -4,7 +4,7 @@ import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
 import { getSpellById } from '../spells.js';
 import { HeroCardOverlay } from '../HeroCardOverlay.jsx';
-import { pendingUnlocks, markHeroesSeen, unlockReason, mapUnlockReason, earnedByQuest, watchUnlocks, notifyUnlocksChanged } from './heroUnlocksClient.js';
+import { pendingUnlocks, markHeroesSeen, unlockReason, mapUnlockReason, earnedByQuest, isBought, watchUnlocks, notifyUnlocksChanged } from './heroUnlocksClient.js';
 import { MAPS } from '../../shared/maps.js';
 import { QuestOffer } from './HeroQuest.jsx';
 import { QUEST_WORTHY } from './questWords.js';
@@ -14,6 +14,7 @@ import { OmensPattern } from '../maps/MapBadge.jsx';
 // full card (all three spells) before they can carry on.
 // Shown a moment after unlocks appear, so a game's Victory card is seen first.
 const SHOW_AFTER_MS = 2200;
+const BOUGHT_AFTER_MS = 250; // a hero just paid for
 
 const heroByName = (name) => HEROES.find((h) => h && h.name === name) || null;
 const mapOf = (entry) => (typeof entry === 'string' && entry.startsWith('map:') ? MAPS.find((m) => m.id === entry.slice(4)) || null : null);
@@ -44,7 +45,7 @@ export default function HeroUnlockCelebration() {
       const next = queue[0];
       if (heroByName(next) || mapOf(next) || questOf(next)) { setCurrent(next); setStage('reveal'); }
       else { markHeroesSeen([next]); check(); }
-    }, SHOW_AFTER_MS);
+    }, isBought(queue[0]) ? BOUGHT_AFTER_MS : SHOW_AFTER_MS);
     return () => { clearTimeout(timerRef.current); timerRef.current = null; };
   }, [queue, current, check]);
 

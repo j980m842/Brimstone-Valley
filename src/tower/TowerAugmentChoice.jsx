@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { HEROES } from '../heroes.js';
 import { getRandomAugments, AUGMENTS } from './augments.js';
+import { ownsAugment } from './augmentShop.js';
 import { addAugmentToHero, saveTowerRun, getAugmentCap, removeAugmentFromHero } from './towerState.js';
 import { RunScreen, RunPanel, RunActions, RunButton, RunConfirm, HeroRow, HeroPick, BoonCard, AugmentList, HOLD_HINT } from '../components/RunParts.jsx';
 
@@ -27,7 +28,7 @@ export default function TowerAugmentChoice({ runState, onConfirm, onSkip }) {
       return;
     }
     const forceUncommon = Array.isArray(runState.bossesDefeated) && runState.bossesDefeated.length > 0;
-    const choices = getRandomAugments(runState.currentLevel, 3, [], { forceUncommonIfAllCommon: forceUncommon });
+    const choices = getRandomAugments(runState.currentLevel, 3, [], { forceUncommonIfAllCommon: forceUncommon, owned: ownsAugment });
     runState.pendingAugmentChoice = choices;
     runState.lastPlayedAt = Date.now();
     saveTowerRun(runState);

@@ -159,7 +159,7 @@ export function createAccounts({ app, dataDir, players, matches, savePlayers, sa
     const passwordHash = await hashPassword(password);
     if (byUsername.has(username.toLowerCase())) throw new HttpError(409, 'That username is taken');
     if (!player) {
-      player = { id: newId(9), name: cleanName(username), createdAt: Date.now(), push: [] };
+      player = { id: newId(9), name: cleanName(username), createdAt: Date.now(), push: [], eightStart: true };
       players.set(player.id, player);
     }
     // From now on only signed-in devices get in: the guest secret (which

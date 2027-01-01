@@ -43,6 +43,7 @@ import FriendsScreen from './online/FriendsScreen.jsx';
 import { setRelaySocket, describeGame } from './online/gameRelay.js';
 import { syncExperience, watchIdentityForExperience } from './experience.js';
 import { unlockedHeroList } from './unlocks/heroUnlocksClient.js';
+import { withLentHeroes } from '../shared/heroUnlocks.js';
 import HeroUnlockCelebration from './unlocks/HeroUnlockCelebration.jsx';
 import UpdateBanner from './UpdateBanner.jsx';
 import { registerServiceWorker, syncSubscription } from './online/pushAlerts.js';
@@ -991,8 +992,8 @@ function App() {
       if (dailySetup.quest) setup = { ...setup, includeHeroes: dailySetup.quest.heroes, quest: dailySetup.quest };
       setDailySetup(null);
     }
-    // Players draft from the heroes they've unlocked (src/unlocks/heroUnlocksClient.js).
-    setup = { ...setup, heroPool: unlockedHeroList().map((h) => h.name), ...(typeof challenge === 'boolean' ? { challenge } : {}) };
+    // Players draft from the heroes they've unlocked, with some lent to fill a bigger map.
+    setup = { ...setup, heroPool: withLentHeroes(unlockedHeroList().map((h) => h.name), setup.mapId), ...(typeof challenge === 'boolean' ? { challenge } : {}) };
     newLocalSocket.emit('resetGame', setup);
     
     setCurrentScreen('draft');

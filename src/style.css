@@ -3854,3 +3854,20 @@ html.phone-landscape .bp-wide-row { padding: 42px 16px 4px !important; }
    changes drop from the number instead of rising. */
 .bp-portrait-side:first-child .db-main-grid > :nth-child(-n+3) .bp-stat-float,
 .bp-portrait-side:first-child .db-reserve-column > :first-child .bp-stat-float { bottom: auto; top: 105%; --rise: 45%; --stack: 95%; }
+
+/* ---- Gold: the player's savings, prices and buying ---- */
+.gold { display: inline-flex; vertical-align: -0.2em; align-items: center; gap: 0.25em; color: #ffd977; font-weight: 700; white-space: nowrap; }
+.gold-coin { width: 1.1em; height: 1.1em; flex: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+.gold-mine { font-family: 'Cinzel', Georgia, serif; font-size: 1.5rem; line-height: 1.1; text-shadow: 0 2px 4px #000; }
+.gold-won { margin: 2px 0 6px; text-align: center; font-family: 'Cinzel', Georgia, serif; font-size: 1.15rem; font-weight: 700; color: #ffd977; }
+.gold-buy { width: auto !important; min-width: 150px; min-height: 44px; padding: 8px 18px !important; display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; font-size: 1rem !important; }
+.gold-short { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 0.95rem; font-weight: 700; color: #cdbda6; white-space: nowrap; }
+.gold-confirm { z-index: 9500; font-family: 'Cinzel', Georgia, serif; color: #f3e6c8; }
+.gold-error { color: #ff9d86; }
+.hc-action { display: flex; justify-content: center; margin: 6px 0 4px; }
+.gold-shelf { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
+.gold-item { box-sizing: border-box; justify-content: space-between; }
+.gold-item > span:first-child { flex: 1 1 auto; min-width: 0; }
+.gold-item .gold-buy { min-width: 0; padding: 6px 12px !important; font-size: 0.85rem !important; }
+.gold-item--mine { filter: brightness(1.2); }
+.gold-yours { flex: none; font-weight: 700; color: var(--tier-ink); }

@@ -9,7 +9,7 @@
 // without a quest (players from before quests keep what they had); `done`
 // lists the heroes whose quest is finished; `foes` has the rival level each
 // open quest was given with: { hero: level }.
-import { HERO_UNLOCKS, rivalsBeatenIn } from './heroUnlocks.js';
+import { HERO_UNLOCKS, rivalsBeatenIn, givenHeroes, heroesBefore2027, mapsBefore2027 } from './heroUnlocks.js';
 import { levelFor, totalPoints } from './achievements.js';
 import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 import { getMap } from './maps.js';
@@ -35,6 +35,10 @@ export const QUEST_GROUPS = {
 //   team: [group, count] of QUEST_GROUPS
 // The comment on each says what ties it to the hero.
 export const HERO_QUESTS = {
+  'Fire Mage': { cast: 8 }, // Meteor: big spells
+  Lancer: { rounds: 7 }, // a quick charge
+  Alchemist: { map: 'skirmish', score: 115 }, // Elixir makes one hero of a small team count
+  'Poison Mage': { with: ['Apothecary'], score: 115 }, // Poison Dagger feeds Poison Explosion
   Axeman: { cast: 8 }, // Sharpen Axe, then one big swing
   Berserker: { with: ['Inn Keeper'], score: 115 }, // Offer a Room heals what Rage costs him
   Dragonling: { minRounds: 4 }, // grows with every cast, so long battles suit it
@@ -134,6 +138,12 @@ export function questState(progress) {
   return { from: levelFor(totalPoints(progress)).level, done: [], foes: {} };
 }
 
+// Progress from before the 8-hero start, with the heroes and maps the player had.
+export function keepOldHeroes(progress) {
+  const who = { level: levelFor(totalPoints(progress)).level, rivals: rivalsBeatenIn(progress), quests: questState(progress) };
+  return { ...progress, kept: heroesBefore2027(who), keptMaps: mapsBefore2027(who) };
+}
+
 // The rival a quest asks the player to beat: the highest one they had beaten
 // when the hero offered it (Dimwick if none), so nobody is stuck behind a rival
 // they can't beat. It stays that one while they go on to stronger rivals.
@@ -149,11 +159,12 @@ export function questSetup(hero, rival) {
   return { hero, rival, mapId: q.map || null, heroes: q.with || [], group: q.team ? [q.team[0], 2 * q.team[1] + 1] : null };
 }
 
-// Heroes offering a quest now, in unlock order.
+// Heroes offering a quest now, in unlock order. A hero they already have asks for nothing.
 export function activeQuests(progress) {
   const { from, done } = questState(progress);
   const level = levelFor(totalPoints(progress)).level;
-  return HERO_UNLOCKS.filter((u) => u.level != null && HERO_QUESTS[u.hero] && u.level > from && u.level <= level && !done.includes(u.hero)).map((u) => u.hero);
+  const given = givenHeroes(progress);
+  return HERO_UNLOCKS.filter((u) => !given.includes(u.hero) && u.level != null && HERO_QUESTS[u.hero] && u.level > from && u.level <= level && !done.includes(u.hero)).map((u) => u.hero);
 }
 
 // The quests a finished game bears on: those it completes, and those it was

@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import getAssetPath from '../utils/assetPath';
 import ExitButton from '../components/ExitButton.jsx';
 import { HeroCardOverlay } from '../HeroCardOverlay.jsx';
-import { myQuestLines, myQuestSetup } from './heroUnlocksClient.js';
+import { myQuestLines, myQuestSetup, unlockedMaps, mapUnlockNote } from './heroUnlocksClient.js';
 import { getMarketTeam } from '../maps/mapSettings.js';
-import { teamCost } from '../../shared/maps.js';
+import { teamCost, getMap } from '../../shared/maps.js';
 import { HERO_QUESTS } from '../../shared/heroQuests.js';
 import { RIVAL_COUNT } from '../../shared/dailyChallenges.js';
 import { QUEST_OFFER } from './questWords.js';
@@ -23,6 +23,9 @@ export function gameForQuest(name) {
 // Plays the quest, or says what has to come first.
 export function QuestPlay({ name, onPlay, onMaps, className = '' }) {
   const q = HERO_QUESTS[name];
+  if (q.map && !unlockedMaps().has(q.map)) {
+    return <button type="button" className={`bv-menu-btn bv-menu-btn--iron ${className}`} disabled>{getMap(q.map).name}: {mapUnlockNote(q.map)}</button>;
+  }
   const team = q.gold ? getMarketTeam() : null;
   if (q.gold && !(team && teamCost(team) <= q.gold)) {
     return <button type="button" className={`bv-menu-btn bv-menu-btn--tide ${className}`} onClick={onMaps}>Hire a team</button>;

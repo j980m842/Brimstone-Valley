@@ -1,9 +1,11 @@
 // Sends game results and story progress for signed-in players, keeping them
 // on the device until the server has them (no signal, server asleep...).
 // Guests' progress is kept on this device only (for their level and heroes).
-import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, enterSkeletonKey, setSkeletonKey } from '../online/asyncApi.js';
+import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, buyWithGold, enterSkeletonKey, setSkeletonKey } from '../online/asyncApi.js';
 import { addGame, addProgress, compareProgress } from '../../shared/achievements.js';
-import { completeQuests, questResults } from '../../shared/heroQuests.js';
+import { completeQuests, questResults, keepOldHeroes } from '../../shared/heroQuests.js';
+import { buy, goldFor, heroGold, augmentGold, boughtBy } from '../../shared/gold.js';
+import { AUGMENTS } from '../tower/augments.js';
 import { HEROES } from '../heroes.js';
 import { earnedOpenLevel } from '../ai/rivalLadder.js';
 import { checkGameLocally, notifyDailyChanged, dailyProgress } from '../daily/dailyClient.js';
@@ -35,6 +37,15 @@ const remember = (view) => {
   try { window.dispatchEvent(new Event(ACHIEVEMENTS_EVENT)); } catch (e) { /* ignore */ }
 };
 
+// Once per device: a guest who played when everyone started with 14 heroes keeps
+// the heroes they had.
+const START_KEY = 'bv-start-8';
+if (!readJson(START_KEY, null)) {
+  writeJson(START_KEY, 1);
+  const old = readJson(GUEST_KEY, null);
+  if (old && old.games) writeJson(GUEST_KEY, keepOldHeroes(old));
+}
+
 // A guest's progress on this device, with their daily challenge streak.
 export const guestProgress = () => {
   const p = readJson(GUEST_KEY, {}) || {};
@@ -50,6 +61,25 @@ export const skeletonKeyOpen = () => !!(isSignedIn() && (cachedAchievements() ||
 export const hasSkeletonKey = () => !!(isSignedIn() && (cachedAchievements() || {}).hasKey);
 export async function applyUnlockKey(key) { remember(await enterSkeletonKey(key)); }
 export async function setSkeletonKeyOpen(open) { remember(await setSkeletonKey(open)); }
+
+// This player's progress: the account's last copy, or the guest's on this device.
+export const myProgress = () => (isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress());
+
+// Buys { hero } or { augment } for good. Throws with what to tell the player.
+export async function buyForGold(what) {
+  if (isSignedIn()) {
+    await flushPending(); // gold from games not sent yet
+    remember(await buyWithGold(what));
+    return;
+  }
+  const [kind, id, price] = what.hero ? ['heroes', what.hero, heroGold(what.hero)] : ['augments', what.augment, augmentGold(AUGMENTS[what.augment])];
+  const saved = readJson(GUEST_KEY, {}) || {};
+  if (boughtBy(saved, kind).includes(id)) return;
+  const r = buy(saved, kind, id, price);
+  if (r.error) throw new Error(r.error);
+  writeJson(GUEST_KEY, r.progress);
+  try { window.dispatchEvent(new Event(ACHIEVEMENTS_EVENT)); } catch (e) { /* ignore */ }
+}
 
 export async function loadAchievements() {
   const view = await getAchievements();
@@ -97,7 +127,7 @@ export async function recordGame(game) {
     const daily = checkGameLocally(game, { milestone, save: true });
     const shown = compareProgress(before, guestProgress());
     try { window.dispatchEvent(new Event(ACHIEVEMENTS_EVENT)); } catch (e) { /* ignore */ }
-    return { guest: true, saved: false, daily, quests: questResults(before, game, HEROES), ...shown };
+    return { guest: true, saved: false, gold: goldFor(game), daily, quests: questResults(before, game, HEROES), ...shown };
   }
   const who = getIdentity();
   const p = pending();
@@ -114,12 +144,12 @@ export async function recordGame(game) {
     remember(r);
     savePending({ ...pending(), games: [] });
     notifyDailyChanged();
-    return { saved: true, daily: r.daily || null, quests, changes: r.changes, levelBefore: r.levelBefore, levelAfter: r.levelAfter, title: r.title };
+    return { saved: true, gold: r.duplicate ? 0 : goldFor(game), daily: r.daily || null, quests, changes: r.changes, levelBefore: r.levelBefore, levelAfter: r.levelAfter, title: r.title };
   } catch (e) {
     // Shown from the copy on this device; sent next time.
     const shown = compareProgress(before, addGame(before, game));
     const milestone = shown.changes.some((c) => c.reached.length > 0);
-    return { saved: false, offline: true, quests, daily: checkGameLocally(game, { milestone }), ...shown };
+    return { saved: false, offline: true, gold: goldFor(game), quests, daily: checkGameLocally(game, { milestone }), ...shown };
   }
 }
 

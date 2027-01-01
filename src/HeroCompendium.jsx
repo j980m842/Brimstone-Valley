@@ -11,6 +11,8 @@ import { createPortal } from 'react-dom';
 import { unlockedHeroes, questHeroes, watchUnlocks } from './unlocks/heroUnlocksClient.js';
 import { HERO_UNLOCKS, UNLOCK_BY_HERO } from '../shared/heroUnlocks.js';
 import { COMPUTER_NAMES } from '../shared/dailyChallenges.js';
+import { heroGold } from '../shared/gold.js';
+import { MyGold, BuyButton } from './gold/Gold.jsx';
 import ExitButton from './components/ExitButton.jsx';
 import HeroQuestsScreen from './unlocks/HeroQuestsScreen.jsx';
 import { QuestOffer, QuestPlay } from './unlocks/HeroQuest.jsx';
@@ -80,6 +82,7 @@ export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
       <div className="bv-compendium-head">
         <h1 className="bv-menu-heading bv-compendium-title">Hero Compendium</h1>
       </div>
+      <MyGold />
       {quests.length ? (
         <button type="button" className="bv-menu-btn bv-menu-btn--ember bv-compendium-quests" onClick={() => setShowQuests(true)}>
           Active Quests
@@ -117,10 +120,11 @@ export default function HeroCompendium({ onBack, onPlayQuest, onMaps }) {
       {asking ? (
         <QuestOffer hero={asking} note="All in one game." onClose={() => setAsking(null)}>
           <QuestPlay name={asking.name} onPlay={onPlayQuest} onMaps={onMaps} className="hu-btn" />
+          <BuyButton what={{ hero: asking.name }} name={asking.name} price={heroGold(asking.name)} onBought={() => setAsking(null)} className="hu-btn" />
         </QuestOffer>
       ) : null}
       {showQuests ? <HeroQuestsScreen onPlay={onPlayQuest} onMaps={onMaps} onBack={() => setShowQuests(false)} /> : null}
-      {open ? <HeroCardOverlay tile={{ hero: open }} note={have.has(open.name) ? null : lockNote(open.name)} noteIcon={<LockIcon />} onClose={() => setOpen(null)} /> : null}
+      {open ? <HeroCardOverlay tile={{ hero: open }} note={have.has(open.name) ? null : lockNote(open.name)} noteIcon={<LockIcon />} action={have.has(open.name) ? null : <BuyButton what={{ hero: open.name }} name={open.name} price={heroGold(open.name)} onBought={() => setOpen(null)} />} onClose={() => setOpen(null)} /> : null}
     </div>
   );
   // Over the whole menu (and its Sign in button), not inside it.

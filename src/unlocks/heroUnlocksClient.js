@@ -4,11 +4,12 @@
 // this device. Guests: their progress on this device.
 import { HEROES } from '../heroes.js';
 import { getIdentity } from '../online/asyncApi.js';
-import { cachedAchievements, guestProgress, isSignedIn, skeletonKeyOpen, ACHIEVEMENTS_EVENT } from '../achievements/achievementsClient.js';
+import { cachedAchievements, guestProgress, myProgress, isSignedIn, skeletonKeyOpen, ACHIEVEMENTS_EVENT } from '../achievements/achievementsClient.js';
 import { beatenLevels, LADDER_EVENT } from '../ai/rivalLadder.js';
 import { levelFor, totalPoints } from '../../shared/achievements.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
-import { unlockedHeroNames, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, STARTER_MAPS, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
+import { unlockedHeroNames, givenHeroes, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, STARTER_MAPS, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
+import { boughtBy, heroGold } from '../../shared/gold.js';
 import { MAP_IDS } from '../../shared/maps.js';
 import { HERO_QUESTS, activeQuests, questState, questRival, questLines, questSetup } from '../../shared/heroQuests.js';
 
@@ -29,7 +30,6 @@ export function playerLevel() {
   return levelFor(totalPoints(guestProgress())).level;
 }
 
-const myProgress = () => (isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress());
 const rivalsBeaten = () => {
   const progress = myProgress();
   return new Set([...beatenLevels(), ...rivalsBeatenIn(progress)]);
@@ -38,24 +38,27 @@ const rivalsBeaten = () => {
 // Map ids this player has (STARTER_MAPS, then MAP_UNLOCKS).
 // earnedOnly: leave out what the skeleton key opens.
 export function unlockedMaps({ earnedOnly = false } = {}) {
-  const have = unlockedMapIds({ level: playerLevel(), rivals: rivalsBeaten(), all: !earnedOnly && skeletonKeyOpen() });
+  const have = unlockedMapIds({ level: playerLevel(), heroes: earnedHeroes().size, kept: myProgress().keptMaps, all: !earnedOnly && skeletonKeyOpen() });
   MAP_IDS.forEach((id) => { if (!MAP_UNLOCK_BY_ID[id] && !STARTER_MAPS.includes(id)) have.add(id); });
   return have;
 }
 export function mapUnlockNote(id) {
   const u = MAP_UNLOCK_BY_ID[id];
   if (!u) return '';
-  return u.rival != null ? `Conquer ${COMPUTER_NAMES[u.rival]} to unlock` : `Reach level ${u.level} to unlock`;
+  return u.heroes != null ? `Own ${u.heroes} heroes to unlock (you have ${earnedHeroes().size})` : `Reach level ${u.level} to unlock`;
 }
 export function mapUnlockReason(id) {
   const u = MAP_UNLOCK_BY_ID[id];
   if (!u) return '';
-  return u.rival != null ? `For beating ${COMPUTER_NAMES[u.rival]} for the first time` : `For reaching level ${u.level}`;
+  return u.heroes != null ? `For owning ${u.heroes} heroes` : `For reaching level ${u.level}`;
 }
 
-export function unlockedHeroes() {
+// Without what the skeleton key opens.
+const earnedHeroes = () => unlockedHeroes({ earnedOnly: true });
+
+export function unlockedHeroes({ earnedOnly = false } = {}) {
   const rivals = rivalsBeaten();
-  const have = unlockedHeroNames({ level: playerLevel(), rivals, all: skeletonKeyOpen(), quests: questState(myProgress()) });
+  const have = unlockedHeroNames({ level: playerLevel(), rivals, all: !earnedOnly && skeletonKeyOpen(), quests: questState(myProgress()), given: givenHeroes(myProgress()) });
   // Heroes that aren't in the unlock order at all (added later) are open.
   for (const h of HEROES) {
     if (h && h.name && h.draftable !== false && !UNLOCK_BY_HERO[h.name] && !STARTER_HEROES.includes(h.name)) have.add(h.name);
@@ -93,8 +96,11 @@ export function earnedByQuest(name) {
   return !!(u && u.level != null && HERO_QUESTS[name] && questState(myProgress()).done.includes(name));
 }
 
+export const isBought = (name) => boughtBy(myProgress(), 'heroes').includes(name);
+
 // Why a hero unlocks: "Reached level 4" / "Beat Dimwick".
 export function unlockReason(name) {
+  if (isBought(name)) return `Yours for ${heroGold(name).toLocaleString()} gold`;
   const u = UNLOCK_BY_HERO[name];
   if (!u) return '';
   if (u.rival != null) return `For beating ${COMPUTER_NAMES[u.rival]} for the first time`;
@@ -151,8 +157,9 @@ export function pendingUnlocks() {
   HERO_UNLOCKS.forEach((u) => {
     if (!order.includes(u.hero)) order.push(u.hero);
     order.push(`quest:${u.hero}`);
-    MAP_UNLOCKS.filter((m) => (m.level != null && m.level === u.level) || (m.rival != null && m.rival === u.rival)).forEach((m) => order.push(`map:${m.map}`));
+    MAP_UNLOCKS.filter((m) => m.level != null && m.level === u.level).forEach((m) => order.push(`map:${m.map}`));
   });
+  MAP_UNLOCKS.filter((m) => m.heroes != null).forEach((m) => order.push(`map:${m.map}`));
   return order.filter((n) => have.has(n) && !seen.has(n));
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Gold } from '../gold/Gold.jsx';
 import { recordGame } from './achievementsClient.js';
 import { XP_PER_DAILY } from '../../shared/achievements.js';
 import { getSpellById } from '../spells.js';
@@ -95,6 +96,8 @@ export default function GameResults({ game, onAccount }) {
           ) : null}
         </div>
       ) : null}
+
+      {shown && shown.gold ? <div className="gold-won">+<Gold amount={shown.gold} /> gold</div> : null}
 
       {game.rivalName && !(shown && shown.notCounted) ? (
         game.conquered

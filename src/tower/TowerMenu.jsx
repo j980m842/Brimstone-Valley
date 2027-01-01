@@ -5,9 +5,10 @@ import React, { useState, useEffect } from 'react';
 import { TOWER_BOSSES, getRunSummary } from './towerState.js';
 import { openRunBattle } from '../offline/runBattle.js';
 import TowerHighScores from './TowerHighScores.jsx';
+import { MyGold } from '../gold/Gold.jsx';
 import { RunScreen, RunPanel, RunButton, RunStats, RunConfirm } from '../components/RunParts.jsx';
 
-export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, onViewTeam, onExit }) {
+export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, onViewTeam, onShop, onExit }) {
   const [summary, setSummary] = useState(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
@@ -70,6 +71,12 @@ export default function TowerMenu({ runState, onContinue, onNewRun, onAbandon, o
         ) : (
           <RunButton onClick={handleNewRun}>Start New Run</RunButton>
         )}
+      </RunPanel>
+
+      <RunPanel title="Augments">
+        <MyGold />
+        <div className="run-note">Buy stronger augments with gold you win from rivals and duels.</div>
+        <RunButton quiet onClick={onShop}>Buy Augments</RunButton>
       </RunPanel>
 
       <TowerHighScores />

@@ -10,7 +10,7 @@ import TimerPicker from '../challenge/TimerPicker.jsx';
 import { clockText } from '../../shared/challenge.js';
 import ExitButton from '../components/ExitButton.jsx';
 
-// Both players draft from the heroes of whoever has fewer unlocked.
+// Both players draft from the heroes they both have.
 const myHeroes = () => unlockedHeroList().map((h) => h.name);
 
 // "Duels": async matches against friends. Challenge someone with a link,

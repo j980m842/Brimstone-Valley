@@ -1,9 +1,9 @@
-// Trial by Fire (the guided first game) drafts from the starting heroes.
+// Trial by Fire (the guided first game) drafts from the first 14 heroes: the
+// starting ones and the next to unlock.
 import { HEROES } from '../heroes.js';
-import { STARTER_HEROES } from '../../shared/heroUnlocks.js';
+import { withLentHeroes, STARTER_HEROES } from '../../shared/heroUnlocks.js';
 
-// The 14 starting heroes everyone has (shared/heroUnlocks.js).
-export const TRIAL_HERO_NAMES = [...STARTER_HEROES];
+export const TRIAL_HERO_NAMES = withLentHeroes(STARTER_HEROES, 'grand');
 
 export const TRIAL_POOL_SIZE = TRIAL_HERO_NAMES.length;
 

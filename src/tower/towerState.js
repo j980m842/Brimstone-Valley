@@ -20,6 +20,7 @@ import { makeEmptyMain, makeReserve } from '../../shared/gameLogic.js';
 import { offerHeroes } from '../unlocks/heroOffers.js';
 import { GAME_LIMITS } from '../../shared/achievements.js';
 import { recordProgress } from '../achievements/achievementsClient.js';
+import { ownsAugment } from './augmentShop.js';
 
 // Re-export isBossLevel for convenience
 export { isBossLevel } from './towerLevels.js';
@@ -652,7 +653,7 @@ export function generateAugmentChoices(runState) {
   
   // Get 3 random augments, excluding already owned ones
   const forceUncommon = Array.isArray(runState.bossesDefeated) && runState.bossesDefeated.length > 0;
-  const choices = getRandomAugments(level, 3, ownedAugmentIds, { forceUncommonIfAllCommon: forceUncommon });
+  const choices = getRandomAugments(level, 3, ownedAugmentIds, { forceUncommonIfAllCommon: forceUncommon, owned: ownsAugment });
   
   runState.pendingAugmentChoice = choices;
   runState.pendingRecruitChoice = false;
