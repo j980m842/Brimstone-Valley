@@ -9,7 +9,7 @@
 // without a quest (players from before quests keep what they had); `done`
 // lists the heroes whose quest is finished; `foes` has the rival level each
 // open quest was given with: { hero: level }.
-import { HERO_UNLOCKS, rivalsBeatenIn, givenHeroes, heroesBefore2027, mapsBefore2027 } from './heroUnlocks.js';
+import { currentHeroName, HERO_UNLOCKS, rivalsBeatenIn, givenHeroes, heroesBefore2027, mapsBefore2027 } from './heroUnlocks.js';
 import { levelFor, totalPoints } from './achievements.js';
 import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 import { getMap } from './maps.js';
@@ -49,7 +49,7 @@ export const HERO_QUESTS = {
   Assassin: { map: 'queen', rounds: 5 }, // one target, quickly
   'Bounty Hunter': { map: 'market', gold: 28 }, // works for gold
   Prisoner: { with: ['Paladin'], cast: 10 }, // Usurp ignores Armor: Paladin is who it hunts
-  Dragon: { with: ['Warrior'], score: 115 }, // Warrior's Monster Slayer is its counter
+  'Black Dragon': { with: ['Warrior'], score: 115 }, // Warrior's Monster Slayer is its counter
   'Lightning Mage': { with: ['Drunkard'], cast: 12 }, // Special Brew pays for Zeus' Wrath
   'Fallen Angel': { map: 'omens', with: ['Angel'] }, // the one it fell from
   Knight: { map: 'queen', lostMax: 2 }, // guards a Queen
@@ -108,7 +108,7 @@ export function questLines(hero, rival) {
   if (!q) return [];
   const out = [];
   const add = (text, ok, setup = false) => out.push({ text, ok, setup });
-  const names = (g) => (Array.isArray(g.heroes) ? g.heroes : []);
+  const names = (g) => (Array.isArray(g.heroes) ? g.heroes : []).map(currentHeroName);
   const foe = `Beat ${COMPUTER_NAMES[rival]}${rival < RIVAL_COUNT ? ' or a stronger rival' : ''}`;
   add(`${foe}${q.map ? ` ${MAP_WORDS[q.map] || `on the ${getMap(q.map).name}`}` : ''}`,
     (g) => g.mode === 'cpu' && num(g.cpuLevel) >= rival && (!q.map || (g.mapId || 'grand') === q.map), true);

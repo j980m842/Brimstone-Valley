@@ -1,5 +1,6 @@
 import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 import { goldFor } from './gold.js';
+import { currentHeroName } from './heroUnlocks.js';
 // Achievements: what they are, their milestones, points and account levels.
 // Shared by the server (which saves progress for accounts) and the game
 // (which shows results after each game, for guests too).
@@ -217,7 +218,7 @@ export function addGame(progress, game) {
   if (g.won) {
     p.wins = (p.wins || 0) + 1;
     p.heroWins = p.heroWins || {};
-    const names = [...new Set((Array.isArray(g.heroes) ? g.heroes : []).slice(0, GAME_LIMITS.heroes).map(cleanName).filter(Boolean))];
+    const names = [...new Set((Array.isArray(g.heroes) ? g.heroes : []).slice(0, GAME_LIMITS.heroes).map(cleanName).map(currentHeroName).filter(Boolean))];
     for (const name of names) p.heroWins[name] = (p.heroWins[name] || 0) + 1;
   }
   if (g.score != null && Number.isFinite(Number(g.score))) {

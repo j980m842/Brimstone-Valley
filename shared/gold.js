@@ -13,7 +13,7 @@ export const GOLD_PRICES = [2000, 3000, 4000];
 // card's text changes.
 export const HERO_GROUPS = [
   ['Angel', 'Apothecary', 'Archer', 'Assassin', 'Axeman', 'Behemoth', 'Blacksmith', 'Dark Knight', 'Drunkard', 'Elder', 'Elementalist', 'Fallen Angel', 'Huntress', 'Ice Mage', 'Inn Keeper', 'Knight', 'Lancer', 'Paladin', 'Prisoner', 'Rider', 'Samurai', 'Sorceress', 'Thief', 'Time Mage', 'Troll', 'Water Golem'],
-  ['Alchemist', 'Arcane Mage', 'Battle Mage', 'Bounty Hunter', 'Cleric', 'Dark Mage', 'Dragon', 'Giant', 'Jester', 'King', 'Lightning Mage', 'Monk', 'Ninja', 'Nymph', 'Poison Mage', 'Priest', 'Prince', 'Pyro', 'Queen', 'Rock Golem', 'Rogue', 'Shield Maiden', 'Vampire', 'Warrior', 'Werewolf', 'Witch Doctor'],
+  ['Alchemist', 'Arcane Mage', 'Battle Mage', 'Bounty Hunter', 'Cleric', 'Dark Mage', 'Black Dragon', 'Giant', 'Jester', 'King', 'Lightning Mage', 'Monk', 'Ninja', 'Nymph', 'Poison Mage', 'Priest', 'Prince', 'Pyro', 'Queen', 'Rock Golem', 'Rogue', 'Shield Maiden', 'Vampire', 'Warrior', 'Werewolf', 'Witch Doctor'],
   ['Berserker', 'Bile Creature', 'Blood Golem', 'Blood Mage', 'Demon', 'Dragonling', 'Druid', 'Enchantress', 'Executioner', 'Fire Golem', 'Fire Mage', 'Geisha', 'Green Dragon', 'Iron Golem', 'Mud Golem', 'Nature Golem', 'Necromancer', 'Nephilim', 'Palace Guard', 'Reaper', 'Specter', 'Stonecased King', 'Summoner', 'Tethered Spirit', 'Tinkerer', 'Titan'],
 ];
 const PRICE_BY_HERO = Object.fromEntries(HERO_GROUPS.flatMap((names, i) => names.map((n) => [n, GOLD_PRICES[i]])));

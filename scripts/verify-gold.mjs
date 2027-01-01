@@ -86,6 +86,18 @@ try {
   await stop(server); server = await start();
   v = await call('GET', '/async/achievements');
   assert.equal(v.progress.gold, 3434); assert.deepEqual(v.progress.bought, { heroes: ['Rider'], augments: ['vampiric'] });
+  // A save from before Dragon became Black Dragon.
+  await stop(server);
+  const saveFile = fs.readdirSync(dataDir, { recursive: true }).map((f) => path.join(dataDir, String(f))).find((f) => f.endsWith('players.json'));
+  const saved = JSON.parse(fs.readFileSync(saveFile, 'utf8'));
+  Object.assign(saved[who.id].achievements, { heroWins: { Dragon: 3 }, bought: { heroes: ['Rider', 'Dragon'], augments: ['vampiric'] } });
+  fs.writeFileSync(saveFile, JSON.stringify(saved));
+  server = await start();
+  v = await call('GET', '/async/achievements');
+  assert.deepEqual([v.progress.heroWins, v.progress.bought.heroes], [{ 'Black Dragon': 3 }, ['Rider', 'Black Dragon']]);
+  assert.equal((await call('POST', '/async/achievements/buy', { hero: 'Black Dragon' })).progress.gold, 3434, 'already owned');
+  v = await call('POST', '/async/achievements/game', { game: { ...game({ heroes: ['Dragon'] }), gameId: 'goldtest-old-app:player1' } });
+  assert.equal(v.progress.heroWins['Black Dragon'], 4, 'a game from an app not yet updated');
   console.log('Server: PASS');
 
   // ---- duels ----

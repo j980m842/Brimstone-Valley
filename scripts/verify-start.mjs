@@ -57,7 +57,7 @@ assert.deepEqual(late, []);
 const src = execFileSync('git', ['show', `HEAD:shared/heroUnlocks.js`], { encoding: 'utf8' });
 const old = src.includes("'Palace Guard',\n];") ? await import(`data:text/javascript,${encodeURIComponent(src)}`) : null;
 if (old) {
-  for (const who of [{ level: 1 }, { level: 7, rivals: [1, 2, 3] }, { level: 20, rivals: [1, 4, 9], quests: { from: 4, done: ['Dragon', 'Elder'] } }, { level: 60, rivals: [12, 13] }]) {
+  for (const who of [{ level: 1 }, { level: 7, rivals: [1, 2, 3] }, { level: 20, rivals: [1, 4, 9], quests: { from: 4, done: ['Black Dragon', 'Elder'] } }, { level: 60, rivals: [12, 13] }]) {
     assert.deepEqual(new Set(heroesBefore2027(who)), old.unlockedHeroNames(who), JSON.stringify(who));
   }
   console.log('Kept heroes match the old rule');

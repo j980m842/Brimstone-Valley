@@ -178,7 +178,7 @@ export default function TestBattle() {
 
   return (
     <div style={{ padding: 12 }}>
-      <div style={{ marginBottom: 8, fontWeight: 700 }}>Test: Bile Creature, Witch Doctor, Blood Mage vs Warrior, Dragon, Arcane Mage</div>
+      <div style={{ marginBottom: 8, fontWeight: 700 }}>Test: Bile Creature, Witch Doctor, Blood Mage vs Warrior, Black Dragon, Arcane Mage</div>
       <button onClick={handleResetTestBattle} style={{ marginBottom: 8 }}>Reset Test Battle</button>
       {console.debug && console.debug('TestBattle boards', { p1Main, p1Reserve, p2Main, p2Reserve })}
       <BattlePhase

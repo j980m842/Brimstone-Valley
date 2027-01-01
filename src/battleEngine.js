@@ -2886,6 +2886,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     };
     let lifestealDamagedEnemyCount = 0;
     let bloodSuckTargetedEnemyWithBleedCount = 0;
+    let removedDebuffCount = 0;
     const moveAllBackApplied = new Set();
     const moveAllToCasterRightApplied = new Set();
     let swapWithReserveApplied = false;
@@ -3024,8 +3025,45 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       ? runtimePayload._spec.targets
       : (spellDef && spellDef.spec && Array.isArray(spellDef.spec.targets) ? spellDef.spec.targets : []);
     const projectilePlus1SeenByBoard = new Map();
+    // When Gale moves heroes, what is already queued for or recorded about them follows.
+    // The Tower's Elder Gale is left as it always was: its queued effects stay on the old tile.
+    const followMovedHeroes = (boardKey, movedTo) => {
+      if (!frontmostPerColumnTokens) return;
+      pendingCastChanges.forEach(ch => {
+        if (ch && ch.boardName === boardKey && movedTo.has(Number(ch.index))) ch.index = movedTo.get(Number(ch.index));
+      });
+      actionResults.forEach(r => {
+        if (r && r.target && r.target.boardName === boardKey && movedTo.has(Number(r.target.index))) {
+          const index = movedTo.get(Number(r.target.index));
+          r.target = { ...r.target, index };
+        }
+        ((r && r.applied && r.applied.reactions) || []).forEach(rx => {
+          if (rx && rx.ownerBoardName === boardKey && movedTo.has(Number(rx.ownerIndex))) rx.ownerIndex = movedTo.get(Number(rx.ownerIndex));
+        });
+      });
+    };
+    // Gale: only the frontmost target in each column takes the damage. Worked out
+    // before anyone moves. A redirected cast hits the hero it was redirected to.
+    const frontmostPerColumnTokens = (() => {
+      if (!(runtimePayload && runtimePayload.post && runtimePayload.post.onlyDamageFrontmostPerColumn)) return null;
+      const best = new Map();
+      const picked = new Set();
+      targetTokens.forEach((tok, i) => {
+        const ref = findTileInBoards(tok, cP1, cP2, cP3, cR1, cR2, cR3);
+        if (!ref || !ref.boardName) return;
+        if (tok && tok._redirectedMultiTarget) { picked.add(i); return; }
+        const side = String(ref.boardName).slice(0, 2);
+        const key = `${side}:${indexToColumn(Number(ref.index), side)}`;
+        const row = indexToRow(Number(ref.index), side);
+        if (!best.has(key) || row < best.get(key).row) best.set(key, { row, i });
+      });
+      best.forEach(({ i }) => picked.add(i));
+      return picked;
+    })();
 
-    targetTokens.forEach((tdesc, tidx) => {
+    targetTokens.forEach((_tdesc, tidx) => {
+      // Read at this point: an earlier target's move may have updated it.
+      const tdesc = targetTokens[tidx];
       const tref = findTileInBoards(tdesc, cP1, cP2, cP3, cR1, cR2, cR3);
       let applied = null;
       try { triggerEnemyTargetedSpeedPassives(src, tref, addLog, { spellId: castSpellId }); } catch (e) {}
@@ -3165,7 +3203,9 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         // honor optional post-condition: onlyApplyToWithEffect or onlyApplyIfHasDebuff
         const onlyIf = per.post && per.post.onlyApplyToWithEffect;
         const onlyIfHasDebuff = per.post && per.post.onlyApplyIfHasDebuff;
-        if (onlyIf) {
+        if (frontmostPerColumnTokens && !frontmostPerColumnTokens.has(tidx)) {
+          addLog && addLog(`  > No damage to ${tref && tref.boardName}[${tref && tref.index}] — not the frontmost in its column`);
+        } else if (onlyIf) {
           const has = tref && tref.tile && (tref.tile.effects || []).some(e => e && e.name === onlyIf);
           if (!has) {
             addLog && addLog(`  > Skipping target ${tref && tref.boardName}[${tref && tref.index}] — lacks effect ${onlyIf}`);
@@ -3366,6 +3406,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           if (idx !== -1) {
             const removed = tref.tile.effects[idx];
             pendingEffectRemovals.push({ type: 'removeTopDebuff', target: tref, effectName: removed && removed.name });
+            removedDebuffCount += 1;
             addLog && addLog(`  > Queued removal of top debuff ${removed && removed.name} from ${tref.boardName}[${tref.index}] due to post.removeTopDebuff`);
             try {
               const applyIfRemoved = runtimePayload && runtimePayload.post && runtimePayload.post.applyEffectIfRemoved;
@@ -4911,6 +4952,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   toSlot.spellCasts = movedCasts;
                   pruneInvalidQueuedCastsForCurrentSlot(toSlot, boardKey, toIdx);
                 } catch (e) {}
+                followMovedHeroes(boardKey, new Map([[fromIdx, toIdx]]));
                 fromSlot.hero = null;
                 fromSlot._dead = false;
                 fromSlot.effects = [];
@@ -5015,6 +5057,18 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                   } catch (e) {}
                 } catch (e) {}
                 try { recomputeModifiers(toSlot); } catch (e) {}
+              }
+              // Damage already queued, and targets still to come, follow the heroes to their new tiles.
+              const movedTo = new Map(entries.map((ent, j) => [Number(ent.fromIdx), dest[j]]));
+              followMovedHeroes(boardKey, movedTo);
+              for (let i = tidx + 1; frontmostPerColumnTokens && i < targetTokens.length; i++) {
+                const tok = targetTokens[i];
+                if (typeof tok === 'string' && tok.includes(':')) {
+                  const [b, idx] = tok.split(':');
+                  if (b === boardName && movedTo.has(Number(idx))) targetTokens[i] = `${b}:${movedTo.get(Number(idx))}`;
+                } else if (tok && typeof tok === 'object' && tok.board === boardName && movedTo.has(Number(tok.index))) {
+                  targetTokens[i] = { ...tok, index: movedTo.get(Number(tok.index)) };
+                }
               }
               if (columnMoved) postImpactOccurred = true;
               try { if (typeof onStep === 'function') onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: { type: 'moveAllBack', source: runtimePayload.source || null, column: col } }); } catch (e) {}
@@ -5327,6 +5381,16 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         const totalHeal = bloodSuckTargetedEnemyWithBleedCount * healPer;
         pendingCastChanges.push({ boardName: src.boardName, index: src.index, deltaHealth: totalHeal, amount: totalHeal, phase: 'secondary' });
         addLog && addLog(`  > Blood Suck: queued heal ${totalHeal} to ${src.boardName}[${src.index}] (${bloodSuckTargetedEnemyWithBleedCount} bleeding enemy targets)`);
+      }
+    } catch (e) {}
+
+    // Herbs: the caster heals for each negative effect removed
+    try {
+      const healPer = Number((runtimePayload && runtimePayload.post && runtimePayload.post.healCasterPerRemoved) || 0);
+      if (healPer > 0 && removedDebuffCount > 0) {
+        const totalHeal = removedDebuffCount * healPer;
+        pendingCastChanges.push({ boardName: src.boardName, index: src.index, deltaHealth: totalHeal, amount: totalHeal, phase: 'secondary' });
+        addLog && addLog(`  > Queued heal ${totalHeal} to ${src.boardName}[${src.index}] (${removedDebuffCount} negative effects removed)`);
       }
     } catch (e) {}
 
@@ -6403,6 +6467,15 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                           if (effectToApply) {
                             try { applyEffectsToTile(srcTile, [effectToApply], addLog, { boardName: srcBoardName, index: srcIndex, tile: srcTile }, { by: eff.by }); } catch (e) {}
                             try { if (typeof onStep === 'function') onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), priorityPlayer, lastAction: { type: 'effectApplied', target: { boardName: srcBoardName, index: srcIndex }, effectName: effectToApply.name } }); } catch (e) {}
+                          }
+                        }
+                        if (cfg.energyEqualToSpeed) {
+                          const gain = Math.max(0, Number(srcTile.currentSpeed != null ? srcTile.currentSpeed : (srcTile.hero && srcTile.hero.speed) || 0));
+                          if (gain > 0) {
+                            try { if (typeof onStep === 'function') onStep({ p1Board: cloneArr(cP1), p2Board: cloneArr(cP2), p3Board: cloneArr(cP3), p1Reserve: cloneArr(cR1), p2Reserve: cloneArr(cR2), p3Reserve: cloneArr(cR3), priorityPlayer, lastAction: { type: 'energyIncrement', target: { boardName: srcBoardName, index: srcIndex }, amount: gain, effectName: eff.name } }); } catch (e) {}
+                            srcTile.currentEnergy = Number(srcTile.currentEnergy != null ? srcTile.currentEnergy : (srcTile.hero && srcTile.hero.energy) || 0) + gain;
+                            clampEnergy(srcTile);
+                            addLog && addLog(`  > ${eff.name} onKill: ${srcBoardName}[${srcIndex}] gained ${gain} Energy`);
                           }
                         }
                         if (cfg.consume && srcTile.effects && Array.isArray(srcTile.effects)) {

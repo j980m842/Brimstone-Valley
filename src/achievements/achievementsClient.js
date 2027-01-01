@@ -3,6 +3,7 @@
 // Guests' progress is kept on this device only (for their level and heroes).
 import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, buyWithGold, enterSkeletonKey, setSkeletonKey } from '../online/asyncApi.js';
 import { addGame, addProgress, compareProgress } from '../../shared/achievements.js';
+import { renameHeroes } from '../../shared/heroUnlocks.js';
 import { completeQuests, questResults, keepOldHeroes } from '../../shared/heroQuests.js';
 import { buy, goldFor, heroGold, augmentGold, boughtBy } from '../../shared/gold.js';
 import { AUGMENTS } from '../tower/augments.js';
@@ -26,7 +27,8 @@ export const cachedAchievements = () => {
   const c = readJson(CACHE_KEY, null);
   if (!c || !who || c.username !== who.username || !c.view) return null;
   // Copies saved before the skeleton key could be locked have no hasKey: locked.
-  return c.view.hasKey ? c.view : { ...c.view, unlockAll: false };
+  const view = { ...c.view, progress: renameHeroes(c.view.progress) };
+  return view.hasKey ? view : { ...view, unlockAll: false };
 };
 const remember = (view) => {
   const who = getIdentity();
@@ -43,12 +45,12 @@ const START_KEY = 'bv-start-8';
 if (!readJson(START_KEY, null)) {
   writeJson(START_KEY, 1);
   const old = readJson(GUEST_KEY, null);
-  if (old && old.games) writeJson(GUEST_KEY, keepOldHeroes(old));
+  if (old && old.games) writeJson(GUEST_KEY, keepOldHeroes(renameHeroes(old)));
 }
 
 // A guest's progress on this device, with their daily challenge streak.
 export const guestProgress = () => {
-  const p = readJson(GUEST_KEY, {}) || {};
+  const p = renameHeroes(readJson(GUEST_KEY, {}) || {});
   let daily = null;
   try { daily = (dailyProgress() || {}).daily || null; } catch (e) { /* ignore */ }
   return daily ? { ...p, daily } : p;
@@ -73,7 +75,7 @@ export async function buyForGold(what) {
     return;
   }
   const [kind, id, price] = what.hero ? ['heroes', what.hero, heroGold(what.hero)] : ['augments', what.augment, augmentGold(AUGMENTS[what.augment])];
-  const saved = readJson(GUEST_KEY, {}) || {};
+  const saved = renameHeroes(readJson(GUEST_KEY, {}) || {});
   if (boughtBy(saved, kind).includes(id)) return;
   const r = buy(saved, kind, id, price);
   if (r.error) throw new Error(r.error);

@@ -1010,10 +1010,10 @@ export const SPELLS = {
   },
   benevolence: {
     id: 'benevolence', name: 'Benevolence',
-    description: 'Targets the nearest ally (not the caster) and increases their number of spell casts by 1 for their current row.',
+    description: 'Targets adjacent allies and increases their Energy by 1.',
     spec: {
-      targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }],
-      post: { increaseCastsBy: 1 },
+      targets: [{ type: 'adjacentToSelf', side: 'ally' }],
+      post: { deltaEnergy: 1 },
       animationMs: 1200
     },
     animation: 'Benevolence_2x2_4frames',
@@ -1026,13 +1026,13 @@ export const SPELLS = {
   },
   superiority: {
     id: 'superiority', name: 'Superiority',
-    description: 'Targets the enemy with the lowest Armor dealing 3 Attack Power. If the target has more Health than the caster, deal an additional 3 Attack Power.',
+    description: 'Targets the enemy with the lowest Armor dealing 3 Attack Power. If the target has more Health than the caster, deal an additional 4 Attack Power.',
     spec: {
       targets: [{ type: 'leastArmor', side: 'enemy', max: 1 }],
       formula: { type: 'attackPower', value: 3 },
       post: {
         conditionalOnCasterVsTargetHealth: {
-          lessThan: { attackPower: 6 },
+          lessThan: { attackPower: 7 },
           greaterOrEqual: { attackPower: 3 }
         }
       },
@@ -2422,7 +2422,7 @@ export const SPELLS = {
   // Inn Keeper spells
   giveAQuest: {
     id: 'giveAQuest', name: 'Give a Quest',
-    description: 'Targets the closest ally (not the caster) and applies Give A Quest. If they get a killing blow, they heal 2 and gain Iron Forge.',
+    description: 'Targets the closest ally (not the caster) and applies Give A Quest. If they get a killing blow, they gain Iron Forge and Energy equal to their Speed.',
     spec: { targets: [{ type: 'nearest', side: 'ally', max: 1, excludeSelf: true }], effects: [EFFECTS.GiveAQuest], animationMs: 1200 },
     animation: 'Elixir_2x2_4frames',
     animationPlacement: 'inplace',
@@ -2448,8 +2448,8 @@ export const SPELLS = {
 
   herbs: {
     id: 'herbs', name: 'Herbs',
-    description: 'Targets the entire ally board and removes the top negative effect.',
-    spec: { targets: [{ type: 'board', side: 'ally' }], post: { removeTopDebuff: true }, animationMs: 1200 },
+    description: 'Targets the entire ally board and removes the top negative effect. The caster heals 2 for each effect removed.',
+    spec: { targets: [{ type: 'board', side: 'ally' }], post: { removeTopDebuff: true, healCasterPerRemoved: 2 }, animationMs: 1200 },
     animation: 'Herbs_2x2_4frames',
     animationPlacement: 'inplace',
     sound: '/images/sounds/Herbs.mp3',
@@ -2734,8 +2734,8 @@ export const SPELLS = {
   // Dragon spells
   dragonFangs: {
     id: 'dragonFangs', name: 'Dragon Fangs',
-    description: 'Targets the Enemy with the highest Health and deals 4 Attack Power.',
-    spec: { targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 4 }, animationMs: 1200 },
+    description: 'Targets the Enemy with the highest Health and deals 10 Attack Power.',
+    spec: { targets: [{ type: 'highestHealth', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 10 }, animationMs: 1200 },
     animation: 'Dragon Fangs_2x2_4frames',
     animationPlacement: 'travel',
     sound: '/images/sounds/Dragon Fangs.mp3',
@@ -2748,8 +2748,8 @@ export const SPELLS = {
   // Green Dragon spells
   gale: {
     id: 'gale', name: 'Gale',
-    description: 'Targets the entire enemy board and moves them to the backmost available row.',
-    spec: { targets: [{ type: 'board', side: 'enemy' }], post: { moveAllBack: true }, animationMs: 1200 },
+    description: 'Deals 3 Attack Power to the frontmost enemy in each column and moves the entire enemy board to the backmost available row.',
+    spec: { targets: [{ type: 'board', side: 'enemy' }], formula: { type: 'attackPower', value: 3 }, post: { onlyDamageFrontmostPerColumn: true, moveAllBack: true }, animationMs: 1200 },
     animation: 'Gale_2x2_4frames',
     animationPlacement: 'inplace',
     sound: '/images/sounds/Gale.mp3',
@@ -3100,8 +3100,8 @@ export const SPELLS = {
   },
   dragonsClaw: {
     id: 'dragonsClaw', name: "Dragon's Claw",
-    description: 'Targets the Enemy with the lowest Armor and deals 3 Attack Power.',
-    spec: { targets: [{ type: 'leastArmor', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 3 }, animationMs: 1200 },
+    description: 'Targets the Enemy with the lowest Armor and deals 6 Attack Power.',
+    spec: { targets: [{ type: 'leastArmor', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 6 }, animationMs: 1200 },
     animation: 'Dragons Claw_2x2_4frames',
     animationPlacement: 'travel',
     sound: '/images/sounds/Bear Swipe.mp3',
@@ -3112,8 +3112,8 @@ export const SPELLS = {
   },
   fireBreath: {
     id: 'fireBreath', name: 'Fire Breath',
-    description: 'Column attack dealing 4 Attack Power and applies Burn (1) to affected tiles.',
-    spec: { targets: [{ type: 'column', side: 'enemy' }], formula: { type: 'attackPower', value: 4 }, effects: [EFFECTS.Burn], animationMs: 1200 },
+    description: 'Column attack dealing 6 Attack Power and applies Burn (1) to affected tiles.',
+    spec: { targets: [{ type: 'column', side: 'enemy' }], formula: { type: 'attackPower', value: 6 }, effects: [EFFECTS.Burn], animationMs: 1200 },
     animation: 'Fire Breath_2x2_4frames',
     animationPlacement: 'travel'
   },
@@ -3567,9 +3567,10 @@ export const SPELLS = {
   // Time Mage spells
   timeWarp: {
     id: 'timeWarp', name: 'Time Warp',
-    description: 'Targets the enemy with the highest Speed and applies Time Warp, decreasing Speed by 2.',
+    description: 'Targets the enemy with the highest Speed, dealing 3 Attack Power and applying Time Warp, decreasing Speed by 2.',
     spec: {
       targets: [{ type: 'highestSpeed', side: 'enemy', max: 1 }],
+      formula: { type: 'attackPower', value: 3 },
       effects: [EFFECTS.TimeWarp],
       animationMs: 1200
     },
@@ -3601,9 +3602,10 @@ export const SPELLS = {
 
   energyBlast: {
     id: 'energyBlast', name: 'Energy Blast',
-    description: 'Targets the enemy with the highest Energy, decreasing Energy by 2.',
+    description: 'Targets the enemy with the highest Energy, dealing 2 Attack Power and decreasing Energy by 2.',
     spec: {
       targets: [{ type: 'highestEnergy', side: 'enemy', max: 1 }],
+      formula: { type: 'attackPower', value: 2 },
       post: { deltaEnergy: -2 },
       animationMs: 1200
     },

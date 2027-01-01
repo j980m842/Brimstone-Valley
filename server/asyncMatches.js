@@ -26,7 +26,7 @@ import { draftActions, teamSize, tooFewForBans, pickMap, checkMarketTeam, teamCo
 import { applyMapToNewGame } from '../shared/mapSetup.js';
 import { towerBestOf, betterTowerRun, towerLevelReached, addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
 import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
-import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked, givenHeroes, withLentHeroes } from '../shared/heroUnlocks.js';
+import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked, givenHeroes, withLentHeroes, currentHeroName, renameHeroes } from '../shared/heroUnlocks.js';
 import { completeQuests, questState, keepOldHeroes } from '../shared/heroQuests.js';
 import { buy, boughtBy, heroGold, augmentGold } from '../shared/gold.js';
 import { AUGMENTS } from '../src/tower/augments.js';
@@ -63,10 +63,10 @@ export const actionsFor = (state) => (state && state.trial ? TRIAL_ACTIONS : (st
 // their Mercenary Market team (hero names) if they have a valid one.
 const HERO_NAME_SET = new Set(HEROES.map((h) => h && h.name).filter(Boolean));
 const cleanMapList = (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => MAP_IDS.includes(id)))] : null);
-const cleanMarketTeam = (v) => (Array.isArray(v) && v.length <= 10 && v.every((n) => typeof n === 'string') && checkMarketTeam(v, HERO_NAME_SET).ok ? v.slice() : null);
+const cleanMarketTeam = (v) => (Array.isArray(v) && v.length <= 10 && v.every((n) => typeof n === 'string') && checkMarketTeam(v.map(currentHeroName), HERO_NAME_SET).ok ? v.map(currentHeroName) : null);
 // The heroes a player says they have unlocked (guests' progress is only on
 // their device).
-const cleanHeroList = (v) => (Array.isArray(v) ? [...new Set(v.filter((n) => HERO_NAME_SET.has(n)))] : []);
+const cleanHeroList = (v) => (Array.isArray(v) ? [...new Set(v.map(currentHeroName).filter((n) => HERO_NAME_SET.has(n)))] : []);
 // Finished duels kept in each player's list (the newest ones).
 const HISTORY_LIMIT = 20;
 
@@ -133,6 +133,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
 
   // ---------- storage ----------
   const players = new Map(Object.entries(readJson(playersFile, {})));
+  players.forEach((p) => { if (p && p.achievements) p.achievements = renameHeroes(p.achievements); });
   const savePlayers = () => writeJson(playersFile, Object.fromEntries(players));
   // Once per account: players from when everyone started with 14 heroes keep the
   // heroes they had. (A reset account has the mark, so it starts with 8.)
@@ -765,7 +766,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       mode: COUNTING_MODES.includes(game.mode) ? game.mode : null,
       ...(typeof game.challenge === 'boolean' ? { challenge: game.challenge } : {}),
       cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(RIVAL_COUNT, Math.floor(Number(game.cpuLevel) || 0))) : null,
-      heroes: (Array.isArray(game.heroes) ? game.heroes : []).filter((n) => HERO_NAMES.has(n)),
+      heroes: (Array.isArray(game.heroes) ? game.heroes : []).map(currentHeroName).filter((n) => HERO_NAMES.has(n)),
     };
     // Hero quests the player was offered before this game.
     let after = completeQuests(before, addGame(before, clean), clean, HEROES);
@@ -1027,7 +1028,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     m.status = 'active';
     m.acceptedAt = Date.now();
     // Both draft from the heroes they both have, with some lent to fill a bigger map.
-    const [theirs, mine] = [duelHeroes(players.get(m.players.player1.id), (m.mapPrefs || {}).heroes), duelHeroes(p, cleanHeroList(prefs2.heroes))];
+    const [theirs, mine] = [duelHeroes(players.get(m.players.player1.id), cleanHeroList((m.mapPrefs || {}).heroes)), duelHeroes(p, cleanHeroList(prefs2.heroes))];
     const cast = theirs.filter((h) => mine.includes(h));
     m.state = {
       phase: 'draft',
@@ -1050,7 +1051,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     // Market only when both players have a team hired from the shared heroes.
     if (!m.trial) {
       const prefs = m.mapPrefs || {};
-      const t1 = prefs.marketTeam || null;
+      const t1 = prefs.marketTeam ? prefs.marketTeam.map(currentHeroName) : null;
       const t2 = cleanMarketTeam(prefs2.marketTeam);
       const castNames = cast.map((h) => h.name);
       const inCast = (team) => !!team && team.every((n) => castNames.includes(n));

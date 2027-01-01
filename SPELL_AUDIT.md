@@ -210,7 +210,7 @@ Nothing here was changed; each needs a decision on which one is right.
 | Row | Spell | Result | Status |
 |---|---|---|---|
 | front | Subjugation | OK | OK |
-| middle | Benevolence | OK | OK |
+| middle | Benevolence | Changed Jan 1 2027: gives adjacent allies 1 Energy (was 1 extra cast for the nearest ally). Works as described. | OK |
 | back | Superiority | Works as described. Fixed: the art (a figure or object) was turned on its side when it travelled up or down the phone screen; it now stays upright. | Fixed |
 
 ### Queen
@@ -465,9 +465,9 @@ Nothing here was changed; each needs a decision on which one is right.
 
 | Row | Spell | Result | Status |
 |---|---|---|---|
-| front | Give a Quest | OK | OK |
+| front | Herbs | OK | OK |
 | middle | Offer a Room | OK | OK |
-| back | Herbs | OK | OK |
+| back | Give a Quest | OK | OK |
 
 ### Huntress
 
@@ -533,7 +533,7 @@ Nothing here was changed; each needs a decision on which one is right.
 | middle | Dark Bolt | OK | OK |
 | back | Gravity | OK | OK |
 
-### Dragon
+### Black Dragon
 
 | Row | Spell | Result | Status |
 |---|---|---|---|
@@ -545,7 +545,7 @@ Nothing here was changed; each needs a decision on which one is right.
 
 | Row | Spell | Result | Status |
 |---|---|---|---|
-| front | Gale | OK | OK |
+| front | Gale | Changed Jan 1 2027: also deals 3 Attack Power to the frontmost enemy in each column (measured before the push). Works as described. | OK |
 | middle | Vicious Bite | Works as described. Fixed: the art (a figure or object) was turned on its side when it travelled up or down the phone screen; it now stays upright. | Fixed |
 | back | Poison Breath | OK | OK |
 

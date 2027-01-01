@@ -21,7 +21,7 @@ export const HERO_WIN_RATES = {
   "Dark Knight": 0.43,
   "Dark Mage": 0.5,
   "Demon": 0.52,
-  "Dragon": 0.52,
+  "Black Dragon": 0.52,
   "Dragonling": 0.55,
   "Druid": 0.47,
   "Drunkard": 0.58,

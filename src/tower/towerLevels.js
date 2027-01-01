@@ -409,6 +409,32 @@ export const BOSS_SPELLS = {
     }
   },
 
+  // Tower versions of hero spells, with their own numbers so that balancing the
+  // heroes leaves the Tower alone. Only the art and sound are shared.
+  towerEmberBreath: {
+    ...SPELLS.fireBreath,
+    id: 'towerEmberBreath',
+    name: 'Ember Breath',
+    description: 'Column attack dealing 4 Attack Power and applies Burn (1) to affected tiles.',
+    spec: { targets: [{ type: 'column', side: 'enemy' }], formula: { type: 'attackPower', value: 4 }, effects: [EFFECTS.Burn], animationMs: 1200 }
+  },
+
+  towerWhelpsClaw: {
+    ...SPELLS.dragonsClaw,
+    id: 'towerWhelpsClaw',
+    name: "Whelp's Claw",
+    description: 'Targets the Enemy with the lowest Armor and deals 3 Attack Power.',
+    spec: { targets: [{ type: 'leastArmor', side: 'enemy', max: 1 }], formula: { type: 'attackPower', value: 3 }, animationMs: 1200 }
+  },
+
+  towerElderGale: {
+    ...SPELLS.gale,
+    id: 'towerElderGale',
+    name: 'Elder Gale',
+    description: 'Targets the entire enemy board and moves them to the backmost available row.',
+    spec: { targets: [{ type: 'board', side: 'enemy' }], post: { moveAllBack: true }, animationMs: 1200 }
+  },
+
   // Level 30 Dragon Boss
   level30DragonFangs: {
     ...SPELLS.dragonFangs,
@@ -833,7 +859,7 @@ export const BOSSES = {
       spells: {
         front: { id: 'viciousBite', cost: 2, casts: 5 },
         middle: { id: 'poisonBreath', cost: 2, casts: 4 },
-        back: { id: 'gale', cost: 3, casts: 3 }
+        back: { id: 'towerElderGale', cost: 3, casts: 3 }
       },
       passives: [EFFECTS.Poison],
       augments: ['keenStrikeII', 'poisonSpellsAll', 'randomAugment', 'randomAugment', 'randomAugment']

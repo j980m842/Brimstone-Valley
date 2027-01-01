@@ -298,6 +298,7 @@ function estimateIncomingThreat(hero, tileIndex, isP2, enemyBoard = [], enemyRes
     const isEligible = (!post.onlyApplyIfHasDebuff || targetEffects.some(effect => effect?.kind === 'debuff'))
       && (!post.onlyApplyToWithEffect || targetEffects.some(effect => effect?.name === post.onlyApplyToWithEffect));
     if (!isEligible) return;
+    if (post.onlyDamageFrontmostPerColumn && !isFrontmostInItsColumn({ board: targetSide, index: tileIndex }, targets)) return;
 
     let baseValue = getFormulaBaseValue(formula, casterSpellPower, enemyHero, targetRef);
     const conditionalBranch = getConditionalDamageBranch(post, enemyTile, targetRef);
@@ -406,6 +407,13 @@ const getResolvedTargetGroups = (targets, casterRef, boards, options) => {
 const getBoardForTarget = (boards, board) => board === 'p1'
   ? boards.p1Board
   : (board === 'p2' ? boards.p2Board : boards.p3Board);
+
+// Gale only damages the frontmost target in each column.
+const isFrontmostInItsColumn = (token, tokens) => {
+  const col = indexToColumn(token.index, token.board);
+  const row = indexToRow(token.index, token.board);
+  return !(tokens || []).some(t => t && t.board === token.board && indexToColumn(t.index, t.board) === col && indexToRow(t.index, t.board) < row);
+};
 
 const getTargetReference = (boards, token) => {
   const tile = getBoardForTarget(boards, token?.board)?.[token?.index];
@@ -518,7 +526,8 @@ function estimateSpellValue(spell, tileIndex, isP2, enemyBoard = [], enemyReserv
       const targetHasDebuff = targetEffects.some(effect => effect?.kind === 'debuff');
       const requiredEffect = post.onlyApplyToWithEffect;
       const isEligible = (!post.onlyApplyIfHasDebuff || targetHasDebuff)
-        && (!requiredEffect || targetEffects.some(effect => effect?.name === requiredEffect));
+        && (!requiredEffect || targetEffects.some(effect => effect?.name === requiredEffect))
+        && (!post.onlyDamageFrontmostPerColumn || isFrontmostInItsColumn(token, group));
       const isCorpse = !!targetRef.tile._dead || getRuntimeHealth(targetRef.tile) <= 0;
 
       if (useAdvancedSpellEvaluation && post.raiseDeadToHeroId && isCorpse) {
@@ -596,6 +605,7 @@ function estimateSpellValue(spell, tileIndex, isP2, enemyBoard = [], enemyReserv
           ? getRemovedEffectValue(removed, targetRef.tile, evaluationOptions)
           : getEffectScore(removed);
       }
+      if (post.healCasterPerRemoved && targetHasDebuff) totalImpact += Number(post.healCasterPerRemoved);
       if (post.removeTopPositiveEffect) {
         const removed = targetEffects.find(effect => effect?.kind === 'buff');
         totalImpact += useAdvancedSpellEvaluation
@@ -1216,9 +1226,17 @@ function estimateLegacySpellValue(spell, tileIndex, isP2, enemyBoard = [], enemy
         // Board-wide effects (like gale's moveAllBack) - targets all heroes on the main board only
         // Also handles spells like Truth that only affect enemies with debuffs
         // And spells like Assassinate that only affect enemies with specific effects
-        boardToCheck.forEach(tile => {
+        const boardSideChecked = (side === 'enemy') === !!isP2 ? 'p1' : 'p2';
+        const aliveTokens = boardToCheck.map((tile, index) => (isTileAlive(tile) ? { board: boardSideChecked, index } : null)).filter(Boolean);
+        boardToCheck.forEach((tile, tileIdx) => {
           if (isTileAlive(tile)) {
             const tileEffects = tile.effects || tile.hero?.effects || [];
+            if (spec.post && spec.post.onlyDamageFrontmostPerColumn) {
+              if (!damageTargets) damageTargets = [];
+              if (isFrontmostInItsColumn({ board: boardSideChecked, index: tileIdx }, aliveTokens)) pushTargetRef(damageTargets, createTargetRef(tile, -1, side));
+              pushTargetRef(affectedTargets, createTargetRef(tile, -1, side));
+              return;
+            }
             
             // Check if spell only applies to targets with debuffs (like Truth)
             const onlyIfHasDebuff = spec.post && spec.post.onlyApplyIfHasDebuff;
@@ -1350,6 +1368,9 @@ function estimateLegacySpellValue(spell, tileIndex, isP2, enemyBoard = [], enemy
       }
       if (post.healIfRemoved && typeof post.healIfRemoved.amount === 'number') {
         totalImpact += Number(post.healIfRemoved.amount || 0) * effectTargets.length;
+      }
+      if (post.healCasterPerRemoved) {
+        totalImpact += Number(post.healCasterPerRemoved || 0) * effectTargets.length;
       }
       if (post.healCasterIfRemoved) {
         totalImpact += Number(post.healCasterIfRemoved || 0);

@@ -21,7 +21,7 @@ function makeTile(hero, effects = [], passives = []) {
 
 async function run() {
   const dragon = makeTile(
-    { id: 'dragonID', name: 'Dragon', armor: 0, speed: 1, spellPower: 0 },
+    { id: 'dragonID', name: 'Black Dragon', armor: 0, speed: 1, spellPower: 0 },
     [EFFECTS.Armor, EFFECTS.SpeedUp, EFFECTS.Strength],
     [EFFECTS.DragonScales]
   );

@@ -79,7 +79,7 @@ buffing itself as Grower.
 | Dark Knight | Tank, Armor breaker, Effect payoff M (Armor) | Single-target F, Projectile B, Damage over time B, Debuffer B |
 | Dark Mage | Armor breaker, Single-target F, M, Whole board B | Sustain F |
 | Demon | Retaliator M | Single-target F, Sustain F, Armor breaker B, Debuffer B, Spell Power changer B, Back-row reach B |
-| Dragon | Tank | Single-target F, M, Row / column B, Damage over time B |
+| Black Dragon | Tank | Single-target F, M, Row / column B, Damage over time B |
 | Dragonling | Grower (Dragon Year stacks) | Tank, Sustain, Row / column F, M |
 | Drunkard | Energy giver B (back-row allies), Slower F | Single-target F, M, Debuffer F |
 | Druid | Healer B | Single-target F, M, Damage over time M, Debuffer M, Buffer B |
@@ -92,13 +92,13 @@ buffing itself as Grower.
 | Fire Mage | Projectile F, Row / column F (splash), Damage over time F, M, Whole board B | Debuffer F, M, Single-target M |
 | Geisha | Fast, Mover F, Slower M (fewer casts), Single-target B | Single-target M, Damage over time B, Debuffer B, Back-row reach B |
 | Giant | Tank, Protector M (Taunt) | Row / column F, Armor breaker F, Slower F, Projectile M, Retaliator B (Hard Fall) |
-| Green Dragon | Tank, Mover F, Damage over time M, B | Single-target M, Debuffer M, B, Row / column B |
+| Green Dragon | Tank, Mover F, Damage over time M, B | Row / column F, B, Single-target M, Debuffer M, B |
 | Huntress | Untargetable F (self), Projectile M, Planner | Grower F (+2 Spell Power), Projectile B, Damage over time B |
 | Ice Mage | Row / column F, Single-target M, Whole board B | Slower, Debuffer |
-| Inn Keeper | Healer M, Cleanser B (whole team) | Buffer F (Quest) |
+| Inn Keeper | Healer M, Cleanser F (whole team) | Sustain F (Herbs), Buffer B (Quest) |
 | Iron Golem | Tank, Grower (Armor builds up) | Single-target F, B, Armor breaker M, Debuffer M |
 | Jester | Utility F (copies the enemy's last spell), Single-target B (sacrifices an ally for 25 damage) | Single-target M |
-| King | Tank, Buffer M (extra casts) | Single-target B |
+| King | Tank, Energy giver M (adjacent allies) | Single-target B |
 | Knight | Tank, Retaliator M | Projectile F, Mover F, Slower B, Debuffer B |
 | Lancer | Single-target F | Row / column M, Back-row reach B, Damage over time B |
 | Lightning Mage | Row / column F (nearest 3), Single-target M, Whole board B (10 damage) | Damage over time M (Static Shock) |
@@ -129,7 +129,7 @@ buffing itself as Grower.
 | Summoner | Reserve user F, Grower F (bigger board), Reviver M (Minion) | Buffer M, Healer B (minions) |
 | Tethered Spirit | Energy giver P (self), Protector B (Void Shield) | Untargetable F (Fade on an ally), Healer M, Mover M |
 | Thief | Fast, Dispeller M (steals), Single-target B | Single-target F |
-| Time Mage | Slower F, Fast M (Haste), Energy drainer B | Buffer M |
+| Time Mage | Slower F, Fast M (Haste), Energy drainer B | Buffer M, Single-target F, B |
 | Tinkerer | Utility F (mines), Damage over time M (Turret), Armor breaker B (gives an ally Armor-ignoring) | Buffer B |
 | Titan | Tank, Mover M, Whole board B | Single-target F, Whole board M |
 | Troll | Tank, Single-target F, Armor breaker F, Sustain M (heals 5) | Debuffer F, Utility B (Pay The Toll) |

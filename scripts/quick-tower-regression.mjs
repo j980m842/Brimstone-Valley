@@ -46,16 +46,14 @@ async function testKingsBenevolence() {
   p1[1] = tile(allyA, { currentEnergy: 0 });
   p1[7] = tile(allyB, { currentEnergy: 0 });
 
-  const beforeA = allyA.spells?.middle?.casts ?? 0;
-  const beforeB = allyB.spells?.middle?.casts ?? 0;
-
-  const { result } = await runRound({ p1Board: p1, p2Board: p2 });
-
-  const afterA = result.p1Board[1]?._castsRemaining?.middle;
-  const afterB = result.p1Board[7]?._castsRemaining?.middle;
+  const given = [];
+  await runRound({ p1Board: p1, p2Board: p2 }, (state) => {
+    const a = state?.lastAction;
+    if (a?.type === 'effectPulse' && a.action === 'energy' && a.target?.boardName === 'p1Board') given.push(`${a.target.index}:${a.amount}`);
+  });
   return {
-    pass: afterA === beforeA + 1 && afterB === beforeB + 1,
-    details: { beforeA, afterA, beforeB, afterB }
+    pass: given.includes('1:1') && given.includes('7:1'),
+    details: { given }
   };
 }
 

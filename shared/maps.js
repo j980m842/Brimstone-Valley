@@ -135,7 +135,7 @@ export const HERO_PRICES = {
   "Dark Knight": 3,
   "Dark Mage": 5,
   "Demon": 6,
-  "Dragon": 6,
+  "Black Dragon": 6,
   "Dragonling": 6,
   "Druid": 4,
   "Drunkard": 7,

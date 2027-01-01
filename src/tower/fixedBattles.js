@@ -97,7 +97,7 @@ export const TOWER_FIXED_BATTLES = {
     dialogue: [
       { speaker: 'Titan', side: 'right', text: 'No one has cleared this floor. No one. This is the pinnacle of the animal kingdom, and the wall still stands.' },
       { speaker: 'Vampire', side: 'right', text: 'And if they are exceptional, we drain exceptional blood.' },
-      { speaker: 'Dragon', side: 'right', text: 'The boss promised me challengers, not tourists. Do not disappoint me.' },
+      { speaker: 'Black Dragon', side: 'right', text: 'The boss promised me challengers, not tourists. Do not disappoint me.' },
       { speaker: 'Werewolf', side: 'right', text: 'They climb this high, they are prey worth the sprint.' },
       { speaker: 'Green Dragon', side: 'right', text: 'I will soften them. You can fight over the leftovers.' },
       { speaker: 'Giant', side: 'right', text: 'Leftovers are still crunchy.' }

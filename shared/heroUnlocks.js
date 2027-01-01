@@ -3,6 +3,28 @@
 // for the first time. Shared by the game and the server.
 import { teamSize } from './maps.js';
 
+// Heroes who were renamed. Saved progress from before still says the old name:
+// it's turned into the new one wherever it's read.
+const RENAMED = { Dragon: 'Black Dragon' }; // January 2027
+export const currentHeroName = (name) => (Object.hasOwn(RENAMED, name) ? RENAMED[name] : name);
+const currentNames = (list) => (Array.isArray(list) ? [...new Set(list.map(currentHeroName))] : list);
+export function renameHeroes(progress) {
+  if (!progress || typeof progress !== 'object') return progress;
+  const p = { ...progress };
+  if (p.heroWins) {
+    p.heroWins = {};
+    for (const [name, n] of Object.entries(progress.heroWins)) p.heroWins[currentHeroName(name)] = (p.heroWins[currentHeroName(name)] || 0) + n;
+  }
+  if (p.bought) p.bought = { ...p.bought, ...(p.bought.heroes ? { heroes: currentNames(p.bought.heroes) } : {}) };
+  if (p.kept) p.kept = currentNames(p.kept);
+  if (p.quests) {
+    p.quests = { ...p.quests };
+    if (p.quests.done) p.quests.done = currentNames(p.quests.done);
+    if (p.quests.foes) p.quests.foes = Object.fromEntries(Object.entries(p.quests.foes).map(([name, v]) => [currentHeroName(name), v]));
+  }
+  return p;
+}
+
 export const STARTER_HEROES = ['Warrior', 'Drunkard', 'Archer', 'Ice Mage', 'Paladin', 'Palace Guard', 'Apothecary', 'Angel'];
 
 // Everyone else, in the order they unlock.
@@ -10,7 +32,7 @@ const ORDER = [
   'Fire Mage', 'Lancer', 'Cleric', 'Alchemist', 'Poison Mage', 'Thief',
   'Dragonling', 'Axeman', 'Inn Keeper', 'Berserker', 'Elementalist', 'Blacksmith',
   'Elder', 'Time Mage', 'Tinkerer', 'Behemoth', 'Assassin', 'Water Golem',
-  'Bounty Hunter', 'Prisoner', 'Arcane Mage', 'Dragon', 'Lightning Mage', 'Troll',
+  'Bounty Hunter', 'Prisoner', 'Arcane Mage', 'Black Dragon', 'Lightning Mage', 'Troll',
   'Fallen Angel', 'Knight', 'Dark Knight', 'Sorceress', 'Nymph', 'Dark Mage',
   'Vampire', 'Shield Maiden', 'Priest', 'Druid', 'Pyro', 'Werewolf',
   'Prince', 'Monk', 'Giant', 'Queen', 'Jester', 'Rock Golem',

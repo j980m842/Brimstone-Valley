@@ -8,7 +8,7 @@ import { cachedAchievements, guestProgress, myProgress, isSignedIn, skeletonKeyO
 import { beatenLevels, LADDER_EVENT } from '../ai/rivalLadder.js';
 import { levelFor, totalPoints } from '../../shared/achievements.js';
 import { COMPUTER_NAMES } from '../../shared/dailyChallenges.js';
-import { unlockedHeroNames, givenHeroes, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, STARTER_MAPS, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
+import { currentHeroName, unlockedHeroNames, givenHeroes, rivalsBeatenIn, HERO_UNLOCKS, UNLOCK_BY_HERO, STARTER_HEROES, STARTER_MAPS, unlockedMapIds, MAP_UNLOCKS, MAP_UNLOCK_BY_ID } from '../../shared/heroUnlocks.js';
 import { boughtBy, heroGold } from '../../shared/gold.js';
 import { MAP_IDS } from '../../shared/maps.js';
 import { HERO_QUESTS, activeQuests, questState, questRival, questLines, questSetup } from '../../shared/heroQuests.js';
@@ -144,7 +144,7 @@ export function pendingUnlocks() {
     writeSeen(all);
     return [];
   }
-  const seen = new Set(all[key]);
+  const seen = new Set(all[key].map((n) => (n.startsWith('quest:') ? `quest:${currentHeroName(n.slice(6))}` : currentHeroName(n))));
   // Maps were added after heroes: a player seen before then gets the maps
   // they already have without a screen for each.
   if (![...seen].some((n) => n.startsWith('map:'))) {

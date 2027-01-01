@@ -68,7 +68,7 @@ export const EFFECTS = {
     name: 'Dragon Scales', kind: 'passive', duration: 'permanent',
     lockArmorFromEffects: true,
     lockSpeedFromEffects: true,
-    description: "Passive: Dragon's Armor and Speed ignore effect-based modifiers but still scale with augments."
+    description: "Passive: Black Dragon's Armor and Speed ignore effect-based modifiers but still scale with augments."
   },
   // Dragon Year: applied to caster on spell cast by Dragonling via spell post hook.
   // Increases Spell Power by 2 and Armor by 1 for a short duration.
@@ -133,8 +133,8 @@ export const EFFECTS = {
     image: '/images/effects/Give A Quest.webp',
     kind: 'buff',
     duration: 'permanent',
-    onKill: { heal: 2, applyEffect: 'IronForge' },
-    description: 'When this hero gets a killing blow, heal 2 and gain Iron Forge.'
+    onKill: { applyEffect: 'IronForge', energyEqualToSpeed: true },
+    description: 'When this hero gets a killing blow, gain Iron Forge and Energy equal to their Speed.'
   },
   SentryPyre: { name: 'Sentry Pyre', kind: 'neutral', duration: 4, trigger: 'onRoundStart', spellSpec: { targets: [{ type: 'projectile', side: 'enemy' }], formula: { type: 'attackPower', value: 2 } }, description: 'At the start of each round, fires a projectile for 2 damage at a random enemy for 4 rounds.' },
   ScavengedInsight: { name: 'Scavenged Insight', kind: 'buff', duration: 2, modifiers: { spellPower: 1 }, description: 'Grants +1 Spell Power for 2 rounds.' },
