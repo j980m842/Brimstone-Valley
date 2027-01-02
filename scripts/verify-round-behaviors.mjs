@@ -4,6 +4,7 @@ import { BOSSES, BOSS_SPELLS } from '../src/tower/towerLevels.js';
 import { BOSS_MINIONS, createMinion } from '../src/tower/bossMinions.js';
 import { HEROES } from '../src/heroes.js';
 import { traceLines, drawStep, iconSpots } from '../src/battle/roundTraces.js';
+import { castNotes, noteText } from '../src/battle/castNotes.js';
 import { makeEmptyMain, makeReserve } from '../shared/gameLogic.js';
 
 function clone(value) {
@@ -334,6 +335,47 @@ function testTowerKeepsItsOwnSpells() {
 
 // The lines left on the board: how each spell is marked, what it raised, and
 // where a shot that hits nobody ends.
+// The battle log says what got in a spell's way.
+async function testCastNotes() {
+  const play = async (id, slot, tile, foes) => {
+    const p1Board = makeEmptyMain('p1'), p2Board = makeEmptyMain('p2');
+    const quietHero = (h) => Object.assign(heroById(h, { castsBySlot: { front: 0, middle: 0, back: 0 } }), { speed: 0, passives: [] });
+    p1Board[tile].hero = heroById(id, { castsBySlot: { front: 0, middle: 0, back: 0, [slot]: 1 } });
+    p1Board[tile].currentEnergy = 9;
+    foes.forEach(([i, hero, effect, armor]) => {
+      p2Board[i].hero = quietHero(hero);
+      if (armor != null) p2Board[i].hero.armor = armor;
+      if (effect) p2Board[i].effects = [clone(effect)];
+    });
+    let notes = null;
+    await executeRound({ p1Board, p2Board, p1Reserve: makeReserve('p1'), p2Reserve: makeReserve('p2'), addLog: () => {}, priorityPlayer: 'player1', roundNumber: 1 }, {
+      quiet: true, castDelayMs: 0, reactionDelayMs: 0, postCastDelayMs: 0, speedMultiplier: 100, rowBasicAttackWhenSlotEmpty: false,
+      onStep: (st) => {
+        const a = st.lastAction || {};
+        if (a.type !== 'cast' || notes) return;
+        const tileAt = (t) => { const b = String(t.boardName || t.board); return b.startsWith('p1') ? st.p1Board[t.index] : st.p2Board[t.index]; };
+        notes = castNotes(a, (t) => ({ name: t.heroName || tileAt(t).hero.name }), tileAt).map(noteText).join('; ');
+      },
+    });
+    return notes;
+  };
+  const details = {
+    blocked: await play('alchemistID', 'back', 0, [[0, 'jesterID', EFFECTS.Defend], [1, 'knightID']]),
+    armor: await play('axemanID', 'middle', 1, [[0, 'knightID', null, 40]]),
+    missed: await play('axemanID', 'middle', 7, [[3, 'knightID']]),
+    shield: await play('axemanID', 'middle', 1, [[0, 'knightID', EFFECTS.VoidShield, 0]]),
+    clear: await play('axemanID', 'middle', 1, [[0, 'knightID', null, 0]]),
+  };
+  const want = {
+    blocked: "Blocked by Jester's Defend; Knight was safe behind the block",
+    armor: 'Knight took no damage: Armor stopped all of it',
+    missed: 'Nobody was in the way',
+    shield: 'Void Shield took 1 off what Knight took',
+    clear: '',
+  };
+  return { passed: Object.keys(want).every((k) => details[k] === want[k]), details };
+}
+
 async function testRoundTraces() {
   const play = async (id, slot, tile, foes, health) => {
     const p1Board = makeEmptyMain('p1'), p2Board = makeEmptyMain('p2');
@@ -405,8 +447,9 @@ async function main() {
   const tower = testTowerKeepsItsOwnSpells();
 
   const lines = await testRoundTraces();
+  const notes = await testCastNotes();
 
-  const allPassed = quickness.passed && reap.passed && smolder.passed && innKeeper.passed && timeMage.passed && gale.passed && king.passed && dragon.passed && tower.passed && lines.passed;
+  const allPassed = quickness.passed && reap.passed && smolder.passed && innKeeper.passed && timeMage.passed && gale.passed && king.passed && dragon.passed && tower.passed && lines.passed && notes.passed;
 
   console.log('Quickness post-spend targeting:', quickness.passed ? 'PASS' : 'FAIL');
   console.log('  Details:', JSON.stringify(quickness.details));
@@ -437,6 +480,9 @@ async function main() {
 
   console.log('Round lines and marks:', lines.passed ? 'PASS' : 'FAIL');
   console.log('  Details:', JSON.stringify(lines.details));
+
+  console.log('What changed a spell, in the log:', notes.passed ? 'PASS' : 'FAIL');
+  console.log('  Details:', JSON.stringify(notes.details));
 
   if (!allPassed) {
     console.log('\n--- Debug excerpts ---');

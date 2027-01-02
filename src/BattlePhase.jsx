@@ -769,6 +769,7 @@ import { executeRound } from './battleEngine';
 import { indexToColumn, indexToRow, columnIndicesForBoard } from './targeting';
 import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport, isPhoneViewport } from './phoneLayout.js';
 import { useFitTileSize } from './useFitTileSize.js';
+import { castNotes, survivedNote } from './battle/castNotes.js';
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
 import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, useSpellTraces, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS, getTowerFastPlay, setTowerFastPlay } from './playbackSettings.js';
@@ -1398,10 +1399,9 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
       values: (a.values || []).map(x => ({ who: at(a.board, x.index), v: x.v })),
       tied: (a.tied || []).map(i => at(a.board, i)),
       skipped: (a.skipped || []).map(x => ({ who: at(a.board, x.index), why: x.why })),
-      picked: (a.picked || []).map(t => at(t.board, t.index)),
+      picked: (a.picked || []).map(tokenWho),
     } : null));
-    const redirects = ((why.aim && why.aim.redirects) || []).map(r => ({ from: at(r.from.board, r.from.index), to: at(r.to.board, r.to.index), by: r.by || null }));
-    return { order, aim, redirects };
+    return { order, aim };
   };
   const appendCombatEntriesForAction = useCallback((action) => {
     if (!action || !(showCombatLog || usePortrait)) return;
@@ -1432,6 +1432,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     const objPassives = (tile) => (tile?.hero?.passives || []).filter(p => p && typeof p === 'object');
     const mentions = (obj, name) => { try { return JSON.stringify(obj).toLowerCase().includes(String(name).toLowerCase()); } catch (e) { return false; } };
 
+    (action.survived || []).forEach(n => logCombat({ type: 'survived', note: survivedNote(n) }));
     if (action.type === 'preCast') {
       preCastPulsesRef.current = [];
       afterCastRef.current = false;
@@ -1486,6 +1487,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
         spell: spellDef?.name || action.spellId || 'a spell',
         aim: spellDef?.aimText || aimPhrase(spellDef?.spec?.targets?.[0]),
         note: moveKey ? MOVE_NOTES[moveKey] : null,
+        notes: castNotes(action, tokenWho, t => snapTile({ ...t, boardName: t.boardName || t.board })),
         detail: castDetail(action.why),
         targets: results.filter(r => r && r.target).map(r => {
           const t = snapTile(r.target);
@@ -3625,6 +3627,8 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   useEffect(() => {
     if (!autoPlay || hasStartedRef.current) return;
     if (!trialIntroDone) return; // Trial by Fire: wait until the rounds are explained
+    // Opens with a move phase (the Tower): the first round follows the moves.
+    if (gameState && gameState.phase === 'movement') { hasStartedRef.current = true; return; }
     if (!gameState || gameState.phase !== 'battle' || gameState.lastAction) return;
     
     hasStartedRef.current = true;

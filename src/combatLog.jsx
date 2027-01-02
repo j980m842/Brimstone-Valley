@@ -147,7 +147,7 @@ export function reduceCombatLog(entries, event) {
           targets.push({ who, dmg: 0, heal: 0, effects: [], held: [...new Set(effects || [])], armor });
         }
       });
-      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, note: event.note || null, detail: event.detail || null, targets, open: true });
+      return push(closed, { kind: 'cast', caster: event.caster, spell: event.spell, aim: event.aim || null, note: event.note || null, notes: event.notes || [], detail: event.detail || null, targets, open: true });
     }
 
     case 'castDone': {
@@ -231,6 +231,9 @@ export function reduceCombatLog(entries, event) {
 
     case 'defeated':
       return push(entries, { kind: 'defeated', who: event.who });
+
+    case 'survived':
+      return push(entries, { kind: 'survived', note: event.note });
 
     case 'summoned':
       return push(entries, { kind: 'summoned', who: event.who, minions: event.minions });
@@ -323,6 +326,15 @@ function joinWith(items, render, sep = ', ') {
     out.push(<React.Fragment key={i}>{render(item, i)}</React.Fragment>);
   });
   return out;
+}
+
+// One note from castNotes.js.
+function NoteParts({ parts }) {
+  return <>{parts.map((p, i) => (typeof p === 'string' ? <React.Fragment key={i}>{p}</React.Fragment> : p.fx ? <Fx key={i} name={p.fx} owner={p.who} /> : <Who key={i} who={p.who} />))}</>;
+}
+function CastNotes({ entry }) {
+  if (!entry.notes || !entry.notes.length) return null;
+  return <div className="cl-notes">{entry.notes.map((n, i) => <div key={i} className="cl-note"><NoteParts parts={n} />.</div>)}</div>;
 }
 
 function CastTarget({ t, entry }) {
@@ -420,8 +432,7 @@ function OrderLine({ order }) {
 }
 function AimLine({ a }) {
   if (!a) return null;
-  if (a.forcedBy === 'Taunt') return <div className="cl-why-line" style={{ color: C.muted }}>Target: forced onto {listWho(a.picked)} by Taunt.</div>;
-  if (a.forcedBy === 'redirect') return <div className="cl-why-line" style={{ color: C.muted }}>Target: pulled onto {listWho(a.picked)} (it draws spells that hit more than one hero).</div>;
+  // Taunt, Protective Growth and Loyalty are told in the spell's notes.
   if (!a.values || !a.values.length) return null;
   const word = a.dir === 'max' ? (/Health|Armor|Speed|Energy/.test(a.label) ? 'highest' : 'most') : (/Health|Armor|Speed|Energy/.test(a.label) ? 'lowest' : 'fewest');
   return (
@@ -443,15 +454,11 @@ function RobustCast({ entry }) {
   const d = entry.detail || {};
   const maths = entry.targets.flatMap(t => (t.math || []).map((m, i) => <MathLine key={`${t.who.side}${t.who.name}${i}`} who={t.who} m={m} />));
   const aims = (d.aim || []).filter(Boolean);
-  const redirects = d.redirects || [];
-  if (!d.order && !aims.length && !redirects.length && !maths.length) return null;
+  if (!d.order && !aims.length && !maths.length) return null;
   return (
     <div className="cl-why">
       <OrderLine order={d.order} />
       {aims.map((a, i) => <AimLine key={i} a={a} />)}
-      {redirects.map((r, i) => (
-        <div key={`r${i}`} className="cl-why-line" style={{ color: C.muted }}><Who who={r.from} /> was protected; <Who who={r.to} /> was hit instead{r.by ? ` (${r.by})` : ''}.</div>
-      ))}
       {maths}
     </div>
   );
@@ -467,9 +474,10 @@ function ExpandedEntry({ entry }) {
       <div className="cl-line">
         <Who who={entry.caster} /> <span style={{ color: C.muted }}>cast</span> <SpellName entry={entry} strong />
         {entry.aim ? <span className="cl-aim">{` ${entry.aim}`}</span> : null}
-        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : ((entry.note || entry.open) ? null : <span style={{ color: C.muted }}>: no effect</span>)}
+        {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : ((entry.note || entry.open || (entry.notes && entry.notes.length)) ? null : <span style={{ color: C.muted }}>: no effect</span>)}
         {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
       </div>
+      <CastNotes entry={entry} />
       <RobustCast entry={entry} />
       <Reactions entry={entry} />
     </div>
@@ -510,6 +518,7 @@ export function CombatLogLine({ entry, expanded = false }) {
           {entry.aim ? <span className="cl-aim cl-aim-quiet">{` ${entry.aim}`}</span> : null}
           {shown.length ? <>: {joinWith(shown, t => <CastTarget t={t} entry={entry} />)}</> : null}
           {entry.note ? <span style={{ color: C.muted }}>{shown.length ? `; ${entry.note}` : `: ${entry.note}`}</span> : null}
+          <CastNotes entry={entry} />
           <RobustCast entry={entry} />
           <Reactions entry={entry} />
         </div>
@@ -550,6 +559,8 @@ export function CombatLogLine({ entry, expanded = false }) {
           <Who who={entry.who} />: <Fx name={entry.effect || 'effect'} owner={entry.who} /> <span style={{ color: C.muted }}>triggered</span>
         </div>
       );
+    case 'survived':
+      return <div className="cl-line cl-note"><NoteParts parts={entry.note} />.</div>;
     case 'defeated':
       return <div className="cl-line cl-defeated"><Who who={entry.who} /> was defeated</div>;
     case 'summoned':

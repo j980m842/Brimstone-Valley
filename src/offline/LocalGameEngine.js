@@ -750,7 +750,12 @@ class LocalGameEngine {
       this.pendingMovementStart = false;
       
       if (this.gameState.movementPhase) delete this.gameState.movementPhase;
-      
+
+      // Tower battles open with a move phase.
+      if (this.gameState.phase === 'movement') {
+        this._startMovementPhase();
+        return;
+      }
       this._emit('gameState', { ...this.gameState });
     } catch (error) {
       console.error('[LocalGameEngine] Error setting test state:', error);

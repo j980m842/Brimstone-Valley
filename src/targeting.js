@@ -396,10 +396,13 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
   // its target was chosen (for the detailed combat log).
   const explainOut = (options && Array.isArray(options.explain)) ? options.explain : null;
   const tokenSide = (b) => (String(b).startsWith('p1') ? 'p1' : (String(b).startsWith('p2') ? 'p2' : 'p3'));
+  const heroNameAt = (board, index) => { const t = (getBoardArr(board) || [])[index]; return (t && t.hero && t.hero.name) || null; };
   const explainDescriptor = (desc, picked) => {
     const side = desc.side || 'enemy';
     const targetSide = resolveSide(side) || casterSide;
-    const entry = { type: desc.type || 'projectile', side, board: targetSide, picked: picked.map(t => ({ board: tokenSide(t.board), index: t.index })) };
+    // Named now: the spell may move them before the log is written.
+    const named = (board, index) => ({ board: tokenSide(board), index, heroName: heroNameAt(tokenSide(board), index) });
+    const entry = { type: desc.type || 'projectile', side, board: targetSide, picked: picked.map(t => named(t.board, t.index)) };
     // The column a projectile or column attack goes down, even if nobody is there.
     if (['projectile', 'projectilePlus1', 'column'].includes(entry.type)) {
       const given = desc.col != null && Number.isFinite(Number(desc.col));
@@ -408,6 +411,19 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
       entry.col = Math.max(0, Math.min(2, mirrored ? 2 - own : own));
     }
     const boardArr = getBoardArr(targetSide) || [];
+    // Heroes it would have picked if nothing kept single-target spells off them.
+    if (!isPotentiallyMultiTarget && !bypassTriggers && entry.type !== 'self') {
+      const open = (arr) => (arr || []).map(t => (isProtectedFromSingleTarget(t) ? { ...t, effects: (t.effects || []).map(e => (e ? { ...e, preventSingleTarget: false } : e)), _passives: (t._passives || (t.hero && t.hero.passives) || []).map(e => (e && typeof e === 'object' ? { ...e, preventSingleTarget: false } : e)) } : t));
+      if ((getBoardArr(targetSide) || []).some(t => isOccupiedAndAlive(t) && isProtectedFromSingleTarget(t))) {
+        const would = resolveTargets([desc], casterRef, { ...boards, p1Board: open(p1Board), p2Board: open(p2Board), p3Board: open(p3Board) }, ownerRef, { ...options, explain: null });
+        const hid = would.filter(t => t && !entry.picked.some(p => p.board === tokenSide(t.board) && p.index === t.index) && isProtectedFromSingleTarget((getBoardArr(tokenSide(t.board)) || [])[t.index]));
+        if (hid.length) entry.hid = hid.map(t => {
+          const slot = getBoardArr(tokenSide(t.board))[t.index];
+          const by = [...(slot.effects || []), ...(slot._passives || [])].find(e => e && e.preventSingleTarget);
+          return { ...named(t.board, t.index), by: (by && by.name) || null };
+        });
+      }
+    }
     const taunts = (tauntCanRedirectSingleEnemySpell && side === 'enemy' && desc.type !== 'self') ? getTauntTargets(boardArr, targetSide) : [];
     if (taunts.length) { entry.forcedBy = 'Taunt'; return entry; }
     if (side === 'enemy' && multiTargetRedirect && multiTargetRedirect._used && picked.some(t => t._redirectedMultiTarget)) { entry.forcedBy = 'redirect'; return entry; }
@@ -1723,7 +1739,7 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
           if (!isOccupiedAndAlive(slot)) continue;
           const redirect = getSingleTargetRedirectTarget(slot, enemyBoardArr, enemySide);
           if (redirect && typeof redirect.index === 'number') {
-            if (explainOut) explainOut.push({ redirect: { from: { board: token.board, index: token.index }, to: { board: tokenSide(redirect.board), index: redirect.index }, by: redirect.effectName || redirect.name || null } });
+            if (explainOut) explainOut.push({ redirect: { from: { board: token.board, index: token.index, heroName: slot.hero.name }, to: { board: tokenSide(redirect.board), index: redirect.index, heroName: heroNameAt(redirect.board, redirect.index) }, by: 'Loyalty' } });
             out[i] = { board: redirect.board, index: redirect.index };
           }
         }

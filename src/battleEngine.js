@@ -386,7 +386,7 @@ function incomingBonusParts(tile) {
   const out = [];
   [...effects, ...passives].forEach(e => {
     const v = Number((e && (e.increaseIncomingDamageAfterCalculation ?? e.incomingDamageFlatAfterCalculation)) || 0);
-    if (v > 0) out.push({ l: `${e.name || 'effect'} on target`, v });
+    if (v > 0) out.push({ l: `${e.name || 'effect'} on target`, v, by: e.name || null });
   });
   return out;
 }
@@ -644,6 +644,24 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
       keepAllMapEffects();
       try { if (snap) for (const arr of [snap.p1Board, snap.p2Board, snap.p3Board]) (arr || []).forEach(keepMapEffect); } catch (e) { /* ignore */ }
       return rawOnStep(snap);
+    };
+  }
+  // What got in a spell's way (Defend, Shackle...) or kept a hero alive, for the
+  // combat log: a cast's notes go out on its cast step, survivals on the next step.
+  let castNotes = [], survivals = [];
+  const noteSurvived = (tile, by) => { const who = tile && tile.hero && heroCredit({ tile, boardName: tile.boardName || tile.player }); if (who) survivals.push({ k: 'survived', who, by, health: Number(tile.currentHealth || 0) }); };
+  const heldInPlace = (tile) => {
+    const held = isMovementLocked(tile);
+    if (held) { const who = heroCredit({ tile, boardName: tile.boardName || tile.player }); if (who && !castNotes.some(n => n.k === 'held' && n.who.name === who.name && n.who.side === who.side)) castNotes.push({ k: 'held', who, by: (tile.effects.find(e => e && e.preventMovement) || {}).name || 'Shackle' }); }
+    return held;
+  };
+  if (typeof onStep === 'function') {
+    const passOn = onStep;
+    onStep = (snap) => {
+      const a = snap && snap.lastAction;
+      if (a && survivals.length) { a.survived = survivals; survivals = []; }
+      if (a && a.type === 'cast' && castNotes.length) { a.notes = castNotes; castNotes = []; }
+      return passOn(snap);
     };
   }
   // When the caller only collects steps to play back later, waiting in real
@@ -1710,12 +1728,14 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
             if (ur) {
               ur._used = true;
               tile.currentHealth = 1;
+              noteSurvived(tile, 'Undying Rage');
               shouldDie = false;
             }
             const rg = tile._passives.find(p => p && (p.name === 'Regeloop' || p.name === 'RegelOOP' || p.name === 'REGLOOP'));
             if (rg && (rg._uses == null || rg._uses < 3)) {
               rg._uses = Number(rg._uses || 0) + 1;
               tile.currentHealth = 4;
+              noteSurvived(tile, 'Regeloop');
               tile.effects = (tile.effects || []).filter(e => !(e && (e.kind === 'buff' || e.kind === 'debuff')));
               try { recomputeModifiers(tile); } catch (e) {}
               shouldDie = false;
@@ -1728,6 +1748,7 @@ export async function executeRound({ p1Board = [], p2Board = [], p3Board = [], p
         }
         if (shouldDie && tryPhoenixRebirth(tile, b.name, index)) {
           shouldDie = false;
+          noteSurvived(tile, 'Phoenix Rebirth');
         }
         if (!shouldDie) return;
 
@@ -2446,6 +2467,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
     // The cast goes ahead: now a tie it won passes priority to the other side.
     priorityPlayer = priorityIfCast;
     const castUid = `${roundNumber}.${++castUidSeq}`;
+    castNotes = [];
     try { if (src && src.tile) { src.tile._castUid = castUid; activeCastTile = src.tile; } } catch (e) {}
 
     // Spend energy before resolving the spell so targeting/priority checks use post-spend energy.
@@ -2698,11 +2720,16 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       }
 
       if (blockedTokenIndexes.size > 0) {
+        const targetTokens0 = targetTokens;
         targetTokens = targetTokens.filter((_, idx) => !blockedTokenIndexes.has(idx));
         if (runtimePayload && Array.isArray(runtimePayload.perTargetPayloads)) {
           runtimePayload.perTargetPayloads = runtimePayload.perTargetPayloads.filter((_, idx) => !blockedTokenIndexes.has(idx));
         }
         runtimePayload._descriptorIndexForTarget = descriptorIndexForTarget.filter((_, idx) => !blockedTokenIndexes.has(idx));
+        const gone = targetTokens0.filter((_, idx) => blockedTokenIndexes.has(idx)).map(tok => findTileInBoards(tok, cP1, cP2, cP3, cR1, cR2, cR3)).filter(r => r && r.tile && r.tile.hero);
+        gone.filter(r => hasDefend(r.tile)).forEach(r => castNotes.push({ k: 'blocked', who: heroCredit(r), by: 'Defend' }));
+        const behind = gone.filter(r => !hasDefend(r.tile)).map(heroCredit).filter(Boolean);
+        if (behind.length) castNotes.push({ k: 'behind', whos: behind });
         addLog && addLog(`  > Defend nullified ${blockedTokenIndexes.size} target(s) for this cast.`);
       }
     } catch (e) {}
@@ -3208,6 +3235,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         } else if (onlyIf) {
           const has = tref && tref.tile && (tref.tile.effects || []).some(e => e && e.name === onlyIf);
           if (!has) {
+            if (heroCredit(tref)) castNotes.push({ k: 'lacks', who: heroCredit(tref), what: onlyIf });
             addLog && addLog(`  > Skipping target ${tref && tref.boardName}[${tref && tref.index}] — lacks effect ${onlyIf}`);
           } else {
             applied = applyPayloadToTarget({ ...per, source: per.source || runtimePayload.source }, tref, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
@@ -3219,6 +3247,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         } else if (onlyIfHasDebuff) {
           const hasDebuff = tref && tref.tile && (tref.tile.effects || []).some(e => e && e.kind === 'debuff');
           if (!hasDebuff) {
+            if (heroCredit(tref)) castNotes.push({ k: 'lacks', who: heroCredit(tref), what: 'negative effect' });
             addLog && addLog(`  > Skipping target ${tref && tref.boardName}[${tref && tref.index}] — lacks any debuff`);
           } else {
             applied = applyPayloadToTarget({ ...per, source: per.source || runtimePayload.source }, tref, addLog, { p1Board: cP1, p2Board: cP2, p3Board: cP3, p1Reserve: cR1, p2Reserve: cR2, p3Reserve: cR3 }, onStep, false);
@@ -3235,6 +3264,8 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 // Soul Link: if damage was redirected, queue the redirect damage
                 if (applied.soulLinkRedirect) {
                   const redirect = applied.soulLinkRedirect;
+                  const linked = heroCredit(findTileInBoards({ board: String(redirect.boardName).slice(0, 2), index: redirect.index }, cP1, cP2, cP3, cR1, cR2, cR3));
+                  if (linked && heroCredit(tref)) castNotes.push({ k: 'shared', who: linked, whos: [heroCredit(tref)], by: 'Soul Link', amount: Number(redirect.damage || 0) });
                   pendingCastChanges.push({ boardName: redirect.boardName, index: redirect.index, deltaHealth: -Number(redirect.damage || 0), amount: Number(redirect.damage || 0), source: 'Soul Link', phase: phaseTag });
                   addLog && addLog(`  > Soul Link: queued ${redirect.damage} damage to ${redirect.boardName}[${redirect.index}]`);
                 }
@@ -3272,6 +3303,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                       const retaliateDamage = Math.max(0, retaliateRaw - casterArmor);
                       if (retaliateDamage > 0) {
                         pendingCastChanges.push({ boardName: src.boardName, index: src.index, deltaHealth: -retaliateDamage, amount: retaliateDamage, source: 'Retaliate', phase: 'secondary' });
+                        if (heroCredit(tref)) castNotes.push({ k: 'back', who: heroCredit(tref), amount: retaliateDamage });
                         addLog && addLog(`  > targetRetaliatesIfSpeedAbove: queued ${retaliateDamage} retaliation damage to caster ${src.boardName}[${src.index}]`);
                       }
                     }
@@ -3297,6 +3329,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             const reflectDamage = Math.max(0, Math.floor(Number(applied.amount || 0) * deathPactPercent));
             if (reflectDamage > 0) {
               pendingCastChanges.push({ boardName: src.boardName, index: src.index, deltaHealth: -reflectDamage, amount: reflectDamage, source: 'Death Pact', phase: 'secondary' });
+              if (heroCredit(tref)) castNotes.push({ k: 'back', who: heroCredit(tref), by: 'Death Pact', amount: reflectDamage });
               addLog && addLog(`  > Death Pact reflected ${reflectDamage} damage to ${src.boardName}[${src.index}]`);
             }
           }
@@ -4152,7 +4185,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       // Optional post-processing: swap caster with first living reserve hero (top to bottom)
       try {
         const swapSpec = (per && per.post && per.post.swapWithReserve) || (runtimePayload && runtimePayload.post && runtimePayload.post.swapWithReserve);
-        if (!swapWithReserveApplied && swapSpec && src && src.tile && src.tile.hero && !isMovementLocked(src.tile) && tref && tref.boardName === src.boardName && Number(tref.index) === Number(src.index)) {
+        if (!swapWithReserveApplied && swapSpec && src && src.tile && src.tile.hero && !heldInPlace(src.tile) && tref && tref.boardName === src.boardName && Number(tref.index) === Number(src.index)) {
           const sideKey = String(src.boardName || '').startsWith('p1') ? 'p1' : (String(src.boardName || '').startsWith('p2') ? 'p2' : 'p3');
           const mainBoard = sideKey === 'p1' ? cP1 : (sideKey === 'p2' ? cP2 : cP3);
           const reserveBoard = sideKey === 'p1' ? cR1 : (sideKey === 'p2' ? cR2 : cR3);
@@ -4367,7 +4400,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
               // Now move the original hero
               const fromSlot = boardArr[fromIdx];
               const finalToSlot = boardArr[toIdx];
-              if (fromSlot && fromSlot.hero && !isMovementLocked(fromSlot) && (!finalToSlot || !finalToSlot.hero || finalToSlot._dead)) {
+              if (fromSlot && fromSlot.hero && !heldInPlace(fromSlot) && (!finalToSlot || !finalToSlot.hero || finalToSlot._dead)) {
                 // Ensure destination slot exists (defensive - boards should always have 9 slot objects)
                 if (!boardArr[toIdx]) {
                   console.error('[moveRowBack] Destination slot is null - cannot move hero', { boardName, toIdx, boardArrLength: boardArr?.length });
@@ -4512,7 +4545,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const boardKey = boardName === 'p1' ? 'p1Board' : (boardName === 'p2' ? 'p2Board' : 'p3Board');
           const fromIdx = Number(tref.index);
           const fromSlot = boardArr[fromIdx];
-          if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
+          if (fromSlot && fromSlot.hero && !fromSlot._dead && !heldInPlace(fromSlot)) {
             const col = indexToColumn(fromIdx, boardName);
             const indices = columnIndicesForBoard(col, boardName); // front->middle->back
             let toIdx = fromIdx;
@@ -4645,7 +4678,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const fromIdx = Number(tref.index);
           const fromSlot = boardArr[fromIdx];
 
-          if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
+          if (fromSlot && fromSlot.hero && !fromSlot._dead && !heldInPlace(fromSlot)) {
             const casterIndex = Number(src.index);
             const casterX = indexToVisualGlobalX(casterIndex, casterBoardName);
             const casterY = indexToVisualRow(casterIndex);
@@ -4783,7 +4816,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           const boardKey = boardName === 'p1' ? 'p1Board' : (boardName === 'p2' ? 'p2Board' : 'p3Board');
           const fromIdx = Number(tref.index);
           const fromSlot = boardArr[fromIdx];
-          if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
+          if (fromSlot && fromSlot.hero && !fromSlot._dead && !heldInPlace(fromSlot)) {
             const reverseOrder = boardName === 'p2'
               ? [2, 5, 8, 1, 4, 7, 0, 3, 6]
               : (boardName === 'p3' ? [8, 7, 6, 5, 4, 3, 2, 1, 0] : [6, 3, 0, 7, 4, 1, 8, 5, 2]);
@@ -4918,7 +4951,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           if (redirectedSingleTarget) {
             const fromIdx = Number(tref.index);
             const fromSlot = boardArr[fromIdx];
-            if (fromSlot && fromSlot.hero && !fromSlot._dead && !isMovementLocked(fromSlot)) {
+            if (fromSlot && fromSlot.hero && !fromSlot._dead && !heldInPlace(fromSlot)) {
               const col = indexToColumn(fromIdx, boardName);
               const indices = columnIndicesForBoard(col, boardName);
               let toIdx = fromIdx;
@@ -4973,9 +5006,9 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
           } else {
             for (let col = 0; col < 3; col++) {
               const indices = columnIndicesForBoard(col, boardName); // front->middle->back
-              const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && !isMovementLocked(boardArr[i]));
+              const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && !heldInPlace(boardArr[i]));
               // Shackled heroes keep their tile; the others pack around them.
-              const movableTiles = indices.filter(i => !(boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && isMovementLocked(boardArr[i])));
+              const movableTiles = indices.filter(i => !(boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && heldInPlace(boardArr[i])));
               const n = heroIndices.length;
               if (n === 0) continue;
               const dest = movableTiles.slice(movableTiles.length - n);
@@ -5094,9 +5127,9 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
 
           for (let visualCol = 0; visualCol < 3; visualCol++) {
             const indices = [visualCol, visualCol + 3, visualCol + 6]; // visual top -> bottom
-            const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && !isMovementLocked(boardArr[i]));
+            const heroIndices = indices.filter(i => boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && !heldInPlace(boardArr[i]));
             // Shackled heroes keep their tile; the others pack around them.
-            const movableTiles = indices.filter(i => !(boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && isMovementLocked(boardArr[i])));
+            const movableTiles = indices.filter(i => !(boardArr[i] && boardArr[i].hero && !boardArr[i]._dead && heldInPlace(boardArr[i])));
             const n = heroIndices.length;
             if (n === 0) continue;
 
@@ -5551,6 +5584,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 if (ur) {
                   ur._used = true;
                   t.currentHealth = 1;
+                  noteSurvived(t, 'Undying Rage');
                   shouldDie = false;
                   addLog && addLog(`  > ${b.name}[${i}] Undying Rage triggered! Survived with 1 HP.`);
                 }
@@ -5558,6 +5592,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 if (rg && (rg._uses == null || rg._uses < 3)) {
                   rg._uses = Number(rg._uses || 0) + 1;
                   t.currentHealth = 4;
+                  noteSurvived(t, 'Regeloop');
                   t.effects = (t.effects || []).filter(e => !(e && (e.kind === 'buff' || e.kind === 'debuff')));
                   try { recomputeModifiers(t); } catch (e) {}
                   shouldDie = false;
@@ -5570,6 +5605,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             }
             if (shouldDie && tryPhoenixRebirth(t, b.name, i)) {
               shouldDie = false;
+              noteSurvived(t, 'Phoenix Rebirth');
             }
             if (shouldDie) {
               deadNow.push({ boardName: b.name, index: i, tile: t });
@@ -5731,6 +5767,23 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
       if (runtimePayload && runtimePayload.aimWhy) why.aim = runtimePayload.aimWhy;
       if (why.order || why.aim) lastAction.why = why;
     } catch (e) {}
+    // Damage that came to nothing: Armor or a Void Shield took all of it.
+    actionResults.forEach(r => {
+      const d = r && r.applied;
+      if (!d || d.type !== 'damage' || !r.target || !r.target.tile || !r.target.tile.hero) return;
+      const basic = lastAction.spellId === 'basicAttack';
+      const vs = d.voidShieldApplied ? null : applyVoidShieldReduction(r.target.tile, Number(d.amount || 0), { skipVoidShield: basic, skipIncomingBonus: basic });
+      if ((vs ? vs.damage : Number(d.amount || 0)) > 0) {
+        // Some got through, but less or more than the spell deals.
+        const who = heroCredit(r.target);
+        const shielded = (vs && vs.voidShieldReducedBy) || (Array.isArray(d.why) ? d.why : []).filter(x => x && x.l === 'Void Shield').reduce((n, x) => n - x.v, 0);
+        if (shielded > 0) castNotes.push({ k: 'less', who, by: 'Void Shield', amount: shielded });
+        if (vs && vs.increasedBy > 0) incomingBonusParts(r.target.tile).forEach(x => castNotes.push({ k: 'more', who, by: x.by, amount: x.v }));
+        return;
+      }
+      const why = (Array.isArray(d.why) ? d.why : []).filter(x => x && x.v < 0);
+      castNotes.push({ k: 'absorbed', who: heroCredit(r.target), armor: why.some(x => x.armor), shield: why.some(x => x.l === 'Void Shield') || !!(vs && vs.voidShieldReducedBy) });
+    });
     // Include dice roll info if any result has rollInfo (for spells like Wild Punch)
     try {
       const rollResult = actionResults.find(r => r && r.applied && r.applied.rollInfo);
@@ -6243,6 +6296,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 if (ur) {
                   ur._used = true;
                   t.currentHealth = 1;
+                  noteSurvived(t, 'Undying Rage');
                   shouldDie = false;
                   addLog && addLog(`  > ${b.name}[${i}] Undying Rage triggered! Survived with 1 HP.`);
                 }
@@ -6250,6 +6304,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
                 if (rg && (rg._uses == null || rg._uses < 3)) {
                   rg._uses = Number(rg._uses || 0) + 1;
                   t.currentHealth = 4;
+                  noteSurvived(t, 'Regeloop');
                   t.effects = (t.effects || []).filter(e => !(e && (e.kind === 'buff' || e.kind === 'debuff')));
                   try { recomputeModifiers(t); } catch (e) {}
                   shouldDie = false;
@@ -6262,6 +6317,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             }
             if (shouldDie && tryPhoenixRebirth(t, b.name, i)) {
               shouldDie = false;
+              noteSurvived(t, 'Phoenix Rebirth');
             }
             if (shouldDie) {
               deadNow.push({ boardName: b.name, index: i, tile: t });
@@ -6741,12 +6797,14 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
             if (ur) {
               ur._used = true;
               tile.currentHealth = 1;
+              noteSurvived(tile, 'Undying Rage');
               shouldDie = false;
             }
             const rg = tile._passives.find(p => p && (p.name === 'Regeloop' || p.name === 'RegelOOP' || p.name === 'REGLOOP'));
             if (rg && (rg._uses == null || rg._uses < 3)) {
               rg._uses = Number(rg._uses || 0) + 1;
               tile.currentHealth = 4;
+              noteSurvived(tile, 'Regeloop');
               tile.effects = (tile.effects || []).filter(e => !(e && (e.kind === 'buff' || e.kind === 'debuff')));
               try { recomputeModifiers(tile); } catch (e) {}
               shouldDie = false;
@@ -6759,6 +6817,7 @@ function evaluateGameWinner(p1Board, p2Board, p3Board, priorityPlayer = null) {
         }
         if (shouldDie && tryPhoenixRebirth(tile, name, index)) {
           shouldDie = false;
+          noteSurvived(tile, 'Phoenix Rebirth');
         }
         if (!shouldDie) return;
 

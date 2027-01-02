@@ -2842,6 +2842,8 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .bv-bug-btn.bv-menu-btn--iron { --tint-hi: #3d3c3a; --tint-lo: #191817; --glow: rgba(200, 200, 190, 0.3); }
 
 /* Robust combat log: the reasons under a cast */
+.cl-notes { margin: 1px 0 1px 10px; }
+.cl-note { color: #e3cfa6; line-height: 1.35; }
 .cl-why { margin: 1px 0 2px 10px; font-size: 0.88em; line-height: 1.35; }
 .cl-why-line { padding-left: 8px; text-indent: -8px; }
 .cl-why-line::before { content: '· '; color: #8a7a60; }

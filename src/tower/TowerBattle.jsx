@@ -232,7 +232,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onMainM
         handleBattleEnd(open.winner, open.data.battleData);
         return;
       }
-      if (open.state) {
+      if (open.state && Number(open.state.roundNumber || 0) > 0) {
         socket.resume(open.state);
         setPhase(PHASE.BATTLE);
         return;
@@ -242,17 +242,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onMainM
     // Get player heroes with augments applied
     const playerHeroes = getPlayerHeroesForBattle(runState);
 
-    const applyRowAugments = (tile, battleIndex) => {
-      if (!tile || !tile.hero) return;
-      const row = indexToRow(battleIndex, 'p1'); // 0=front,1=middle,2=back
-      if (row === 0 && tile.hero._towerFrontlineVanguard) {
-        tile.hero._towerFrontlineVanguardActive = true;
-      }
-      if (row === 2 && tile.hero._towerRearguard) {
-        tile.hero._towerRearguardActive = true;
-      }
-    };
-    
     // Place player heroes according to their stored positions (auto-assign unpositioned heroes)
     // Format: { hero, boardName, index } for main board
     // Format: { id, player, index, hero, type } for reserve slots
@@ -270,7 +259,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onMainM
       if (battleIndex !== null && battleIndex >= 0 && battleIndex < 9 && !usedPositions.has(battleIndex)) {
         // Hero is on the board
         p1Main[battleIndex].hero = { ...hero };
-        applyRowAugments(p1Main[battleIndex], battleIndex);
         applyTowerEffectsToTile(p1Main[battleIndex]);
         usedPositions.add(battleIndex);
       } else {
@@ -295,7 +283,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onMainM
           const openIdx = p1Main.findIndex(t => t && !t.hero);
           if (openIdx >= 0) {
             p1Main[openIdx].hero = { ...hero };
-            applyRowAugments(p1Main[openIdx], openIdx);
             applyTowerEffectsToTile(p1Main[openIdx]);
           }
         }
@@ -312,7 +299,6 @@ export default function TowerBattle({ runState: initialRunState, onExit, onMainM
         const openIdx = p1Main.findIndex(t => t && !t.hero);
         if (openIdx >= 0) {
           p1Main[openIdx].hero = { ...hero };
-          applyRowAugments(p1Main[openIdx], openIdx);
           applyTowerEffectsToTile(p1Main[openIdx]);
           return;
         }
@@ -325,12 +311,17 @@ export default function TowerBattle({ runState: initialRunState, onExit, onMainM
     });
     
     const launch = (enemy, data, dialogue) => {
+      // The opening moves don't change a bonus set by where a hero was placed.
+      [['p1', p1Main], ['p2', enemy.p2Main]].forEach(([side, main]) => main.forEach((t, i) => {
+        if (t && t.hero && t.hero.fixedPositional) t.hero._startingRow = ['front', 'middle', 'back'][indexToRow(i, side)];
+      }));
+      [...p1Reserve, ...enemy.p2Reserve].forEach((t) => { if (t && t.hero && t.hero.fixedPositional) t.hero._startingRow = 'reserve'; });
       pendingBattleStateRef.current = {
         p1Main,
         p1Reserve,
         p2Main: enemy.p2Main,
         p2Reserve: enemy.p2Reserve,
-        phase: 'battle',
+        phase: 'movement', // both sides move before the first round
         priorityPlayer: 'player1',
         round: 0
       };
