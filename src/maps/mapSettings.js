@@ -1,6 +1,7 @@
 // Which maps can come up in a normal game, and your Mercenary Market team.
 import { MAP_IDS, checkMarketTeam, teamCost, pickMap, randomMarketTeam, HERO_PRICES } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
+import { currentHeroName } from '../../shared/heroUnlocks.js';
 import { unlockedHeroes, unlockedMaps } from '../unlocks/heroUnlocksClient.js';
 
 const ENABLED_KEY = 'bv-maps-enabled';

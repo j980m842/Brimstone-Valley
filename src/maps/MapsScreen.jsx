@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { OmensPattern } from './MapBadge.jsx';
-import { MAPS, getMap, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, priceOf, teamCost, checkMarketTeam } from '../../shared/maps.js';
+import { MAPS, getMap, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, priceOf, teamCost, checkMarketTeam, goldText, cheapestFill } from '../../shared/maps.js';
 import { HEROES } from '../heroes.js';
 import getAssetPath from '../utils/assetPath';
 import { unlockedHeroList, unlockedMaps, mapUnlockNote } from '../unlocks/heroUnlocksClient.js';
@@ -28,12 +28,14 @@ function MarketBuilder({ onDone }) {
     if (team.includes(name)) setTeam(team.filter((n) => n !== name));
     else if (team.length < MARKET_TEAM_SIZE) setTeam([...team, name]);
   };
+  // Heroes still for hire, to tell which ones leave enough gold for a full team.
+  const free = heroes.map((h) => h.name).filter((n) => !team.includes(n));
   const save = () => { setMarketTeam(team); onDone(); };
 
   return (
     <div className="maps-market">
       <div className="maps-market-top">
-        <div className={`maps-gold${cost > MARKET_BUDGET ? ' maps-gold--over' : ''}`}>{cost} / {MARKET_BUDGET} gold</div>
+        <div className={`maps-gold${cost > MARKET_BUDGET ? ' maps-gold--over' : ''}`}>{goldText(cost)} / {goldText(MARKET_BUDGET)} gold</div>
         <div className="maps-count">{team.length} / {MARKET_TEAM_SIZE} heroes</div>
         <button type="button" className="lb-link" onClick={() => setSort(sort === 'price' ? 'name' : 'price')}>Sort by {sort === 'price' ? 'name' : 'price'}</button>
       </div>
@@ -44,7 +46,7 @@ function MarketBuilder({ onDone }) {
           return (
             <button key={i} type="button" className={`maps-slot${name ? ' maps-slot--full' : ''}`} onClick={() => name && toggle(name)} title={name ? `Remove ${name}` : 'Empty'}>
               {hero && hero.image ? <img src={getAssetPath(hero.image)} alt="" /> : null}
-              {name ? <span className="maps-price">{priceOf(name)}</span> : null}
+              {name ? <span className="maps-price">{goldText(priceOf(name))}</span> : null}
             </button>
           );
         })}
@@ -52,12 +54,12 @@ function MarketBuilder({ onDone }) {
       <div className="maps-market-grid">
         {heroes.map((h) => {
           const picked = team.includes(h.name);
-          const tooMuch = !picked && (team.length >= MARKET_TEAM_SIZE || cost + priceOf(h.name) + MIN_PRICE * (MARKET_TEAM_SIZE - team.length - 1) > MARKET_BUDGET);
+          const tooMuch = !picked && (team.length >= MARKET_TEAM_SIZE || cost + priceOf(h.name) + cheapestFill(free.filter((n) => n !== h.name), MARKET_TEAM_SIZE - team.length - 1) > MARKET_BUDGET);
           return (
             <button key={h.name} type="button" className={`maps-hero${picked ? ' maps-hero--picked' : ''}${tooMuch ? ' maps-hero--dim' : ''}`} onClick={() => toggle(h.name)}>
               {h.image ? <img src={getAssetPath(h.image)} alt="" loading="lazy" /> : null}
               <span className="maps-hero-name">{h.name}</span>
-              <span className="maps-price">{priceOf(h.name)}</span>
+              <span className="maps-price">{goldText(priceOf(h.name))}</span>
             </button>
           );
         })}
@@ -86,7 +88,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
       <div className="bv-menu duel-screen maps-screen">
         <ExitButton onClick={() => setBuilding(false)} label="Cancel" />
         <h1 className="bv-menu-heading">Mercenary Market</h1>
-        <div className="lb-small maps-note">Hire {MARKET_TEAM_SIZE} heroes with {MARKET_BUDGET} gold. Tap a hero to hire or dismiss them.</div>
+        <div className="lb-small maps-note">Hire {MARKET_TEAM_SIZE} heroes with {goldText(MARKET_BUDGET)} gold. Tap a hero to hire or dismiss them.</div>
         <MarketBuilder onDone={() => setBuilding(false)} />
       </div>
     );
@@ -127,7 +129,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
               <div className="maps-market-summary">
                 {team ? (
                   <>
-                    <span>Your team ({teamCost(team)} gold):</span>
+                    <span>Your team ({goldText(teamCost(team))} gold):</span>
                     <div className="maps-team-cards">
                       {team.map((name) => {
                         const hero = HEROES.find((h) => h.name === name);
@@ -135,7 +137,7 @@ export default function MapsScreen({ onBack, backLabel = '← Back to Main Menu'
                           <div key={name} className="maps-team-card" title={name}>
                             <MiniTile tile={{ hero }} />
                             <span className="maps-team-card-name">{name}</span>
-                            <span className="maps-team-card-price">{priceOf(name)} gold</span>
+                            <span className="maps-team-card-price">{goldText(priceOf(name))} gold</span>
                           </div>
                         ) : null;
                       })}

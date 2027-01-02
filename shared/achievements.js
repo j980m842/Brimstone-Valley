@@ -1,6 +1,7 @@
 import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
 import { goldFor } from './gold.js';
 import { currentHeroName } from './heroUnlocks.js';
+import { MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, goldText, marketGold } from './maps.js';
 // Achievements: what they are, their milestones, points and account levels.
 // Shared by the server (which saves progress for accounts) and the game
 // (which shows results after each game, for guests too).
@@ -37,7 +38,7 @@ export const ACHIEVEMENTS = [
   { id: 'swift', group: 'battle', name: 'Swift Victory', unit: 'wins in 3 rounds or fewer', one: 'win in 3 rounds or fewer', icon: '⚡', tiers: [1, 5, 10, 25, 50], value: (p) => p.swift || 0 },
   { id: 'tieFlips', group: 'battle', name: 'Priority Thief', unit: 'rounds won priority through a tie', one: 'round won priority through a tie', icon: '🔄', tiers: [1, 10, 25, 50, 100, 250], value: (p) => p.tieFlips || 0 },
   { id: 'streak', group: 'records', name: 'Win Streak', unit: 'wins in a row', one: 'win in a row', icon: '🔥', tiers: [3, 5, 10, 15, 20], value: (p) => p.bestStreak || 0, record: true },
-  { id: 'budget', group: 'records', name: 'Win on a Budget', unit: 'budget milestones', icon: '🪙', tiers: [1, 2, 3, 4], value: (p) => BUDGET_TIERS.filter((g) => p.budgetWin30 != null && p.budgetWin30 <= g).length, budget: true },
+  { id: 'budget', group: 'records', name: 'Win on a Budget', unit: 'budget milestones', icon: '🪙', tiers: [1, 2, 3, 4], value: (p) => BUDGET_TIERS.filter((g) => p.budgetWin30 != null && marketGold(p.budgetWin30) <= g).length, budget: true },
   { id: 'bestCast', group: 'records', name: 'Mightiest Cast', unit: 'damage from one cast', icon: '💥', tiers: [10, 20, 30, 45, 60], value: (p) => (p.bestCast && p.bestCast.amount) || 0, record: true },
   { id: 'bestScore', group: 'records', name: 'Best Score', unit: 'points in one game', icon: '⭐', tiers: [110, 125, 140, 160, 180], value: (p) => p.bestScore || 0, record: true },
   { id: 'dailyTotal', group: 'daily', name: 'Daily Challenges', unit: 'daily challenges finished', one: 'daily challenge finished', icon: '📅', tiers: [1, 7, 30, 100, 200, 365], value: (p) => (p.daily && p.daily.total) || 0 },
@@ -58,8 +59,8 @@ export const ACHIEVEMENTS = [
 ];
 
 // Win on a Budget: a Mercenary Market win with a team costing at most this much gold.
-// (Out of 30 gold; the cheapest possible team costs 21.)
-export const BUDGET_TIERS = [28, 26, 24, 22];
+// (Out of 30,000 gold. Wins from when prices were 3-7 count as thousands.)
+export const BUDGET_TIERS = [28000, 26000, 24000, 22000];
 
 // Wins with each hero: one track per hero. Only your top 5 heroes count.
 export const TOP_HEROES = 5;
@@ -208,9 +209,9 @@ export function addGame(progress, game) {
     const rounds = clampInt(g.rounds, 999);
     if (rounds > 0 && rounds <= 3) p.swift = (p.swift || 0) + 1;
     if (g.mapId === 'market' && g.marketCost != null && Number.isFinite(Number(g.marketCost))) {
-      const cost = clampInt(g.marketCost, 999);
+      const cost = clampInt(marketGold(g.marketCost), 999999);
       // budgetWin30: counted under the 30-gold Market (older, 20-gold wins don't carry over).
-      if (cost >= 21 && cost <= 30 && (p.budgetWin30 == null || cost < p.budgetWin30)) p.budgetWin30 = cost;
+      if (cost >= MIN_PRICE * MARKET_TEAM_SIZE && cost <= MARKET_BUDGET && (p.budgetWin30 == null || cost < marketGold(p.budgetWin30))) p.budgetWin30 = cost;
     }
   } else {
     p.streak = 0;
@@ -292,9 +293,9 @@ export function addProgress(progress, update) {
 // A line of extra detail for some tracks.
 export function detailFor(track, p) {
   if (track.id === 'budget') {
-    const next = BUDGET_TIERS.find((g) => p.budgetWin30 == null || p.budgetWin30 > g);
-    const best = p.budgetWin30 != null ? `Cheapest Market win: ${p.budgetWin30} gold` : 'No Mercenary Market win yet';
-    return next != null ? `${best} · next: win with ${next} gold or less` : `${best} · every milestone reached`;
+    const next = BUDGET_TIERS.find((g) => p.budgetWin30 == null || marketGold(p.budgetWin30) > g);
+    const best = p.budgetWin30 != null ? `Cheapest Market win: ${goldText(marketGold(p.budgetWin30))} gold` : 'No Mercenary Market win yet';
+    return next != null ? `${best} · next: win with ${goldText(next)} gold or less` : `${best} · every milestone reached`;
   }
   if (track.id === 'streak') return `Best: ${p.bestStreak || 0} in a row · current streak ${p.streak || 0}`;
   const cpu = /^cpu(\d+)$/.exec(track.id);

@@ -108,95 +108,100 @@ export const OMEN_EFFECTS = {
 };
 
 // ---- Mercenary Market ----
-export const MARKET_BUDGET = 30;
-export const MIN_PRICE = 3;
-export const MAX_PRICE = 7;
+export const MARKET_BUDGET = 30000;
+export const MIN_PRICE = 2000;
+export const MAX_PRICE = 6000;
 export const MARKET_TEAM_SIZE = 7;
-// Gold per hero, 3-7, set from simulated win rates (scripts/hero-winrates.mjs,
-// 100 games per hero): each fifth of heroes by win rate costs 1 more gold.
-// Rerun the script with more games to update them.
+// Gold per hero, 2,000-6,000, by how strong the hero is in games between two
+// Prof. Locktes: the weakest costs 2,000, the strongest 6,000.
 export const HERO_PRICES = {
-  "Alchemist": 5,
-  "Angel": 4,
-  "Apothecary": 5,
-  "Arcane Mage": 4,
-  "Archer": 3,
-  "Assassin": 5,
-  "Axeman": 3,
-  "Battle Mage": 7,
-  "Behemoth": 5,
-  "Berserker": 5,
-  "Bile Creature": 7,
-  "Blacksmith": 7,
-  "Blood Golem": 5,
-  "Blood Mage": 6,
-  "Bounty Hunter": 3,
-  "Cleric": 3,
-  "Dark Knight": 3,
-  "Dark Mage": 5,
-  "Demon": 6,
-  "Black Dragon": 6,
-  "Dragonling": 6,
-  "Druid": 4,
-  "Drunkard": 7,
-  "Elder": 3,
-  "Elementalist": 4,
-  "Enchantress": 3,
-  "Executioner": 5,
-  "Fallen Angel": 6,
-  "Fire Golem": 6,
-  "Fire Mage": 7,
-  "Geisha": 3,
-  "Giant": 5,
-  "Green Dragon": 5,
-  "Huntress": 6,
-  "Ice Mage": 6,
-  "Inn Keeper": 4,
-  "Iron Golem": 5,
-  "Jester": 3,
-  "King": 3,
-  "Knight": 3,
-  "Lancer": 5,
-  "Lightning Mage": 4,
-  "Monk": 5,
-  "Mud Golem": 4,
-  "Nature Golem": 7,
-  "Necromancer": 4,
-  "Nephilim": 6,
-  "Ninja": 7,
-  "Nymph": 4,
-  "Palace Guard": 4,
-  "Paladin": 3,
-  "Poison Mage": 5,
-  "Priest": 6,
-  "Prince": 3,
-  "Prisoner": 6,
-  "Pyro": 7,
-  "Reaper": 7,
-  "Rider": 6,
-  "Rock Golem": 4,
-  "Rogue": 4,
-  "Samurai": 3,
-  "Shield Maiden": 7,
-  "Sorceress": 6,
-  "Specter": 7,
-  "Stonecased King": 7,
-  "Summoner": 6,
-  "Tethered Spirit": 5,
-  "Thief": 4,
-  "Time Mage": 3,
-  "Tinkerer": 4,
-  "Titan": 5,
-  "Troll": 7,
-  "Vampire": 7,
-  "Warrior": 6,
-  "Water Golem": 3,
-  "Werewolf": 7,
-  "Witch Doctor": 4,
+  "Alchemist": 4300,
+  "Angel": 4600,
+  "Apothecary": 4200,
+  "Arcane Mage": 4200,
+  "Archer": 4200,
+  "Assassin": 4800,
+  "Axeman": 4700,
+  "Battle Mage": 4600,
+  "Behemoth": 4400,
+  "Berserker": 4600,
+  "Bile Creature": 4600,
+  "Black Dragon": 3900,
+  "Blacksmith": 5200,
+  "Blood Golem": 2500,
+  "Blood Mage": 5000,
+  "Bounty Hunter": 4200,
+  "Cleric": 3900,
+  "Dark Knight": 4200,
+  "Dark Mage": 4000,
+  "Demon": 5100,
+  "Dragonling": 4900,
+  "Druid": 5000,
+  "Drunkard": 4200,
+  "Elder": 4200,
+  "Elementalist": 5000,
+  "Enchantress": 4600,
+  "Executioner": 4800,
+  "Fallen Angel": 4700,
+  "Fire Golem": 5400,
+  "Fire Mage": 4000,
+  "Geisha": 4000,
+  "Giant": 4800,
+  "Green Dragon": 3100,
+  "Huntress": 4000,
+  "Ice Mage": 4000,
+  "Inn Keeper": 2600,
+  "Iron Golem": 3300,
+  "Jester": 4200,
+  "King": 2800,
+  "Knight": 5000,
+  "Lancer": 5100,
+  "Lightning Mage": 3600,
+  "Monk": 4200,
+  "Mud Golem": 4700,
+  "Nature Golem": 4300,
+  "Necromancer": 3900,
+  "Nephilim": 4800,
+  "Ninja": 3600,
+  "Nymph": 4300,
+  "Palace Guard": 4300,
+  "Paladin": 4400,
+  "Poison Mage": 4000,
+  "Priest": 4600,
+  "Prince": 4400,
+  "Prisoner": 4300,
+  "Pyro": 4800,
+  "Queen": 5400,
+  "Reaper": 5100,
+  "Rider": 4000,
+  "Rock Golem": 4300,
+  "Rogue": 5600,
+  "Samurai": 4600,
+  "Shield Maiden": 4900,
+  "Sorceress": 3900,
+  "Specter": 4800,
+  "Stonecased King": 6000,
+  "Summoner": 3300,
+  "Tethered Spirit": 3800,
+  "Thief": 4900,
+  "Time Mage": 2000,
+  "Tinkerer": 3400,
+  "Titan": 4800,
+  "Troll": 4400,
+  "Vampire": 5700,
+  "Warrior": 5600,
+  "Water Golem": 4200,
+  "Werewolf": 5500,
+  "Witch Doctor": 4000,
 };
-export const DEFAULT_PRICE = 5;
+export const DEFAULT_PRICE = 4400;
 export const priceOf = (heroName) => HERO_PRICES[heroName] || DEFAULT_PRICE;
 export const teamCost = (names) => (names || []).reduce((n, name) => n + priceOf(name), 0);
+export const goldText = (n) => Number(n || 0).toLocaleString('en-US');
+// Costs saved before prices went from 3-7 to 2,000-6,000 (a 28 is now 28,000).
+export const marketGold = (cost) => { const n = Number(cost) || 0; return n > 0 && n < 1000 ? n * 1000 : n; };
+// The least gold that hires `count` of these heroes.
+export const cheapestFill = (names, count) => names.map(priceOf).sort((a, b) => a - b).slice(0, Math.max(0, count)).reduce((n, p) => n + p, 0);
 
 // Checks a market team (hero names): { ok, cost, error }.
 export function checkMarketTeam(names, heroNames = null) {
@@ -205,13 +210,13 @@ export function checkMarketTeam(names, heroNames = null) {
   if (list.length !== MARKET_TEAM_SIZE) return { ok: false, cost, error: `Pick ${MARKET_TEAM_SIZE} heroes` };
   if (new Set(list).size !== list.length) return { ok: false, cost, error: 'Each hero can be hired once' };
   if (heroNames && list.some((n) => !heroNames.has(n))) return { ok: false, cost, error: 'Unknown hero' };
-  if (cost > MARKET_BUDGET) return { ok: false, cost, error: `Over budget (${cost}/${MARKET_BUDGET} gold)` };
+  if (cost > MARKET_BUDGET) return { ok: false, cost, error: `Over budget (${goldText(cost)} / ${goldText(MARKET_BUDGET)} gold)` };
   return { ok: true, cost };
 }
 
-// A team for the computer: the best-rated heroes it can afford, with some variety.
+// A team for the computer: random heroes it can afford.
 export function randomMarketTeam(heroNames, rnd = Math.random) {
-  const pool = [...heroNames].filter((n) => n !== QUEEN_NAME);
+  const pool = [...heroNames];
   for (let tries = 0; tries < 400; tries += 1) {
     const shuffled = pool.slice().sort(() => rnd() - 0.5);
     const team = [];
@@ -223,7 +228,7 @@ export function randomMarketTeam(heroNames, rnd = Math.random) {
     }
     if (team.length === MARKET_TEAM_SIZE) return team;
   }
-  return pool.filter((n) => priceOf(n) === 1).slice(0, MARKET_TEAM_SIZE);
+  return pool.sort((a, b) => priceOf(a) - priceOf(b)).slice(0, MARKET_TEAM_SIZE);
 }
 
 // ---- which maps come up ----

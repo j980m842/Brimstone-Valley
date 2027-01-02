@@ -6,7 +6,7 @@ import { STARTER_HEROES } from './heroUnlocks.js';
 // Shared by the game (to show and check it) and the server (which saves the
 // streak for accounts and checks the game itself).
 
-import { MAPS } from './maps.js';
+import { MAPS, goldText, marketGold } from './maps.js';
 
 // ---- days ----
 
@@ -115,8 +115,8 @@ export const KINDS = {
     check: (g, p) => Number(g.tieFlips || 0) >= p.times,
   },
   budget: {
-    text: (p) => `Win a Mercenary Market game with a team that cost ${p.gold} gold or less.`,
-    check: (g, p) => won(g) && g.mapId === 'market' && g.marketCost != null && Number(g.marketCost) <= p.gold,
+    text: (p) => `Win a Mercenary Market game with a team that cost ${goldText(p.gold)} gold or less.`,
+    check: (g, p) => won(g) && g.mapId === 'market' && g.marketCost != null && marketGold(g.marketCost) <= p.gold,
   },
 };
 
@@ -141,7 +141,7 @@ function paramsFor(kind, rand, heroNames) {
     case 'slayer': return { slain: 7 };
     case 'damage': return { damage: choose(rand, [80, 100]) };
     case 'priorityThief': return { times: 2 };
-    case 'budget': return { gold: choose(rand, [27, 28]) };
+    case 'budget': return { gold: 29000 }; // new players' cheapest team is 28,500
     default: return {};
   }
 }

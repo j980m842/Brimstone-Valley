@@ -3183,6 +3183,7 @@ html.phone-portrait img { -webkit-user-drag: none; }
 .maps-market-team { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .maps-slot { position: relative; aspect-ratio: 1; padding: 0; border-radius: 50%; overflow: hidden; border: none; cursor: pointer; background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 2px rgba(200, 164, 90, 0.35); }
 .maps-slot--full { box-shadow: inset 0 0 0 2px rgba(240, 200, 120, 0.85), 0 0 8px rgba(255, 200, 90, 0.35); }
+.maps-slot .maps-price { top: auto; bottom: 1px; right: 50%; transform: translateX(50%); }
 .maps-slot img { width: 100%; height: 100%; object-fit: cover; }
 .maps-market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
 .maps-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 3px; border: none; border-radius: 4px; cursor: pointer; color: #eadbc4; background: rgba(0, 0, 0, 0.4); font: inherit; }

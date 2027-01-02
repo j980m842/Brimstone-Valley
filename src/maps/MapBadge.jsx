@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getMap, omensForRound, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, MAX_PRICE } from '../../shared/maps.js';
+import { getMap, omensForRound, OMENS_PATTERN, MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, MAX_PRICE, goldText } from '../../shared/maps.js';
 import ExitButton from '../components/ExitButton.jsx';
 
 // The curse mark: a plain purple dagger (the blessing is a gold star).
@@ -63,7 +63,7 @@ const DETAILS = {
     'The first side to kill the other Queen wins, even if other heroes are still standing.',
   ],
   market: [
-    `Each player hires a team of ${MARKET_TEAM_SIZE} in the Maps menu with ${MARKET_BUDGET} gold. Heroes cost ${MIN_PRICE}–${MAX_PRICE} gold, based on how often they win.`,
+    `Each player hires a team of ${MARKET_TEAM_SIZE} in the Maps menu with ${goldText(MARKET_BUDGET)} gold. Heroes cost ${goldText(MIN_PRICE)}–${goldText(MAX_PRICE)} gold, based on how strong they are.`,
     'There is no draft and no bans: you take turns placing your own heroes in the usual draft order.',
     'Both sides can have the same hero.',
     'Defeat every enemy hero to win.',

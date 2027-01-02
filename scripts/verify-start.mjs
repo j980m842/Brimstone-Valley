@@ -9,7 +9,7 @@ import { STARTER_HEROES, HERO_UNLOCKS, MAP_UNLOCKS, STARTER_MAPS, unlockedHeroNa
 import { HERO_QUESTS, QUEST_GROUPS, activeQuests, keepOldHeroes } from '../shared/heroQuests.js';
 import { addGame } from '../shared/achievements.js';
 import { RIVAL_COUNT } from '../shared/dailyChallenges.js';
-import { tooFewForBans, draftActions, randomMarketTeam, checkMarketTeam } from '../shared/maps.js';
+import { tooFewForBans, draftActions, randomMarketTeam, checkMarketTeam, cheapestFill, marketGold, HERO_PRICES, MIN_PRICE, MAX_PRICE } from '../shared/maps.js';
 
 const all = HEROES.filter((h) => h && h.draftable !== false).map((h) => h.name).sort();
 assert.deepEqual([...STARTER_HEROES, ...HERO_UNLOCKS.map((u) => u.hero)].sort(), all, 'every hero once');
@@ -70,5 +70,35 @@ assert.deepEqual([addGame(kept, { mode: 'cpu', won: true, cpuLevel: 1, score: 10
 assert.ok(activeQuests(kept).every((h) => !givenHeroes(kept).includes(h)));
 // A hero's card never speaks of another dragon.
 HEROES.filter((h) => h.name !== 'Black Dragon').forEach((h) => assert.ok(!/Black Dragon/.test(JSON.stringify(h)), `${h.name}'s card mentions Black Dragon`));
+// ---- Market prices ----
+const draftable = HEROES.filter((h) => h.draftable !== false).map((h) => h.name);
+assert.deepEqual(new Set(Object.keys(HERO_PRICES)), new Set(draftable), 'every hero has a price');
+assert.ok(Object.values(HERO_PRICES).every((p) => p >= MIN_PRICE && p <= MAX_PRICE));
+const order = [...STARTER_HEROES, ...HERO_UNLOCKS.map((u) => u.hero)];
+const marketAt = MAP_UNLOCKS.find((m) => m.map === 'market').heroes;
+assert.ok(cheapestFill(order.slice(0, marketAt), 7) <= 29000, 'a new Market player can do the daily gold challenge');
+const bounty = order.slice(0, order.indexOf('Bounty Hunter'));
+assert.ok(cheapestFill(bounty, 7) <= HERO_QUESTS['Bounty Hunter'].gold, "Bounty Hunter's quest can be done before owning him");
+assert.deepEqual([marketGold(28), marketGold(28000)], [28000, 28000], 'old costs count as thousands');
+for (let i = 0; i < 200; i += 1) assert.ok(checkMarketTeam(randomMarketTeam(draftable)).ok);
+// A saved Market team is read back, with old hero names updated, and one that no longer fits says so.
+const store = new Map();
+const realStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } });
+// (Bundled first, since the browser files only run through the build tool.)
+const { createRequire } = await import('node:module');
+const { fileURLToPath } = await import('node:url');
+const esbuild = createRequire(new URL('../src/package.json', import.meta.url))('esbuild');
+const bundled = await esbuild.build({ entryPoints: [fileURLToPath(new URL('../src/maps/mapSettings.js', import.meta.url))], bundle: true, write: false, format: 'esm', logLevel: 'silent', define: { 'import.meta.env': '{}' } });
+const settings = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
+store.set('bv-guest-progress', JSON.stringify({ games: 60, wins: 40, heroWins: {}, kept: draftable, bought: { heroes: draftable }, keptMaps: ['market'] }));
+const cheap = ['Dragon', 'Time Mage', 'Blood Golem', 'Inn Keeper', 'King', 'Green Dragon', 'Iron Golem'];
+store.set('bv-market-team', JSON.stringify(cheap));
+assert.deepEqual(settings.getMarketTeam(), ['Black Dragon', ...cheap.slice(1)], 'a saved team is used, under the new names');
+assert.equal(settings.savedMarketTeamProblem(), null);
+store.set('bv-market-team', JSON.stringify(['Stonecased King', 'Vampire', 'Werewolf', 'Fire Golem', 'Rogue', 'Warrior', 'Dragon']));
+assert.equal(settings.getMarketTeam(), null);
+assert.match(settings.savedMarketTeamProblem() || '', /Hero prices changed/);
+if (realStorage) Object.defineProperty(globalThis, 'localStorage', realStorage); else delete globalThis.localStorage;
 console.log('8-hero start: PASS');
 HERO_UNLOCKS.slice(0, 15).forEach((u) => console.log(`  ${u.hero}: ${u.level ? `level ${u.level}` : `beat rival ${u.rival}`}`));

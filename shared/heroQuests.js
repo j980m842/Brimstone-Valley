@@ -12,7 +12,7 @@
 import { currentHeroName, HERO_UNLOCKS, rivalsBeatenIn, givenHeroes, heroesBefore2027, mapsBefore2027 } from './heroUnlocks.js';
 import { levelFor, totalPoints } from './achievements.js';
 import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
-import { getMap } from './maps.js';
+import { getMap, goldText, marketGold } from './maps.js';
 
 // Kinds of hero a quest can ask for several of. `is` reads the hero's card.
 export const QUEST_GROUPS = {
@@ -47,7 +47,7 @@ export const HERO_QUESTS = {
   'Time Mage': { map: 'omens', with: ['Elder'] }, // Haste goes to the slowest ally: Elder
   Behemoth: { team: ['armored', 3], score: 115 }, // an armored bruiser
   Assassin: { map: 'queen', rounds: 5 }, // one target, quickly
-  'Bounty Hunter': { map: 'market', gold: 28 }, // works for gold
+  'Bounty Hunter': { map: 'market', gold: 28000 }, // works for gold
   Prisoner: { with: ['Paladin'], cast: 10 }, // Usurp ignores Armor: Paladin is who it hunts
   'Black Dragon': { with: ['Warrior'], score: 115 }, // Warrior's Monster Slayer is its counter
   'Lightning Mage': { with: ['Drunkard'], cast: 12 }, // Special Brew pays for Zeus' Wrath
@@ -117,7 +117,7 @@ export function questLines(hero, rival) {
     const [group, count] = q.team;
     add(`At least ${QUEST_GROUPS[group].text(count)} on your team`, (g, heroOf) => names(g).filter((n) => { const h = heroOf(n); return h && QUEST_GROUPS[group].is(h); }).length >= count, true);
   }
-  if (q.gold) add(`Team cost ${q.gold} gold or less`, (g) => g.marketCost != null && num(g.marketCost) <= q.gold, true);
+  if (q.gold) add(`Team cost ${goldText(q.gold)} gold or less`, (g) => g.marketCost != null && marketGold(g.marketCost) <= q.gold, true);
   if (q.score) add(`Score ${q.score} or more`, (g) => num(g.score) >= q.score);
   if (q.cast) add(`Deal ${q.cast} or more damage with one cast`, (g) => num(g.bestCast && g.bestCast.amount) >= q.cast);
   if (q.lostMax != null) add(`Lose no more than ${plural(q.lostMax, 'hero', 'heroes')}`, (g) => num(g.lost) <= q.lostMax);
