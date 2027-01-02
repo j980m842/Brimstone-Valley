@@ -400,6 +400,13 @@ export function resolveTargets(targetDescriptors = [], casterRef = {}, boards = 
     const side = desc.side || 'enemy';
     const targetSide = resolveSide(side) || casterSide;
     const entry = { type: desc.type || 'projectile', side, board: targetSide, picked: picked.map(t => ({ board: tokenSide(t.board), index: t.index })) };
+    // The column a projectile or column attack goes down, even if nobody is there.
+    if (['projectile', 'projectilePlus1', 'column'].includes(entry.type)) {
+      const given = desc.col != null && Number.isFinite(Number(desc.col));
+      const own = given ? Number(desc.col) : (casterRef.index != null ? indexToColumn(casterRef.index, casterSide) : 0);
+      const mirrored = side === 'enemy' && !(given && entry.type !== 'column');
+      entry.col = Math.max(0, Math.min(2, mirrored ? 2 - own : own));
+    }
     const boardArr = getBoardArr(targetSide) || [];
     const taunts = (tauntCanRedirectSingleEnemySpell && side === 'enemy' && desc.type !== 'self') ? getTauntTargets(boardArr, targetSide) : [];
     if (taunts.length) { entry.forcedBy = 'Taunt'; return entry; }

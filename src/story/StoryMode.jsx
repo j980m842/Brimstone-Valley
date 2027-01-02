@@ -395,6 +395,7 @@ export default function StoryMode({ onExit }) {
         guestAssignment={guestAssignment}
         onBattleEnd={handleBattleEnd}
         onLeave={handleLeaveBattle}
+        onMainMenu={onExit}
       />
     );
   }

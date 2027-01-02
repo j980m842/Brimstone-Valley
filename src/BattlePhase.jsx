@@ -28,7 +28,7 @@
 import { moveCard, DEBUFF_SHAKE } from './battle/cardMotion.js';
 import StatNumber, { StatScene } from './battle/StatNumber.jsx';
 import RoundTraces from './battle/RoundTraces.jsx';
-import { drawStep, tokenOf, boardsOf, followHeroes, traceLines } from './battle/roundTraces.js';
+import { drawStep, tokenOf, boardsOf, followHeroes, traceLines, isMini } from './battle/roundTraces.js';
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 // Track last pulse/emote seen for deduplication
 const lastPulseSeenRef = { current: {} };
@@ -623,22 +623,22 @@ function SmallTile({ tile, movement, player, index, isReserve = false, events = 
       >
         <>
           <div className="db-tile-stats" style={{ zIndex: 6 }}>
-            <div className="db-stat"><HeartIcon /><StatNumber value={hp} who={name} floats={floats.health} /></div>
-            <div className="db-stat"><ShieldIcon /><StatNumber value={armor} who={name} showChange /></div>
-            <div className="db-stat"><ShoeIcon /><StatNumber value={speed} who={name} showChange /></div>
-            <div className="db-stat"><LightningIcon /><StatNumber value={energy} who={name} floats={floats.energy} /></div>
+            <div className="db-stat" data-stat="health"><HeartIcon /><StatNumber value={hp} who={name} floats={floats.health} /></div>
+            <div className="db-stat" data-stat="armor"><ShieldIcon /><StatNumber value={armor} who={name} showChange /></div>
+            <div className="db-stat" data-stat="speed"><ShoeIcon /><StatNumber value={speed} who={name} showChange /></div>
+            <div className="db-stat" data-stat="energy"><LightningIcon /><StatNumber value={energy} who={name} floats={floats.energy} /></div>
           </div>
 
           <div className="db-spell-counters" style={{ zIndex: 6 }}>
-            <div className="db-spell-item" title={base?.spells?.front?.name || 'Front spell'}>
+            <div className="db-spell-item" data-stat="front" title={base?.spells?.front?.name || 'Front spell'}>
               <SwordIcon /><StatNumber value={spellCasts.front} who={name} />
             </div>
 
-            <div className="db-spell-item" title={base?.spells?.middle?.name || 'Middle spell'}>
+            <div className="db-spell-item" data-stat="middle" title={base?.spells?.middle?.name || 'Middle spell'}>
               <StaffIcon /><StatNumber value={spellCasts.middle} who={name} />
             </div>
 
-            <div className="db-spell-item" title={base?.spells?.back?.name || 'Back spell'}>
+            <div className="db-spell-item" data-stat="back" title={base?.spells?.back?.name || 'Back spell'}>
               <BookIcon /><StatNumber value={spellCasts.back} who={name} />
             </div>
           </div>
@@ -771,7 +771,7 @@ import { usePhonePortrait, portraitTileOrder, isPhonePortraitViewport, isPhoneVi
 import { useFitTileSize } from './useFitTileSize.js';
 import { reduceCombatLog, CombatLogLine, latestEventIndex, aimPhrase, LogTapContext, LogDetailContext, loadSavedCombatLog, saveCombatLog, loadSavedCombatSeen } from './combatLog.jsx';
 import { HeroCardOverlay, useLongPress } from './HeroCardOverlay.jsx';
-import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, useSpellTraces, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS } from './playbackSettings.js';
+import { getPlayMode, getPlaySpeed, onPlaybackSettingsChange, useLogDetail, setLogDetail, useSpellTraces, FAST_PLAY_SPEED, FAST_PLAY_HOLD_MS, getTowerFastPlay, setTowerFastPlay } from './playbackSettings.js';
 import OptionsModal, { GearIcon } from './OptionsModal.jsx';
 import { registerBugContext } from './bugReport/bugReport.js';
 import { UPRIGHT_ART } from './animations/uprightArt.js';
@@ -837,6 +837,15 @@ function preloadHeroSpellArt(hero) {
   preloadSpellArt((getSpellById('basicAttack') || {}).animation);
 }
 
+// Does nothing while sound effects are off.
+function preloadHeroSounds(hero) {
+  if (!hero || !hero.spells) return;
+  const ids = ['front', 'middle', 'back'].map(slot => hero.spells[slot] && hero.spells[slot].id);
+  const defs = [...ids, 'basicAttack'].map(id => (id ? getSpellById(id) : null)).filter(Boolean);
+  sfxManager.preload(defs.flatMap(def => [resolveSpellSoundProfile(def).soundFile, resolveSpellSoundProfile(def, null, 'secondary').soundFile])
+    .filter(Boolean).map(getAssetPath));
+}
+
 // The two ends of a line of tile centers (a row or column), whichever way
 // the boards are laid out: bottom to top when the line stands upright (rows
 // on desktop), left to right when it lies flat (rows on a phone).
@@ -861,7 +870,7 @@ function sweepAimDeg(from, start, end) {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : -90);
 }
 
-export default function BattlePhase({ clock = null, gameId = null, gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
+export default function BattlePhase({ clock = null, gameId = null, gameState, socket, onGameEnd, onBattleVisualComplete = null, disableBackgroundFastForward = false, aiDifficulty = null, autoPlay: autoPlayProp, localSide = null, matchPlayers = null, showReturnToMenu = true, battleSpeedMultiplier = 1, towerLevel = null, asyncDuel = false, onExitMatch = null, logKey = null, mainMenu = null, onForfeit = null, trial = false, guide = null, resultMode = null, simulation = null, spectating = false, relayKind = null, modeBadge = null, exitLabel = 'Matches', forfeitLabel = null }){
   // Friends can watch this battle (see online/gameRelay.js); not simulations
   // or someone else's game being watched.
   const relayOn = !spectating && !simulation;
@@ -926,11 +935,17 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   // Manual stepping needs this client to pace the steps, so live online
   // matches against another person always play automatically. Duels replay
   // each round separately for each player, so they can step by hand.
-  const [playMode, setPlayModeState] = useState(getPlayMode);
+  // Fast play (the ⏩ button): plays straight through at FAST_PLAY_SPEED,
+  // without sound effects, whatever the settings say. Tap again for the
+  // settings' pace. It lasts for this battle; in the Tower it stays on.
+  const keepsFastPlay = towerLevel != null && !simulation && !spectating;
+  const [fastPlay, setFastPlay] = useState(() => keepsFastPlay && getTowerFastPlay());
+  const fastPlayRef = useRef(fastPlay);
+  const [playMode, setPlayModeState] = useState(() => (fastPlay ? 'auto' : getPlayMode()));
   const logDetail = useLogDetail();
   const playModeRef = useRef(playMode);
   // The forfeit simulation plays at its own speed, whatever the settings say.
-  const playSpeedRef = useRef(simulation ? (simulation.playSpeed || 4) : getPlaySpeed());
+  const playSpeedRef = useRef(simulation ? (simulation.playSpeed || 4) : (fastPlay ? FAST_PLAY_SPEED : getPlaySpeed()));
   PLAY_SPEED_NOW = playSpeedRef.current;
   const manualAllowed = !simulation && (!localSide || !!aiDifficulty || !!asyncDuel);
   const manualAllowedRef = useRef(manualAllowed);
@@ -943,10 +958,10 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     setAwaitingSwipe(false);
     if (resolve) resolve();
   }, []);
-  // Fast play (the ⏩ button): this battle only, plays straight through at
-  // FAST_PLAY_SPEED whatever the settings say. Tap again for the settings' pace.
-  const [fastPlay, setFastPlay] = useState(false);
-  const fastPlayRef = useRef(false);
+  useEffect(() => {
+    sfxManager.setMuted(fastPlay);
+    return () => sfxManager.setMuted(false);
+  }, [fastPlay]);
   const applyPlayback = useCallback(() => {
     const fast = fastPlayRef.current && !simulation;
     const mode = fast ? 'auto' : getPlayMode();
@@ -960,8 +975,9 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   const setFastPlayOn = useCallback((on) => {
     fastPlayRef.current = !!on;
     setFastPlay(!!on);
+    if (keepsFastPlay) setTowerFastPlay(!!on);
     applyPlayback();
-  }, [applyPlayback]);
+  }, [applyPlayback, keepsFastPlay]);
   // Touch: hold the button FAST_PLAY_HOLD_MS to turn fast play on (so it
   // can't be turned on by accident); a tap turns it off. A short tap while
   // it's off shows "Hold" as a hint. Mouse and keyboard: a click toggles it.
@@ -1086,7 +1102,10 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
   // first cast doesn't stall while its picture downloads.
   useEffect(() => {
     [p1Board, p2Board, p3Board, p1ReserveBoard, p2ReserveBoard, p3ReserveBoard].forEach(board => {
-      (board || []).forEach(tile => preloadHeroSpellArt(tile && tile.hero));
+      (board || []).forEach(tile => {
+        preloadHeroSpellArt(tile && tile.hero);
+        preloadHeroSounds(tile && tile.hero);
+      });
     });
   }, [p1Board, p2Board, p3Board, p1ReserveBoard, p2ReserveBoard, p3ReserveBoard]);
   const emoteDelayRef = useRef(0);
@@ -2122,7 +2141,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
     if (step && step.seq === 1 && !options.replay) { tracesRef.current.round += 1; keepTraces(); setTraceList([]); }
     if (step && step.type === 'roundComplete' && !options.replay) roundEndRef.current = boardsOf(step.state || lastStepStateRef.current);
     const lines = traceLines(step, preCastMovesRef.current);
-    const mini = !!step && step.type === 'effectPulse';
+    const mini = isMini(step);
     const before = lastStepStateRef.current;
     const landing = openTraceRef.current;
     const round = tracesRef.current.round;
@@ -4399,6 +4418,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
           onForfeit={onForfeit && !gameOver ? () => { setMenuOpen(false); onForfeit(); } : null}
           forfeitLabel={forfeitLabel || (asyncDuel ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match'))}
           forfeitMap={resultMode ? (gameState?.mapId || 'grand') : null}
+          {...mainMenu}
         />
       )}
       {(usePortrait || showCombatLog) && (

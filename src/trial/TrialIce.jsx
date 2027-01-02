@@ -52,7 +52,8 @@ function fightState(stage) {
   };
 }
 
-function IceFight({ stage, onEnd }) {
+function IceFight({ stage, onEnd, onMainMenu }) {
+  const mainMenu = { onMainMenu, mainMenuAsk: 'Your place in the story is saved, but you’ll start this fight over.' };
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
   const [phone] = useState(() => isPhonePortraitViewport());
@@ -69,7 +70,7 @@ function IceFight({ stage, onEnd }) {
 
   if (!socket || !gameState) return null;
   if (gameState.phase === 'draft') {
-    return <DraftBoard aiDifficulty={FOE} socket={socket} gameState={gameState} onForfeit={() => onEnd(null)} forfeitLabel="Leave the fight" />;
+    return <DraftBoard aiDifficulty={FOE} socket={socket} gameState={gameState} mainMenu={mainMenu} onForfeit={() => onEnd(null)} forfeitLabel="Leave the fight" />;
   }
   return (
     <BattlePhase
@@ -79,6 +80,7 @@ function IceFight({ stage, onEnd }) {
       autoPlay={true}
       disableBackgroundFastForward={true}
       guide={iceBattleGuide(stage.id, phone)}
+      mainMenu={mainMenu}
       onGameEnd={(winner) => onEnd(winner)}
       onForfeit={() => onEnd(null)}
     />
@@ -143,6 +145,7 @@ export default function TrialIce({ onExit }) {
       <IceFight
         key={`${stage.id}-${attempt}`}
         stage={stage}
+        onMainMenu={onExit}
         onEnd={(winner) => { setPlaying(false); setOutcome(winner === 'player1' ? 'won' : 'lost'); }}
       />
     );

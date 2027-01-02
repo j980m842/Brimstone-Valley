@@ -662,6 +662,7 @@ export default function BettingMode({ socket, onExit }) {
                         autoPlay={false}
                         localSide="p1"
                         showReturnToMenu={false}
+                        mainMenu={{ onMainMenu: exitMode, mainMenuAsk: 'You’ll leave this betting lobby.' }}
                         disableBackgroundFastForward={false}
                         battleSpeedMultiplier={4}
                         matchPlayers={{ p1: battle.bots.p1, p2: battle.bots.p2 }}

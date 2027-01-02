@@ -2,6 +2,8 @@
 
 const STORAGE_KEY = 'bsv_sfx_volume';
 const MAX_PLAYBACK_GAIN = 2;
+// A sound that took longer than this to download is skipped: its animation is over.
+const MAX_LATE_MS = 1000;
 
 class SfxManager {
   constructor() {
@@ -9,6 +11,50 @@ class SfxManager {
     this.activePlaybacks = new Set();
     this.pendingPlaybacks = new Set();
     this.audioContext = null;
+    this.buffers = new Map(); // src -> promise of the decoded sound (null if it can't be used)
+    this.playing = new Set(); // { stop } for each sound now playing or waiting
+    this.muted = false;
+    this.listenForTaps();
+  }
+
+  // iPhones only let sound start from a tap. One tap anywhere unlocks the
+  // shared audio context, and every later effect plays through it. It is
+  // checked on each tap because calls and app switches lock it again.
+  listenForTaps() {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    const unlock = () => {
+      if (!(this.volume > 0)) return;
+      const ctx = this.getAudioContext();
+      if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    };
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach((type) => window.addEventListener(type, unlock, { capture: true, passive: true }));
+  }
+
+  // Silent for now, whatever the volume says (10x speed). Stops what is playing.
+  setMuted(on) {
+    this.muted = !!on;
+    if (!this.muted) return;
+    [...this.playing].forEach((p) => p.stop());
+    [...this.activePlaybacks].forEach((audio) => { try { audio.pause(); } catch {} });
+    this.activePlaybacks.clear();
+  }
+
+  loadBuffer(src) {
+    if (!this.buffers.has(src)) {
+      const ctx = this.getAudioContext();
+      const loading = !ctx || typeof fetch === 'undefined' ? Promise.resolve(null) : fetch(src)
+        .then((r) => (r.ok ? r.arrayBuffer() : null)) // no such sound: stays silent
+        .then((data) => (data ? ctx.decodeAudioData(data) : null))
+        .catch(() => { this.buffers.delete(src); return null; }); // no connection: try again next time
+      this.buffers.set(src, loading);
+    }
+    return this.buffers.get(src);
+  }
+
+  // Get sounds ready before they are needed, so they play on time.
+  preload(srcs) {
+    if (!(this.volume > 0) || this.muted) return;
+    srcs.forEach((src) => { if (src) this.loadBuffer(src); });
   }
 
   // Sound is off until the player turns it on in Settings. Older builds
@@ -84,8 +130,50 @@ class SfxManager {
   playSound({ src, baseVolume = 1, startTime = 0, endTime = null, delayMs = 0 } = {}) {
     if (!src || typeof Audio === 'undefined') return null;
     // Off means silent everywhere (iPhones ignore audio.volume).
-    if (!(this.getVolume() > 0)) return null;
+    if (!(this.getVolume() > 0) || this.muted) return null;
+    const options = { src, baseVolume, startTime, endTime, delayMs };
+    // The desktop app reads files straight from disk, which can't be fetched.
+    const ctx = typeof window !== 'undefined' && window.location.protocol !== 'file:' ? this.getAudioContext() : null;
+    return ctx ? this.playBuffer(ctx, options) : this.playElement(options);
+  }
 
+  playBuffer(ctx, { src, baseVolume, startTime, endTime, delayMs }) {
+    const clip = this.normalizeWindow(startTime, endTime);
+    const delay = Number.isFinite(Number(delayMs)) ? Math.max(0, Number(delayMs)) : 0;
+    const askedAt = Date.now();
+    let source = null;
+    let stopped = false;
+    const playback = {
+      stop: () => {
+        stopped = true;
+        this.playing.delete(playback);
+        if (source) { try { source.stop(); } catch {} }
+      },
+    };
+    this.playing.add(playback);
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    this.loadBuffer(src).then((buffer) => {
+      if (stopped) return;
+      const late = Date.now() - askedAt - delay;
+      // Still locked: skip it, or every waiting sound would play at once later.
+      if (!buffer || ctx.state !== 'running' || late > MAX_LATE_MS || clip.startTime >= buffer.duration) {
+        this.playing.delete(playback);
+        return;
+      }
+      source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = this.clampPlaybackGain(baseVolume, 1) * this.getVolume();
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.onended = () => { this.playing.delete(playback); gain.disconnect(); };
+      const length = (clip.endTime == null ? buffer.duration : Math.min(clip.endTime, buffer.duration)) - clip.startTime;
+      source.start(ctx.currentTime + Math.max(0, -late) / 1000, clip.startTime, length);
+    });
+    return playback;
+  }
+
+  playElement({ src, baseVolume, startTime, endTime, delayMs }) {
     const audio = new Audio(src);
     const playbackGain = this.clampPlaybackGain(baseVolume, 1) * this.getVolume();
     const audioContext = this.getAudioContext();

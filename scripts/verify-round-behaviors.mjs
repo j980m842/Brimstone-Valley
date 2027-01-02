@@ -3,6 +3,7 @@ import { EFFECTS } from '../src/effects.js';
 import { BOSSES, BOSS_SPELLS } from '../src/tower/towerLevels.js';
 import { BOSS_MINIONS, createMinion } from '../src/tower/bossMinions.js';
 import { HEROES } from '../src/heroes.js';
+import { traceLines, drawStep, iconSpots } from '../src/battle/roundTraces.js';
 import { makeEmptyMain, makeReserve } from '../shared/gameLogic.js';
 
 function clone(value) {
@@ -331,6 +332,60 @@ function testTowerKeepsItsOwnSpells() {
   return { passed, details: { heroOnes } };
 }
 
+// The lines left on the board: how each spell is marked, what it raised, and
+// where a shot that hits nobody ends.
+async function testRoundTraces() {
+  const play = async (id, slot, tile, foes, health) => {
+    const p1Board = makeEmptyMain('p1'), p2Board = makeEmptyMain('p2');
+    p1Board[tile].hero = heroById(id, { castsBySlot: { front: 0, middle: 0, back: 0, [slot]: 1 } });
+    p1Board[tile].hero.speed = 0;
+    p1Board[tile].currentEnergy = 9;
+    if (health) p1Board[tile].currentHealth = health;
+    foes.forEach((i) => { p2Board[i].hero = heroById('knightID', { castsBySlot: { front: 0, middle: 0, back: 0 } }); p2Board[i].hero.speed = 0; });
+    let list = [], landing = null, before = null, id0 = 0, move = null;
+    await executeRound({ p1Board, p2Board, p1Reserve: makeReserve('p1'), p2Reserve: makeReserve('p2'), addLog: () => {}, priorityPlayer: 'player1', roundNumber: 1 }, {
+      quiet: true, castDelayMs: 0, reactionDelayMs: 0, postCastDelayMs: 0, speedMultiplier: 100, rowBasicAttackWhenSlotEmpty: false,
+      onStep: (st) => {
+        const step = { ...st.lastAction, state: structuredClone({ p1Main: st.p1Board, p2Main: st.p2Board }) };
+        ({ list, open: landing } = drawStep(list, landing, { step, lines: traceLines(step), id: ++id0, before }));
+        if (step.type === 'cast' && step.spellId !== 'basicAttack' && move == null) move = id0;
+        before = step.state;
+      },
+    });
+    return ((list.find((t) => t.id === move) || {}).lines || []).map((l) => [l.to, l.mark || '', l.miss ? 'miss' : '', (l.stats || []).join('+')].join(' ').trim().replace(/ +/g, ' ')).sort();
+  };
+  const details = {
+    hit: await play('axemanID', 'middle', 1, [1, 2, 3]),
+    missed: await play('axemanID', 'middle', 7, [1, 3]),
+    column: await play('lancerID', 'middle', 4, [3, 5, 0]),
+    row: await play('warriorID', 'middle', 4, [1, 4, 5]),
+    board: await play('fireMageID', 'back', 0, [1, 5]),
+    cone: await play('iceMageID', 'front', 2, [0, 4, 8]),
+    bomb: await play('fireMageID', 'front', 2, [0, 3]),
+    toss: await play('alchemistID', 'back', 0, [0, 1, 2]),
+    drain: await play('demonID', 'front', 2, [3], 3),
+  };
+  // The spots fill in the order things hit: an arrow, a dagger and the skull it
+  // earned. A spell that only placed an effect, and a small effect hit, take none.
+  const foe = (mark, more) => [{ from: 'p1:1', to: 'p2:4', kind: 'enemy', mark, ...more }];
+  details.spots = Object.values(iconSpots([
+    { id: 1, lines: foe('arrow') },
+    { id: 2, lines: foe('dagger', { fx: [{ id: 'a', bad: true }] }) },
+    { id: 3, lines: foe(undefined), mini: true },
+    { id: 4, lines: foe('dagger', { fx: [{ id: 'b', bad: true }], hurt: true, killed: true }) },
+  ]));
+  // Defend blocks projectiles and columns: nothing is hit, the shot still shows.
+  const blocked = (type) => traceLines({ type: 'cast', caster: { boardName: 'p1Board', index: 7 }, results: [], why: { aim: { targets: [{ type, side: 'enemy', board: 'p2', picked: [{ board: 'p2', index: 4 }], col: 1 }] } } }).map((l) => `${l.to} ${l.mark}${l.miss ? ' miss' : ''}`).join();
+  details.blocked = [blocked('projectile'), blocked('column')];
+  const passed = JSON.stringify(details) === JSON.stringify({
+    hit: ['p2:1 arrow'], missed: ['p2:8 arrow miss'], column: ['p2:3 lance', 'p2:5 lance'], row: ['p2:1 scythe', 'p2:4 scythe'], board: ['p2:1 blast', 'p2:5 blast'], cone: ['p2:0 blast', 'p2:4 blast'],
+    bomb: ['p2:0 arrow', 'p2:3 blast'], toss: ['p2:0 arrow', 'p2:1 blast'], drain: ['p1:2 health', 'p2:3 dagger'],
+    spots: [{ icon: 0 }, {}, {}, { icon: 1, skull: 2 }],
+    blocked: ['p2:4 arrow', 'p2:5 lance miss'],
+  });
+  return { passed, details };
+}
+
 async function main() {
   const quickness = await testQuicknessTargetUsesPostSpendEnergy();
   const reap = await testReapExecutesAlreadyAtTwoHealthWhenActivated();
@@ -349,7 +404,9 @@ async function main() {
 
   const tower = testTowerKeepsItsOwnSpells();
 
-  const allPassed = quickness.passed && reap.passed && smolder.passed && innKeeper.passed && timeMage.passed && gale.passed && king.passed && dragon.passed && tower.passed;
+  const lines = await testRoundTraces();
+
+  const allPassed = quickness.passed && reap.passed && smolder.passed && innKeeper.passed && timeMage.passed && gale.passed && king.passed && dragon.passed && tower.passed && lines.passed;
 
   console.log('Quickness post-spend targeting:', quickness.passed ? 'PASS' : 'FAIL');
   console.log('  Details:', JSON.stringify(quickness.details));
@@ -377,6 +434,9 @@ async function main() {
 
   console.log('King Benevolence and Superiority:', king.passed ? 'PASS' : 'FAIL');
   console.log('  Details:', JSON.stringify(king.details));
+
+  console.log('Round lines and marks:', lines.passed ? 'PASS' : 'FAIL');
+  console.log('  Details:', JSON.stringify(lines.details));
 
   if (!allPassed) {
     console.log('\n--- Debug excerpts ---');

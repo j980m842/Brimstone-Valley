@@ -172,6 +172,7 @@ export default function TowerMode({ onExit }) {
         <TowerBattle
           runState={runState}
           onExit={handleBattleExit}
+          onMainMenu={onExit}
           onRunStateChange={handleRunStateChange}
         />
       );

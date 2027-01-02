@@ -1111,6 +1111,21 @@ function App() {
     setCurrentSaveId(null);
   };
 
+  // Main menu in the in-game menu: the game waits where it can be saved, and
+  // the player is asked first where leaving costs them something.
+  const mainMenu = {
+    onMainMenu: () => {
+      if (watching) stopWatching();
+      else if (asyncMatchId || currentSaveId) leaveToOpenMatches();
+      else handleBackToMenu();
+      setCurrentScreen('start');
+    },
+    mainMenuNote: watching || (gameState && gameState.winner) ? null : 'Your game is saved. Pick it up again from Open Matches.',
+    mainMenuAsk: watching || asyncMatchId || currentSaveId || (gameState && gameState.winner) ? null
+      : (localSide ? 'A live match can’t be saved. Leaving ends it, and your opponent wins.'
+        : 'This game isn’t saved. You’ll start it over next time.'),
+  };
+
   if (spellLabMode) {
     return <React.Suspense fallback={null}><SpellLab /></React.Suspense>;
   }
@@ -1256,7 +1271,7 @@ function App() {
             <div className="duel-note">{watching.ended ? 'The game has ended' : `Opening ${watching.friend}’s game…`}</div>
           </div>
         )}
-        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard clock={isSinglePlayer ? null : turnClock} gameId={watching || asyncMatchId ? null : currentSaveId} relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
+        {currentScreen === 'draft' && !inBattle && (!asyncMatchId || gameState) && !(watching && !gameState) && <DraftBoard clock={isSinglePlayer ? null : turnClock} gameId={watching || asyncMatchId ? null : currentSaveId} relayInfo={watching ? null : describeGame({ aiDifficulty, trial: trialMode, asyncDuel: !!asyncMatchId, matchPlayers, localSide, gameMode })} key={watching ? `watch-${watching.matchId}` : (asyncMatchId || currentSaveId || 'draft')} onExitMatch={isPhoneLayout && (asyncMatchId || currentSaveId) ? leaveToOpenMatches : null} mainMenu={mainMenu} onForfeit={watching ? null : forfeitMatch} forfeitLabel={asyncMatchId ? 'Forfeit duel' : (aiDifficulty ? 'Forfeit game' : 'Forfeit match')} aiDifficulty={aiDifficulty} socket={socket} gameState={gameState} localSide={localSide} matchPlayers={matchPlayers} spectating={!!watching} />}
         {currentScreen === 'draft' && inBattle && (
           <BattlePhase
             clock={isSinglePlayer ? null : turnClock}
@@ -1268,6 +1283,7 @@ function App() {
             asyncDuel={!!asyncMatchId}
             logKey={asyncMatchId ? `duel:${asyncMatchId}` : (currentSaveId ? `sp:${currentSaveId}` : null)}
             onExitMatch={isPhoneLayout && (asyncMatchId || (currentSaveId && !(gameState && gameState.winner))) ? leaveToOpenMatches : null}
+            mainMenu={mainMenu}
             onGameEnd={watching ? stopWatching : (asyncMatchId ? leaveToOpenMatches : handleBackToMenu)}
             onForfeit={watching || (gameState && gameState.winner) ? null : forfeitMatch}
             aiDifficulty={aiDifficulty}

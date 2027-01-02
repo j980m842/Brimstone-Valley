@@ -792,7 +792,7 @@ export const SPELLS = {
     spec: { targets: [{ type: 'nearest', side: 'enemy', max: 3 }], formula: { type: 'attackPower', value: 5 }, animationMs: 1200 },
     animation: 'Forked Lightning_2x2_4frames',
     animationPlacement: 'inplace',
-    sound: '/images/sounds/Forked Lightning.mp3',
+    sound: '/images/sounds/Lightning Bolt.mp3',
     soundVolume: 1.00,
     soundDelayMs: 300,
     soundStartTime: 0.00,

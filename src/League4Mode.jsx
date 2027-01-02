@@ -558,6 +558,7 @@ export default function League4Mode({ gameState, socket, localSide, matchPlayers
           battleSpeedMultiplier={4}
           localSide={meOnP1 ? 'p1' : 'p2'}
           showReturnToMenu={false}
+          mainMenu={{ onMainMenu: onExit, mainMenuAsk: 'A bot takes your place for the rest of the league.' }}
           matchPlayers={{ p1: playerNameByKey(p1PlayerKey), p2: playerNameByKey(p2PlayerKey) }}
         />
       </div>

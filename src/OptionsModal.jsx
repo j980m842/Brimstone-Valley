@@ -70,8 +70,11 @@ export function GearIcon({ size = 30 }) {
 }
 
 // inGame: opened from the battle menu. Hides settings that only matter on
-// the main menu and adds Forfeit when onForfeit is given.
-export default function OptionsModal({ onClose, inGame = false, onForfeit = null, forfeitLabel = 'Forfeit match', forfeitMap = null }) {
+// the main menu, adds Main menu when onMainMenu is given (mainMenuNote says
+// what becomes of the game; mainMenuAsk, when leaving costs something, is asked
+// first) and Forfeit when onForfeit is given.
+export default function OptionsModal({ onClose, inGame = false, onForfeit = null, forfeitLabel = 'Forfeit match', forfeitMap = null, onMainMenu = null, mainMenuNote = null, mainMenuAsk = null }) {
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmForfeit, setConfirmForfeit] = useState(false);
   // The brain that plays a forfeited game out loads while the player confirms.
   useEffect(() => { if (confirmForfeit && forfeitMap) fullBrainReady(forfeitMap).catch(() => {}); }, [confirmForfeit, forfeitMap]);
@@ -276,6 +279,24 @@ export default function OptionsModal({ onClose, inGame = false, onForfeit = null
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <ExitButton sheet onClick={onClose} label="Close" />
         <h2 style={titleStyle}>Settings</h2>
+
+        {inGame && onMainMenu ? (
+          <div style={sectionStyle}>
+            <label style={labelStyle}>🏠 Leave the game</label>
+            {confirmLeave ? (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ color: '#f3c8a8', fontSize: '0.9rem', flexBasis: '100%', marginBottom: '4px' }}>{mainMenuAsk}</span>
+                <button style={toggleButtonStyle(true)} onClick={onMainMenu}>Yes, leave</button>
+                <button style={toggleButtonStyle(false)} onClick={() => setConfirmLeave(false)}>Keep playing</button>
+              </div>
+            ) : (
+              <>
+                <button style={{ ...toggleButtonStyle(true), width: '100%' }} onClick={() => (mainMenuAsk ? setConfirmLeave(true) : onMainMenu())}>Main menu</button>
+                {mainMenuNote && !mainMenuAsk ? <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#888' }}>{mainMenuNote}</div> : null}
+              </>
+            )}
+          </div>
+        ) : null}
 
         {/* The skeleton key: locked for everyone; testers who have entered the key can unlock it. */}
         <div style={inGame ? { display: 'none' } : sectionStyle}>

@@ -550,7 +550,7 @@ function sampleHeroes(source, n) {
 }
 
 /* --- Main component --- */
-export default function DraftBoard({ clock = null, gameId = null, aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
+export default function DraftBoard({ clock = null, gameId = null, aiDifficulty = null, socket, gameState, localSide = null, matchPlayers = null, onExitMatch = null, mainMenu = null, onForfeit = null, forfeitLabel = 'Forfeit match', spectating = false, relayInfo = null }) {
   // Friends can watch this game (see online/gameRelay.js).
   useGameRelay(!spectating && !!relayInfo, relayInfo, gameState);
   // "Report a bug" during the draft sends the draft as it stands.
@@ -1170,6 +1170,7 @@ export default function DraftBoard({ clock = null, gameId = null, aiDifficulty =
       onForfeit={onForfeit && !finished ? () => { setMenuOpen(false); onForfeit(); } : null}
       forfeitLabel={forfeitLabel}
       forfeitMap={mapId}
+      {...mainMenu}
     />
   ) : null;
   const heroCardOverlay = showDetails && focusHero ? (

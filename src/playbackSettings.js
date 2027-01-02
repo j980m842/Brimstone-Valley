@@ -13,6 +13,14 @@ export const FAST_PLAY_SPEED = 10;
 export const FAST_PLAY_HOLD_MS = 2000;
 const EVENT = 'bv-playback-settings';
 
+// In the Tower, fast play stays on from battle to battle until it is turned off.
+export function getTowerFastPlay() {
+  try { return localStorage.getItem('towerFastPlay') === 'on'; } catch (e) { return false; }
+}
+export function setTowerFastPlay(on) {
+  try { localStorage.setItem('towerFastPlay', on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+}
+
 export function getPlayMode() {
   try {
     const v = localStorage.getItem('battlePlayMode');

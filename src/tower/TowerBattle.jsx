@@ -119,7 +119,7 @@ const PHASE = {
   TOWER_COMPLETE: 'tower_complete'
 };
 
-export default function TowerBattle({ runState: initialRunState, onExit, onRunStateChange }) {
+export default function TowerBattle({ runState: initialRunState, onExit, onMainMenu, onRunStateChange }) {
   const [phase, setPhase] = useState(() => (
     (Array.isArray(initialRunState?.pendingAugmentChoice) && initialRunState.pendingAugmentChoice.length > 0)
       ? PHASE.AUGMENT_CHOICE
@@ -571,6 +571,7 @@ export default function TowerBattle({ runState: initialRunState, onExit, onRunSt
           logKey={logKey}
           onExitMatch={phoneLayout ? handleExitToMenu : null}
           exitLabel="Leave"
+          mainMenu={{ onMainMenu, mainMenuNote: 'This battle is saved and waits for you in the Tower.' }}
           onForfeit={() => { battleEndHandledRef.current = true; clearTimeout(battleEndTimerRef.current); handleBattleEnd('player2'); }}
           forfeitLabel="Forfeit battle (lose 1 life and 100 from your score)"
           modeBadge={{

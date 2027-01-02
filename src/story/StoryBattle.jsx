@@ -90,7 +90,7 @@ const styles = {
   }
 };
 
-export default function StoryBattle({ runState, node, guestAssignment, onBattleEnd, onLeave }) {
+export default function StoryBattle({ runState, node, guestAssignment, onBattleEnd, onLeave, onMainMenu }) {
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState(null);
   const ambientAudioRef = useRef(null);
@@ -757,6 +757,7 @@ export default function StoryBattle({ runState, node, guestAssignment, onBattleE
         logKey={logKey}
         onExitMatch={phoneLayout ? onLeave : null}
         exitLabel="Leave"
+        mainMenu={{ onMainMenu, mainMenuNote: 'This battle is saved and waits for you in Relic Hunt.' }}
         onForfeit={() => { battleEndHandledRef.current = true; clearTimeout(battleEndTimerRef.current); onBattleEnd('player2'); }}
         forfeitLabel="Forfeit battle (lose 1 life)"
         autoPlay={true}
