@@ -1,6 +1,6 @@
-import { COMPUTER_NAMES, RIVAL_COUNT } from './dailyChallenges.js';
+import { COMPUTER_NAMES, RIVAL_COUNT, levelSinceMerge } from './dailyChallenges.js';
 import { goldFor } from './gold.js';
-import { currentHeroName } from './heroUnlocks.js';
+import { currentHeroName, renameHeroes, heroesWith14Rivals, unlockedHeroNames, givenHeroes, rivalsBeatenIn } from './heroUnlocks.js';
 import { MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, goldText, marketGold } from './maps.js';
 // Achievements: what they are, their milestones, points and account levels.
 // Shared by the server (which saves progress for accounts) and the game
@@ -12,7 +12,7 @@ import { MARKET_BUDGET, MARKET_TEAM_SIZE, MIN_PRICE, goldText, marketGold } from
 //     towerRun: {run, cleared, score} (the latest run), towerBest: the same for
 //     the best run before it, towerScore, towerUnbroken, towerFlawless, towerLastStand,
 //     story: {arcId: {nodes, done}}, title,
-//     cpu: {level: {games, wins}}, daily: {last, streak, best, total},
+//     cpu: {level: {games, wins}}, rivalSet (which rival numbers cpu uses), daily: {last, streak, best, total},
 //     quests: {from, done} (shared/heroQuests.js), xpCarry,
 //     gold, goldEarned, bought (shared/gold.js) }
 // Every number only goes up, except towerRun's score, xpCarry (which stays put)
@@ -26,7 +26,7 @@ export const XP_PER_DAILY = 100;
 // Reaching each milestone of a track: later milestones are worth more.
 const TIER_XP = [100, 100, 150, 250, 400, 500, 750, 1000];
 // Beating each computer for the first time, by level.
-const CPU_XP = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 1750, 2000, 2250];
+const CPU_XP = [100, 150, 200, 300, 400, 650, 800, 1000, 1250, 1500, 1750, 2000, 2250];
 // Five heroes win together, so their first wins add up to one simple achievement.
 const HERO_TIER_XP = [20, 50, 100, 150, 250, 400];
 
@@ -92,10 +92,10 @@ export const tracksFor = (progress) => [
 
 // XP comes from milestones, every game played and every daily challenge
 // finished. Levels unlock heroes (shared/heroUnlocks.js).
-const earnedXp = (p) => {
+const earnedXp = (p, tracks = tracksFor(p)) => {
   const wins = Math.max(0, p.wins || 0);
   const losses = Math.max(0, (p.games || 0) - wins);
-  return tracksFor(p).reduce((n, t) => n + xpFor(t, tiersReached(t, t.value(p))), 0)
+  return tracks.reduce((n, t) => n + xpFor(t, tiersReached(t, t.value(p))), 0)
     + wins * XP_PER_WIN + losses * XP_PER_LOSS
     + Math.max(0, (p.daily && p.daily.total) || 0) * XP_PER_DAILY;
 };
@@ -121,11 +121,11 @@ export function levelFor(points) {
 const OLD_TIERS = [10, 20, 35, 50, 75, 100, 150, 200];
 const OLD_CPU = [10, 15, 25, 40, 60, 100, 150, 250, 400, 640, 1000];
 const OLD_HERO = [5, 10, 20, 30, 50, 75];
-function carriedXp(p) {
+function carriedXp(p, tracks = tracksFor(p)) {
   if (typeof p.xpCarry === 'number') return p.xpCarry;
   const wins = Math.max(0, p.wins || 0);
   let old = wins * 10 + Math.max(0, (p.games || 0) - wins) * 3 + 150 * Math.max(0, (p.daily && p.daily.total) || 0);
-  for (const t of tracksFor(p)) {
+  for (const t of tracks) {
     const table = t.group === 'computers' ? [OLD_CPU[Math.min(Number(t.id.slice(3)), OLD_CPU.length) - 1]] : (t.hero ? OLD_HERO : OLD_TIERS);
     for (let i = 0; i < tiersReached(t, t.value(p)); i += 1) old += 2 * table[Math.min(i, table.length - 1)];
   }
@@ -135,13 +135,51 @@ function carriedXp(p) {
   let step = 50;
   while (from + step <= old) { from += step; level += 1; step = Math.min(500, 50 * level); }
   const start = pointsForLevel(level);
-  return start + Math.floor(((old - from) / step) * (pointsForLevel(level + 1) - start)) - earnedXp(p);
+  return start + Math.floor(((old - from) / step) * (pointsForLevel(level + 1) - start)) - earnedXp(p, tracks);
 }
 
+// Progress from when there were 14 rivals (not through mergeRivals yet) counts as it did then.
+const CPU_XP_OF_14 = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 1750, 2000, 2250];
+const tracksOf14 = (p) => [
+  ...tracksFor(p).filter((t) => t.group !== 'computers'),
+  ...CPU_XP_OF_14.map((xp, i) => ({ id: `cpu${i + 1}`, group: 'computers', tiers: [1], xp: [xp], value: () => (p.cpu && p.cpu[i + 1] && p.cpu[i + 1].wins) || 0 })),
+];
 export function totalPoints(progress) {
   const p = progress || {};
-  return earnedXp(p) + carriedXp(p);
+  const tracks = p.rivalSet || !p.cpu ? tracksFor(p) : tracksOf14(p);
+  return earnedXp(p, tracks) + carriedXp(p, tracks);
 }
+
+// Progress saved with 14 rivals, in today's numbers: Vaultmind's games join
+// Perplexa's and everyone above moves down one. XP, level and heroes stay
+// exactly what they were. Once only (rivalSet marks it done).
+export function mergeRivals(progress) {
+  if (!progress || typeof progress !== 'object' || progress.rivalSet) return progress;
+  const p = { ...progress, rivalSet: RIVAL_COUNT };
+  if (progress.cpu) {
+    p.cpu = {};
+    for (const [lv, rec] of Object.entries(progress.cpu)) {
+      if (!rec) continue;
+      const to = levelSinceMerge(Number(lv));
+      const sum = { ...(p.cpu[to] || {}) };
+      for (const [k, n] of Object.entries(rec)) sum[k] = (sum[k] || 0) + (Number(n) || 0);
+      p.cpu[to] = sum;
+    }
+  }
+  const points = totalPoints(progress);
+  if (points) p.xpCarry = points - earnedXp(p);
+  const { level } = levelFor(points);
+  const saved = progress.quests;
+  const quests = saved && typeof saved.from === 'number' ? { from: saved.from, done: Array.isArray(saved.done) ? saved.done : [] } : { from: level, done: [] };
+  if (saved && saved.foes) p.quests = { ...saved, foes: Object.fromEntries(Object.entries(saved.foes).map(([h, lv]) => [h, levelSinceMerge(Number(lv))])) };
+  const given = givenHeroes(progress);
+  const now = unlockedHeroNames({ level, rivals: rivalsBeatenIn(p), quests, given });
+  const lost = [...heroesWith14Rivals({ level, rivals: rivalsBeatenIn(progress), quests, given })].filter((h) => !now.has(h));
+  if (lost.length) p.kept = [...(progress.kept || []), ...lost];
+  return p;
+}
+// Saved progress as the game uses it now, whenever it was saved.
+export const currentProgress = (progress) => mergeRivals(renameHeroes(progress));
 
 // Rewards for reaching account levels. Titles work now; the rest need art.
 export const LEVEL_REWARDS = [
@@ -184,7 +222,7 @@ const noteStart = (p) => {
 
 // Adds one finished game. `game` is a gameSummary from shared/gameStats.js.
 export function addGame(progress, game) {
-  const p = JSON.parse(JSON.stringify(progress || {}));
+  const p = mergeRivals(JSON.parse(JSON.stringify(progress || {})));
   noteStart(p);
   const g = game || {};
   p.games = (p.games || 0) + 1;
@@ -256,7 +294,7 @@ export const towerLevelReached = (cleared) => Math.min(TOWER_LEVELS, cleared + 1
 // Story progress: { towerLevel, towerBosses, towerRun, towerScore, ..., trial,
 // story: { arcId: { nodes, done } } }.
 export function addProgress(progress, update) {
-  const p = JSON.parse(JSON.stringify(progress || {}));
+  const p = mergeRivals(JSON.parse(JSON.stringify(progress || {})));
   noteStart(p);
   const u = update || {};
   if (u.towerLevel != null) p.towerLevel = Math.max(p.towerLevel || 0, clampInt(u.towerLevel, 40));

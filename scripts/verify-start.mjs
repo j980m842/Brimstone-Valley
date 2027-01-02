@@ -5,10 +5,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { HEROES } from '../src/heroes.js';
-import { STARTER_HEROES, HERO_UNLOCKS, MAP_UNLOCKS, STARTER_MAPS, unlockedHeroNames, heroesBefore2027, givenHeroes, withLentHeroes, unlockedMapIds } from '../shared/heroUnlocks.js';
-import { HERO_QUESTS, QUEST_GROUPS, activeQuests, keepOldHeroes } from '../shared/heroQuests.js';
-import { addGame } from '../shared/achievements.js';
-import { RIVAL_COUNT } from '../shared/dailyChallenges.js';
+import { STARTER_HEROES, HERO_UNLOCKS, MAP_UNLOCKS, STARTER_MAPS, unlockedHeroNames, heroesBefore2027, givenHeroes, withLentHeroes, unlockedMapIds, heroesWith14Rivals, rivalsBeatenIn } from '../shared/heroUnlocks.js';
+import { HERO_QUESTS, QUEST_GROUPS, activeQuests, keepOldHeroes, questState } from '../shared/heroQuests.js';
+import { addGame, mergeRivals, totalPoints, levelFor } from '../shared/achievements.js';
+import { RIVAL_COUNT, COMPUTER_LEVEL_BY_ID, COMPUTER_NAMES, levelSinceMerge, levelBeforeMerge } from '../shared/dailyChallenges.js';
 import { tooFewForBans, draftActions, randomMarketTeam, checkMarketTeam, cheapestFill, marketGold, HERO_PRICES, MIN_PRICE, MAX_PRICE } from '../shared/maps.js';
 
 const all = HEROES.filter((h) => h && h.draftable !== false).map((h) => h.name).sort();
@@ -70,6 +70,25 @@ assert.deepEqual([addGame(kept, { mode: 'cpu', won: true, cpuLevel: 1, score: 10
 assert.ok(activeQuests(kept).every((h) => !givenHeroes(kept).includes(h)));
 // A hero's card never speaks of another dragon.
 HEROES.filter((h) => h.name !== 'Black Dragon').forEach((h) => assert.ok(!/Black Dragon/.test(JSON.stringify(h)), `${h.name}'s card mentions Black Dragon`));
+// ---- 14 rivals became 13: Vaultmind joined Perplexa ----
+// (Rock Golem was Prof. Lockte's then, so there was no quest for it.)
+const of14 = (beaten, more = {}) => ({ games: 300, wins: 200, xpCarry: 0, quests: { from: 1, done: HERO_UNLOCKS.filter((u) => u.level && u.hero !== 'Rock Golem').map((u) => u.hero), foes: { Ninja: 7, Rogue: 14 } }, cpu: Object.fromEntries(beaten.map((lv) => [lv, { games: lv, wins: 1 }])), ...more });
+const have = (p, level) => [...unlockedHeroNames({ level, rivals: rivalsBeatenIn(p), quests: questState(p), given: givenHeroes(p) })].sort();
+for (let top = 0; top <= 14; top += 1) {
+  const before = of14(Array.from({ length: top }, (_, i) => i + 1));
+  const after = mergeRivals(before);
+  const { level } = levelFor(totalPoints(before));
+  assert.equal(totalPoints(after), totalPoints(before), 'the same XP');
+  assert.deepEqual(have(after, level), [...heroesWith14Rivals({ level, rivals: rivalsBeatenIn(before), quests: before.quests })].sort(), `the same heroes, ${top} rivals beaten`);
+  assert.equal(rivalsBeatenIn(after).length, top > 6 ? top - 1 : top);
+  assert.equal(mergeRivals(after), after, 'once only');
+}
+const merged = mergeRivals(of14([6, 7, 8, 14]));
+assert.deepEqual(merged.cpu, { 6: { games: 13, wins: 2 }, 7: { games: 8, wins: 1 }, 13: { games: 14, wins: 1 } });
+assert.deepEqual(merged.quests.foes, { Ninja: 6, Rogue: 13 });
+assert.equal(addGame({}, { mode: 'cpu', cpuLevel: 13, won: true }).cpu[13].wins, 1, 'a new player needs no change');
+for (let lv = 1; lv <= RIVAL_COUNT; lv += 1) assert.equal(levelSinceMerge(levelBeforeMerge(lv)), lv);
+assert.deepEqual([COMPUTER_LEVEL_BY_ID.cpu6, COMPUTER_LEVEL_BY_ID.cpu7, COMPUTER_LEVEL_BY_ID.cpu12], [6, 6, RIVAL_COUNT]);
 // ---- Market prices ----
 const draftable = HEROES.filter((h) => h.draftable !== false).map((h) => h.name);
 assert.deepEqual(new Set(Object.keys(HERO_PRICES)), new Set(draftable), 'every hero has a price');
@@ -99,6 +118,18 @@ assert.equal(settings.savedMarketTeamProblem(), null);
 store.set('bv-market-team', JSON.stringify(['Stonecased King', 'Vampire', 'Werewolf', 'Fire Golem', 'Rogue', 'Warrior', 'Dragon']));
 assert.equal(settings.getMarketTeam(), null);
 assert.match(settings.savedMarketTeamProblem() || '', /Hero prices changed/);
+// The rivals on screen match the names and levels the server uses, and games saved against the old Perplexa still play.
+store.clear();
+store.set('bv-rivals-beaten', JSON.stringify({ '#guest': [1, 2, 3, 4, 5, 6, 7, 8] }));
+const bundle = async (file) => {
+  const out = await esbuild.build({ entryPoints: [fileURLToPath(new URL(file, import.meta.url))], bundle: true, write: false, format: 'esm', logLevel: 'silent', define: { 'import.meta.env': '{}', 'import.meta.url': '"http://localhost/"' } });
+  return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+};
+const rivals = await bundle('../src/ai/computers.js');
+assert.deepEqual(rivals.COMPUTERS.map((c) => [c.level, c.name, COMPUTER_LEVEL_BY_ID[c.id]]), Object.entries(COMPUTER_NAMES).map(([lv, name]) => [Number(lv), name, Number(lv)]));
+assert.deepEqual([rivals.computerById('cpu6').name, rivals.computerById('cpu6').id, rivals.computerById('cpu6').level, typeof rivals.computerById('cpu6').ai.makePickDecision], ['Perplexa', 'cpu6', 6, 'function']);
+const climb = await bundle('../src/ai/rivalLadder.js');
+assert.deepEqual([...climb.beatenLevels()], [1, 2, 3, 4, 5, 6, 7], "a device's list of beaten rivals carries over");
 if (realStorage) Object.defineProperty(globalThis, 'localStorage', realStorage); else delete globalThis.localStorage;
 console.log('8-hero start: PASS');
 HERO_UNLOCKS.slice(0, 15).forEach((u) => console.log(`  ${u.hero}: ${u.level ? `level ${u.level}` : `beat rival ${u.rival}`}`));

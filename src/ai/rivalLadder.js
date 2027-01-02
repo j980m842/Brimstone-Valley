@@ -1,4 +1,4 @@
-import { RIVAL_LADDER_FROM } from '../../shared/dailyChallenges.js';
+import { RIVAL_LADDER_FROM, levelSinceMerge } from '../../shared/dailyChallenges.js';
 // The rival ladder: new players unlock the rivals one at a time, by beating
 // the one below in Challenge Rival mode (shared/challenge.js). Level 1 (Dimwick)
 // is always open.
@@ -19,11 +19,20 @@ import { cachedAchievements } from '../achievements/achievementsClient.js';
 
 export const LADDER_FROM = RIVAL_LADDER_FROM;
 const DEVICE_KEY = 'bv-rival-ladder'; // 'open' or 'ladder', decided once per device
-const BEATEN_KEY = 'bv-rivals-beaten'; // { [username or '#guest']: [levels] }
+const BEATEN_KEY = 'bv-rivals-conquered'; // { [username or '#guest']: [levels] }
+const BEATEN_OF_14 = 'bv-rivals-beaten'; // the same, by the numbers from when there were 14 rivals
 export const LADDER_EVENT = 'bv-rival-ladder';
 
 const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
+
+// Once per device: carry the old list over to today's numbers.
+try {
+  if (!read(BEATEN_KEY) && read(BEATEN_OF_14)) {
+    const old = JSON.parse(read(BEATEN_OF_14)) || {};
+    write(BEATEN_KEY, JSON.stringify(Object.fromEntries(Object.entries(old).map(([name, levels]) => [name, [...new Set(levels.map((lv) => levelSinceMerge(Number(lv))))]]))));
+  }
+} catch (e) { /* ignore */ }
 
 // Decided the first time this version runs on a device: a device that has
 // played before (finished games, Trial by Fire, saves, achievements, its

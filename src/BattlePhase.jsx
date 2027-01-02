@@ -1699,6 +1699,7 @@ export default function BattlePhase({ clock = null, gameId = null, gameState, so
       const kind = resultMode ? {
         mode: resultMode,
         cpuLevel: resultMode === 'cpu' ? (COMPUTER_LEVEL_BY_ID[aiDifficulty] || null) : null,
+        rival: resultMode === 'cpu' ? (COMPUTER_LEVEL_BY_ID[aiDifficulty] || null) : null,
         day: dayKey(),
         // Challenge Rival or a normal duel (missing: the rival was already conquered).
         ...(resultMode === 'cpu' && gameState.challenge ? { challenge: !!gameState.challenge.on } : {}),

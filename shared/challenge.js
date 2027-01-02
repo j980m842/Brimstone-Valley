@@ -6,7 +6,7 @@
 //                              land because no hero was on the board yet
 //   { on: false }              a normal duel against an unconquered rival
 //   (missing)                  a rival already conquered, or an older game
-const SECONDS = [300, 270, 240, 210, 180, 150, 120, 90, 75, 60, 50, 45, 40, 35];
+const SECONDS = [300, 270, 240, 210, 180, 150, 90, 75, 60, 50, 45, 40, 35];
 // No rival gives less than this, whatever their level.
 const MIN_SECONDS = 30;
 
@@ -23,8 +23,8 @@ export const clockText = (seconds) => {
 };
 
 // ---------- duels between players ----------
-// The move timers a friend duel can use, longest first: every rival's, and shorter.
-export const TIMER_CHOICES = [...SECONDS, 30, 25, 20, 15, 10];
+// The move timers a friend duel can use, longest first: every rival's, 2 minutes, and shorter.
+export const TIMER_CHOICES = [...SECONDS, 120, 30, 25, 20, 15, 10].sort((a, b) => b - a);
 // Multiplayer Online 1v1 games always use this one.
 export const ONLINE_DUEL_SECONDS = 180;
 

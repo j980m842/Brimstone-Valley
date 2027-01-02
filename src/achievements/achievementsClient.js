@@ -2,7 +2,7 @@
 // on the device until the server has them (no signal, server asleep...).
 // Guests' progress is kept on this device only (for their level and heroes).
 import { getIdentity, getAchievements, sendGameResult, sendStoryProgress, buyWithGold, enterSkeletonKey, setSkeletonKey } from '../online/asyncApi.js';
-import { addGame, addProgress, compareProgress } from '../../shared/achievements.js';
+import { addGame, addProgress, compareProgress, currentProgress } from '../../shared/achievements.js';
 import { renameHeroes } from '../../shared/heroUnlocks.js';
 import { completeQuests, questResults, keepOldHeroes } from '../../shared/heroQuests.js';
 import { buy, goldFor, heroGold, augmentGold, boughtBy } from '../../shared/gold.js';
@@ -27,7 +27,7 @@ export const cachedAchievements = () => {
   const c = readJson(CACHE_KEY, null);
   if (!c || !who || c.username !== who.username || !c.view) return null;
   // Copies saved before the skeleton key could be locked have no hasKey: locked.
-  const view = { ...c.view, progress: renameHeroes(c.view.progress) };
+  const view = { ...c.view, progress: currentProgress(c.view.progress) };
   return view.hasKey ? view : { ...view, unlockAll: false };
 };
 const remember = (view) => {
@@ -50,7 +50,7 @@ if (!readJson(START_KEY, null)) {
 
 // A guest's progress on this device, with their daily challenge streak.
 export const guestProgress = () => {
-  const p = renameHeroes(readJson(GUEST_KEY, {}) || {});
+  const p = currentProgress(readJson(GUEST_KEY, {}) || {});
   let daily = null;
   try { daily = (dailyProgress() || {}).daily || null; } catch (e) { /* ignore */ }
   return daily ? { ...p, daily } : p;
@@ -75,7 +75,7 @@ export async function buyForGold(what) {
     return;
   }
   const [kind, id, price] = what.hero ? ['heroes', what.hero, heroGold(what.hero)] : ['augments', what.augment, augmentGold(AUGMENTS[what.augment])];
-  const saved = renameHeroes(readJson(GUEST_KEY, {}) || {});
+  const saved = currentProgress(readJson(GUEST_KEY, {}) || {});
   if (boughtBy(saved, kind).includes(id)) return;
   const r = buy(saved, kind, id, price);
   if (r.error) throw new Error(r.error);

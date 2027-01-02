@@ -109,7 +109,7 @@ export const OUTNUMBERED_LEVEL = 11;
 /**
  * Which rival (src/ai/computers.js) plays the enemy team, and the first level
  * it plays: one level each at first (two for Randor and Gearhart), three each
- * from the level 9 rival (cpu9). Teams get better too (enemyTeams.js).
+ * from Mnemos (cpu9). Teams get better too (enemyTeams.js).
  */
 const TOWER_RIVALS = [
   [1, 'cpu1'], [2, 'super-easy'], [4, 'easy'], [6, 'cpu4'], [7, 'cpu5'], [8, 'cpu6'], [9, 'cpu7'],

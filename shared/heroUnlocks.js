@@ -42,7 +42,7 @@ const ORDER = [
   'Executioner', 'Nephilim', 'Bile Creature', 'Fire Golem', 'Summoner', 'Specter',
   'Blood Golem', 'Rider', 'Huntress', 'Samurai',
 ];
-const RIVALS = 14; // 1 Dimwick ... 14 Prof. Lockte; a new rival adds one here
+const RIVALS = 13; // 1 Dimwick ... 13 Prof. Lockte; a new rival adds one here
 
 // Who unlocks when: two heroes by level, then one by rival, and so on until the
 // rivals run out; the rest by level. { level: n } is reaching account level n;
@@ -82,6 +82,9 @@ export const givenHeroes = (progress) => [...((progress && progress.bought && pr
 // progress.kept.
 const OLD_START = [...STARTER_HEROES, ...ORDER.slice(0, 6)];
 export const heroesBefore2027 = (who) => [...namesFrom(OLD_START, schedule(ORDER.slice(6), 13), who)];
+
+// Who a player had when there were 14 rivals (until January 2027).
+export const heroesWith14Rivals = (who) => namesFrom(STARTER_HEROES, schedule(ORDER, 14), who);
 
 export const ownHeroesOnly = (mapId) => mapId === 'omens' || mapId === 'market';
 

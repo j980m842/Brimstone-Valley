@@ -24,8 +24,8 @@ import { createAccounts } from './accounts.js';
 import { createFriends } from './friends.js';
 import { draftActions, teamSize, tooFewForBans, pickMap, checkMarketTeam, teamCost, MAP_IDS } from '../shared/maps.js';
 import { applyMapToNewGame } from '../shared/mapSetup.js';
-import { towerBestOf, betterTowerRun, towerLevelReached, addGame, addProgress, compareProgress, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
-import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM } from '../shared/dailyChallenges.js';
+import { towerBestOf, betterTowerRun, towerLevelReached, addGame, addProgress, compareProgress, mergeRivals, levelFor, totalPoints, titlesUnlocked, GAME_LIMITS } from '../shared/achievements.js';
+import { challengeForDay, completes, addDaily, isDayKey, dayNumber, COUNTING_MODES, currentStreak, COMPUTER_NAMES, RIVAL_COUNT, openRivalLevel, RIVAL_LADDER_FROM, levelSinceMerge } from '../shared/dailyChallenges.js';
 import { rivalsBeatenIn, unlockedMapIds, unlockedHeroNames, isHeroUnlocked, givenHeroes, withLentHeroes, currentHeroName, renameHeroes } from '../shared/heroUnlocks.js';
 import { completeQuests, questState, keepOldHeroes } from '../shared/heroQuests.js';
 import { buy, boughtBy, heroGold, augmentGold } from '../shared/gold.js';
@@ -143,7 +143,21 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
     p.eightStart = true;
     if (p.achievements && p.achievements.games) p.achievements = keepOldHeroes(p.achievements);
   });
-  if (older.length) savePlayers();
+  // Once per account: 14 rivals became 13 (mergeRivals). Best scores against a
+  // rival are 100 points a level, so they move with the numbers.
+  let merged = 0;
+  players.forEach((p) => {
+    if (!p) return;
+    if (p.achievements && !p.achievements.rivalSet) { p.achievements = mergeRivals(p.achievements); merged += 1; }
+    for (const key of ['topAi', 'topScoreDay']) {
+      const best = p[key];
+      if (!best || best.rivalSet || !best.level) continue;
+      const level = levelSinceMerge(best.level);
+      p[key] = { ...best, level, rivalSet: RIVAL_COUNT, ...(best.total != null ? { total: best.total - 100 * (best.level - level) } : {}) };
+      merged += 1;
+    }
+  });
+  if (older.length || merged) savePlayers();
   // Rated live (Multiplayer Online) games from the last 8 days, for the weekly
   // limit on rated games between the same two players.
   const liveLogFile = path.join(dataDir, 'live-rated.json');
@@ -765,7 +779,8 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       scoreParts: game.scoreParts && typeof game.scoreParts === 'object' ? { heroes: Number(game.scoreParts.heroes) || 0 } : null,
       mode: COUNTING_MODES.includes(game.mode) ? game.mode : null,
       ...(typeof game.challenge === 'boolean' ? { challenge: game.challenge } : {}),
-      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(RIVAL_COUNT, Math.floor(Number(game.cpuLevel) || 0))) : null,
+      // rival: the level by today's numbers. Without it the app is from when there were 14 (levelSinceMerge).
+      cpuLevel: game.mode === 'cpu' ? Math.max(0, Math.min(RIVAL_COUNT, game.rival != null ? Math.floor(Number(game.rival) || 0) : levelSinceMerge(Math.floor(Number(game.cpuLevel) || 0)))) : null,
       heroes: (Array.isArray(game.heroes) ? game.heroes : []).map(currentHeroName).filter((n) => HERO_NAMES.has(n)),
     };
     // Hero quests the player was offered before this game.
@@ -795,7 +810,7 @@ export async function createAsyncMatches({ app, io, dataDir, log = console }) {
       const score = Math.max(0, Math.min(GAME_LIMITS.score, Math.floor(Number(clean.score))));
       const total = aiScoreOf(score, clean.cpuLevel);
       if (!p.topAi || total > p.topAi.total) {
-        p.topAi = { total, score, level: clean.cpuLevel, at: Date.now() };
+        p.topAi = { total, score, level: clean.cpuLevel, rivalSet: RIVAL_COUNT, at: Date.now() };
       }
     }
     savePlayers();

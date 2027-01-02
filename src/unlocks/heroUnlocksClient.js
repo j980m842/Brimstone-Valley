@@ -66,10 +66,10 @@ export function unlockedHeroes({ earnedOnly = false } = {}) {
   return have;
 }
 
-// Multiplayer Online opens once you've beaten the level 8 rival and reached
+// Multiplayer Online opens once you've beaten the level 7 rival (Sapiento) and reached
 // level 15 (or unlocked the skeleton key).
 export const ONLINE_LEVEL = 15;
-export const ONLINE_RIVAL = 8;
+export const ONLINE_RIVAL = 7;
 export const ONLINE_RIVAL_NAME = COMPUTER_NAMES[ONLINE_RIVAL];
 export function onlineStatus() {
   const progress = isSignedIn() ? ((cachedAchievements() || {}).progress || {}) : guestProgress();

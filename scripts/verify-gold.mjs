@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addGame } from '../shared/achievements.js';
+import { addGame, totalPoints } from '../shared/achievements.js';
 import { goldFor, goldOf, heroGold, augmentGold, HERO_GROUPS, buy } from '../shared/gold.js';
 import { HERO_UNLOCKS, STARTER_HEROES, unlockedHeroNames, givenHeroes, withLentHeroes } from '../shared/heroUnlocks.js';
 import { activeQuests } from '../shared/heroQuests.js';
@@ -107,6 +107,26 @@ try {
   assert.equal((await call('POST', '/async/achievements/buy', { hero: 'Black Dragon' })).progress.gold, 3434, 'already owned');
   v = await call('POST', '/async/achievements/game', { game: { ...game({ heroes: ['Dragon'] }), gameId: 'goldtest-old-app:player1' } });
   assert.equal(v.progress.heroWins['Black Dragon'], 4, 'a game from an app not yet updated');
+  // A save from when there were 14 rivals, and games from apps before and after.
+  await stop(server);
+  const older = JSON.parse(fs.readFileSync(saveFile, 'utf8'));
+  delete older[who.id].achievements.rivalSet;
+  older[who.id].achievements.cpu = { 1: { games: 2, wins: 1 }, 7: { games: 3, wins: 1 }, 14: { games: 4, wins: 1 } };
+  older[who.id].topAi = { total: 1434, score: 134, level: 14, at: 5 };
+  const xpBefore = totalPoints(older[who.id].achievements);
+  fs.writeFileSync(saveFile, JSON.stringify(older));
+  for (let i = 0; i < 2; i += 1) { // starting twice changes nothing more
+    server = await start();
+    v = await call('GET', '/async/achievements');
+    assert.deepEqual(v.progress.cpu, { 1: { games: 2, wins: 1 }, 6: { games: 3, wins: 1 }, 13: { games: 4, wins: 1 } });
+    assert.equal(v.level.points, xpBefore);
+    const mine = (await call('GET', '/async/leaderboard')).aiScores.top.find((r) => r.me);
+    assert.deepEqual([mine.level, mine.total, mine.foe], [13, 1334, 'Prof. Lockte']);
+    if (!i) await stop(server);
+  }
+  const against = async (n, over) => (await call('POST', '/async/achievements/game', { game: { ...game(over), gameId: `rivals14-${n}:player1` } })).progress.cpu;
+  assert.equal((await against(1, { cpuLevel: 8 }))[7].wins, 1, 'an old app: level 8 of 14 was Sapiento, now 7');
+  assert.equal((await against(2, { cpuLevel: 9, rival: 8 }))[8].wins, 1, 'a new app says the new number too');
   console.log('Server: PASS');
 
   // ---- duels ----

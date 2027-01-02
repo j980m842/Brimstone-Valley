@@ -39,12 +39,17 @@ function seeded(seed) {
 }
 const choose = (rand, list) => list[Math.floor(rand() * list.length)];
 
-// ---- the computers (levels 1-14), named in src/ai/computers.js ----
+// ---- the computers (levels 1-13), named in src/ai/computers.js ----
 // The server can't import the game's computer code, so the names live here too.
-export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Crankton', 6: 'Perplexa', 7: 'Vaultmind', 8: 'Sapiento', 9: 'Mnemos', 10: 'Thomas', 11: 'Sir Hokmash', 12: 'The Magi Karedin', 13: 'Lady Floren', 14: 'Prof. Lockte' };
+export const COMPUTER_NAMES = { 1: 'Dimwick', 2: 'Randor', 3: 'Gearhart', 4: 'Brassmind', 5: 'Crankton', 6: 'Perplexa', 7: 'Sapiento', 8: 'Mnemos', 9: 'Thomas', 10: 'Sir Hokmash', 11: 'The Magi Karedin', 12: 'Lady Floren', 13: 'Prof. Lockte' };
 // How many rivals there are (the top level).
 export const RIVAL_COUNT = Object.keys(COMPUTER_NAMES).length;
-export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 7, cpu8: 8, cpu9: 9, cpu10: 10, cpu11: 11, seer: 12, floren: 13, cpu12: 14 };
+export const COMPUTER_LEVEL_BY_ID = { cpu1: 1, 'super-easy': 2, easy: 3, cpu4: 4, medium: 4, cpu5: 5, cpu6: 6, cpu7: 6, cpu8: 7, cpu9: 8, cpu10: 9, cpu11: 10, seer: 11, floren: 12, cpu12: 13 };
+// In January 2027 Vaultmind (level 7 of 14) joined Perplexa (6), and everyone
+// above moved down one. Progress says which numbers it uses: rivalSet is how
+// many rivals there were (none noted: 14). See mergeRivals in achievements.js.
+export const levelSinceMerge = (old) => (old <= 6 ? old : old - 1);
+export const levelBeforeMerge = (level) => (level <= 6 ? level : level + 1);
 const cpuName = (level) => `${COMPUTER_NAMES[level]} (level ${level})`;
 const mapName = (id) => (MAPS.find((m) => m.id === id) || {}).name || id;
 

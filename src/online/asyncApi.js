@@ -3,6 +3,7 @@
 // localStorage so duels survive closing the app. A guest has just that; a
 // player with an account also has a username and can sign in elsewhere.
 import { SERVER_URL } from '../utils/serverUrl.js';
+import { levelBeforeMerge } from '../../shared/dailyChallenges.js';
 
 const IDENTITY_KEY = 'bv_async_identity';
 const API = `${SERVER_URL}/async`;
@@ -183,7 +184,9 @@ export const sendTestPush = () => call('POST', '/push/test', {});
 
 // ---------- achievements (accounts only) ----------
 export const getAchievements = () => call('GET', '/achievements');
-export const sendGameResult = (game) => call('POST', '/achievements/game', { game });
+// `rival` is the rival's level by today's numbers; cpuLevel keeps the numbers from
+// when there were 14, so a server not updated yet reads it right.
+export const sendGameResult = (game) => call('POST', '/achievements/game', { game: game && game.rival ? { ...game, cpuLevel: levelBeforeMerge(game.rival) } : game });
 export const sendStoryProgress = (progress) => call('POST', '/achievements/progress', { progress });
 export const buyWithGold = (what) => call('POST', '/achievements/buy', what); // { hero } or { augment }
 export const chooseTitle = (title) => call('POST', '/achievements/title', { title });

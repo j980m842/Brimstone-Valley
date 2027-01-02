@@ -5,7 +5,8 @@
  * their old ids ('super-easy', 'easy', 'medium').
  * Names, titles and lines are only themes: to add a rival, a new theme can go in
  * at any level and the ones above it move up, while each id keeps its own play.
- * (So cpu12, Prof. Lockte, is level 14: 'seer' and 'floren' came in below him.)
+ * (So cpu12, Prof. Lockte, is level 13: 'seer' and 'floren' came in below him, and
+ * Vaultmind and Perplexa, who were even, became one: Perplexa, with Vaultmind's play.)
  */
 
 import * as superEasyAI from './superEasyAI.js';
@@ -119,17 +120,20 @@ export const COMPUTERS = [
   { id: 'easy', level: 3, name: 'Gearhart', title: 'The Rulebook Golem', blurb: "Knows the rules. Mostly. A good first real opponent.", ai: easyAI, variant: 'tide' },
   { id: 'cpu4', level: 4, name: 'Brassmind', title: 'The Counting Engine', blurb: "Getting the hang of this. Don't get cocky.", ai: createComputer(SEARCH_LEVELS.cpu4), variant: 'tide' },
   { id: 'cpu5', level: 5, name: 'Crankton', title: 'The Stubborn Contraption', blurb: "Knows a handful of good tricks and trusts them completely. Give him a problem they don't solve.", ai: createComputer(SEARCH_LEVELS.cpu5), variant: 'ember' },
-  { id: 'cpu6', level: 6, name: 'Perplexa', title: 'The Puzzling Construct', blurb: "Crafty and hard to read. You'll wonder what just happened.", ai: createComputer(SEARCH_LEVELS.cpu6), variant: 'ember' },
-  { id: 'cpu7', level: 7, name: 'Vaultmind', title: 'The Grand Artificer', blurb: "A match for the best players in the valley.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'crimson' },
-  { id: 'cpu8', level: 8, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
-  { id: 'cpu9', level: 9, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
-  { id: 'cpu10', level: 10, name: 'Thomas', title: 'The Squire', blurb: "He trains under his master and learns quickly.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
-  { id: 'cpu11', level: 11, name: 'Sir Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: cpu11, variant: 'crimson' },
-  { id: 'seer', level: 12, name: 'The Magi Karedin', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createBrainRival(FULL_BRAIN_LEVELS.seer, FULL_BRAIN, cpu11), variant: 'crimson' },
-  { id: 'floren', level: 13, name: 'Lady Floren', title: 'The Velvet Thorn', blurb: "Elegant, calculated cruelty.", ai: createBrainRival(FULL_BRAIN_LEVELS.floren, FULL_BRAIN, cpu11), variant: 'crimson' },
-  { id: 'cpu12', level: 14, name: 'Prof. Lockte', title: 'The Lifelong Scholar', blurb: "He has been studying the ancient art of Brimstone Valley since his youth.", ai: createBrainRival(FULL_BRAIN_LEVELS.cpu12, FULL_BRAIN, cpu11), variant: 'crimson' },
+  { id: 'cpu7', level: 6, name: 'Perplexa', title: 'The Puzzling Construct', blurb: "Crafty and hard to read. You'll wonder what just happened.", ai: createComputer(SEARCH_LEVELS.cpu7), variant: 'ember' },
+  { id: 'cpu8', level: 7, name: 'Sapiento', title: 'The All-Seeing Engine', blurb: "Rarely makes a mistake. Bring your very best.", ai: createComputer(SEARCH_LEVELS.cpu8), variant: 'crimson' },
+  { id: 'cpu9', level: 8, name: 'Mnemos', title: 'The Remembering Engine', blurb: "Remembers thousands of games, and drafts to beat yours.", ai: createComputer(SEARCH_LEVELS.cpu9), variant: 'crimson' },
+  { id: 'cpu10', level: 9, name: 'Thomas', title: 'The Squire', blurb: "He trains under his master and learns quickly.", ai: createComputer(SEARCH_LEVELS.cpu10), variant: 'crimson' },
+  { id: 'cpu11', level: 10, name: 'Sir Hokmash', title: 'The Wellspring of Wisdom', blurb: "Its wisdom runs deeper than any well. It has learned something from every game ever played.", ai: cpu11, variant: 'crimson' },
+  { id: 'seer', level: 11, name: 'The Magi Karedin', title: 'The Reader of Prophecies', blurb: "The prophecies have already taught him who will win.", ai: createBrainRival(FULL_BRAIN_LEVELS.seer, FULL_BRAIN, cpu11), variant: 'crimson' },
+  { id: 'floren', level: 12, name: 'Lady Floren', title: 'The Velvet Thorn', blurb: "Elegant, calculated cruelty.", ai: createBrainRival(FULL_BRAIN_LEVELS.floren, FULL_BRAIN, cpu11), variant: 'crimson' },
+  { id: 'cpu12', level: 13, name: 'Prof. Lockte', title: 'The Lifelong Scholar', blurb: "He has been studying the ancient art of Brimstone Valley since his youth.", ai: createBrainRival(FULL_BRAIN_LEVELS.cpu12, FULL_BRAIN, cpu11), variant: 'crimson' },
 ];
 
-export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { id, ...LEGACY_COMPUTERS[id] } : null);
+// Perplexa as she played before Vaultmind joined her: the Tower still uses this,
+// and games saved against her finish with it.
+LEGACY_COMPUTERS.cpu6 = { ...COMPUTERS.find((c) => c.id === 'cpu7'), ai: createComputer(SEARCH_LEVELS.cpu6) };
+
+export const computerById = (id) => COMPUTERS.find((c) => c.id === id) || (LEGACY_COMPUTERS[id] ? { ...LEGACY_COMPUTERS[id], id } : null);
 export const computerLevel = (id) => computerById(id)?.level || null;
 export { legalMoves };
